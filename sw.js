@@ -106,6 +106,7 @@ const LOCAL_FILES = [
   "js/level-popup.js",
   "js/level-up.js",
   "js/log-deen.js",
+  "js/log-health.js",
   "js/money-calendar.js",
   "js/money-page.js",
   "js/money-rings.js",

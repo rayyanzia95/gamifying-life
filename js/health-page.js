@@ -8,15 +8,22 @@ function todaySleep(events) {
   return events.find(e => isSleep(e) && e.date === today) ?? { date: today, activity: "sleep" };
 }
 
-// Merge changes into today's sleep event and swap it in for the old one.
-// Spread (...) copies the object, so nothing saved earlier is changed in place.
-function saveSleep(changes) {
+// Save with the shared writers (log-health.js), redraw, and toast an undo. A writer that returns the
+// same array changed nothing, so it gets no toast. Without a label there is no toast at all.
+function commitHealth(label, change) {
+  let changed = false;
   const undo = commitWithUndo(events => {
-    const updated = { ...todaySleep(events), ...changes };
-    return [...events.filter(e => !(isSleep(e) && e.date === updated.date)), updated];
+    const next = change(events);
+    changed = next !== events;
+    return next;
   });
   render();
-  showUndo("Sleep saved", undo, render);
+  if (changed && label) showUndo(label, undo, render);
+}
+
+// Merge changes into today's sleep event (logSaveSleep copies, so nothing saved earlier changes in place).
+function saveSleep(changes) {
+  commitHealth("Sleep saved", events => logSaveSleep(events, todayString(), changes));
 }
 
 // Bed and wake streak: a night counts once both times are logged.
@@ -120,18 +127,12 @@ function drawSleep(events) {
 // ---- Exercise: one weekly counter for gym and climbing ----
 
 function addSession() {
-  saveEvents([...loadEvents(), { date: todayString(), activity: "exercise" }]);
-  render();
+  commitHealth(null, events => logAddSession(events, todayString()));
 }
 
-// Undo this week's latest session. findLast searches from the end of the array.
+// Undo this week's latest session (none this week: nothing happens).
 function removeSession() {
-  const events = loadEvents();
-  const week = weekStart(todayString());
-  const last = events.findLast(e => isExercise(e) && e.date >= week);
-  if (!last) return;
-  saveEvents(events.filter(e => e !== last));
-  render();
+  commitHealth(null, events => logRemoveSession(events, todayString()));
 }
 
 const WEEKDAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -200,14 +201,7 @@ function todayDiet(events) {
 }
 
 function saveDiet(changes) {
-  const undo = commitWithUndo(events => {
-    const day = todayDiet(events);
-    const isNew = !events.includes(day);
-    const updated = { ...day, ...(isNew ? backfillFields(day.date) : {}), ...changes };
-    return [...events.filter(e => !(isDiet(e) && e.date === updated.date)), updated];
-  });
-  render();
-  showUndo("Meal saved", undo, render);
+  commitHealth("Meal saved", events => logSaveDiet(events, dietDate, changes));
 }
 
 // A day counts once it reaches DIET.streakXp. Forgiving like sleep.
@@ -240,7 +234,7 @@ function mealRow(meal, picked) {
 }
 
 function waterStepper(glasses) {
-  const onStep = delta => saveDiet({ water: Math.max(glasses + delta, 0) });
+  const onStep = delta => commitHealth("Meal saved", events => logStepWater(events, dietDate, delta));
   const stepper = makeStepper("", glasses, Infinity, onStep,
     { step: 1, target: DIET.water.glasses, unit: "glasses" });
   const row = document.createElement("div");
