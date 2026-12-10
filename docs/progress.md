@@ -65,3 +65,9 @@ Plan: `docs/round-2-brief.md`. One line per item: code, date, what changed, what
 | Home loads one layout | 2026-11-14 | `js/home-layout.js` writes only the active layout's CSS/JS (`HOME_LAYOUT_FILES`); a synced layout change reloads Home; a failed file falls back to Classic. Classic, SW off, uncompressed: 62 → 47 requests, 681 → 558 KB (d759d1d). sw v6. | Check offline after v6 installs. |
 | Palette cards | 2026-11-14 | `FEATURED_PALETTES` as swatch cards, rest under "More palettes" (opens itself when a hidden palette is active) (36d0f22). | |
 | Effects Advanced fold | 2026-11-14 | Single switches under "Advanced"; glitch and boot scan default off, so only "All on" turns on glitch, boot, cursor, scanlines (5c57caf). | |
+
+## Speed (2026-12-09)
+
+| Item | Date | What changed | Open |
+| --- | --- | --- | --- |
+| Page switch | 2026-12-09 | Measured live on desktop: first paint ~0.7 s (service worker re-checked 47 files with GitHub), then the card cascade took another ~0.8-0.9 s. Scoring + render is only ~0.1 s (1,700 events). Now `sw.js` is stale-while-revalidate (sw v19: a push shows on the second load) and the cascade is 0.3 s, 30 ms apart, max 5 steps (done by ~0.45 s). | Rewards takes ~0.26 s to render (`overallLevelDates`); fine for now. |
