@@ -2,7 +2,7 @@
 // Home can both tick prayers, dua and Quran and write exactly the same events. Callers save the result
 // (commitWithUndo / saveEvents) and redraw. When nothing would change they return the same array (===).
 // Needs: config.js (PRAYERS, RAMADAN_END), scoring.js (mainSet), storage.js (todayString, backfillFields),
-// dua.js (clampAfterPrayerDua).
+// dua.js (clampAfterPrayerDua, isPersonalDua).
 
 const findPrayerEvent = (events, prayerId, setId, date) =>
   events.find(e => e.date === date && e.prayer === prayerId && e.set === setId);

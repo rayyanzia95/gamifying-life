@@ -128,8 +128,7 @@ ok("ramadan toggles on then off for this year only", () => {
 });
 
 ok("writers never mutate input", () => {
-  const freeze = events => Object.freeze(events.map(e => Object.freeze({ ...e })));
-  let events = freeze(A.logTogglePrayer([], "dhuhr", "fard", TODAY));
+  let events = A.logTogglePrayer([], "dhuhr", "fard", TODAY);
   const steps = [
     ev => A.logStepRakah(ev, "dhuhr", sunnah, TODAY, 2),
     ev => A.logToggleFlag(ev, "dhuhr", "fard", TODAY, "masjid"),
@@ -143,6 +142,13 @@ ok("writers never mutate input", () => {
     ev => A.logStepRakah(ev, "dhuhr", sunnah, TODAY, -1),
     ev => A.logTogglePrayer(ev, "dhuhr", "fard", TODAY),
   ];
-  for (const step of steps) events = freeze(step(events));
+  // Not frozen: vm code is sloppy mode, so a write to a frozen object would silently do nothing and hide the bug.
+  // Compare a JSON snapshot of the input before and after each call instead.
+  for (const step of steps) {
+    const before = JSON.stringify(events);
+    const next = step(events);
+    assert.strictEqual(JSON.stringify(events), before);
+    events = next;
+  }
   assert.strictEqual(events.length, 2);
 });
