@@ -4,8 +4,8 @@
 
 /* Card cascade: cards rise in one after another on page open. */
 .anim-cascade .card {
-  animation: anim-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--cascade, 0) * 70ms);
+  animation: anim-rise 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--cascade, 0) * 30ms); /* with the cap of 5 in anims.js, all in by ~0.45 s */
 }
 
 @keyframes anim-rise {

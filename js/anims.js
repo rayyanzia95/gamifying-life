@@ -7,7 +7,7 @@ const ANIM_OPEN_MS = 1200;    // longest page-open animation (cascade of many ca
 const ANIM_TICK_MS = 900;     // tick draw + bar spring
 const ANIM_COUNT_MS = 1100;   // XP count-up
 const ANIM_DAY_MS = 3000;     // rings close in turn, then the glow
-const ANIM_CASCADE_MAX = 8;   // later cards all come in with the eighth
+const ANIM_CASCADE_MAX = 5;   // later cards all come in with the sixth, so a page is in by ~0.45 s
 const DAY_DONE_KEY = "gamifying-life-day-complete"; // the date Day complete last played, on this device
 
 // key: the dataset name, e.g. "animTick".
