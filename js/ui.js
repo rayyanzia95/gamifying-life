@@ -123,11 +123,6 @@ function backfillLabel(date) {
   return "Yesterday · " + dayLabel(date, { month: "short", day: "numeric" });
 }
 
-// Extra event fields for an entry made on this date: backfilled when it isn't today.
-function backfillFields(date) {
-  return date < todayString() ? { backfilled: true } : {};
-}
-
 // Small muted tag for a backfilled entry, or "" when the event wasn't logged late.
 function lateTag(event) {
   if (!event?.backfilled) return "";

@@ -64,6 +64,11 @@ function todayString() {
   return dateString(new Date());
 }
 
+// Extra event fields for an entry made on this date: backfilled when it isn't today.
+function backfillFields(date) {
+  return date < todayString() ? { backfilled: true } : {};
+}
+
 // Whole days from one "YYYY-MM-DD" date to another. Uses UTC so a clock change
 // can never make a day 23 or 25 hours long.
 function daysBetween(from, to) {
