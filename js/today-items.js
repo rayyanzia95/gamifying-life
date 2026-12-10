@@ -1,54 +1,9 @@
-// What is due today, as data (no DOM): Home's "Now" strip and Today checklist draw from this.
-// Needs hud-home.js (hudPrayers), sun.js, prayer-calc.js and the scoring files.
+// What is due today, as data (no DOM): the Today checklist draws from this. Deen is not here: Home's Deen column
+// (home-deen.js) shows it. Needs the scoring files.
 // An item: { act, label, sub, done, count?, goal?, later?, soon?, branch }. act is what a tap does (quick-log-ui.js).
-
-// Each prayer's open window today in minutes: Fajr to sunrise, then each runs to the next prayer; Isha to midnight.
-function todayPrayerWindows(events, today) {
-  const prayers = hudPrayers(events, today);
-  const starts = prayers.map(p => Math.round(p.hour * 60));
-  const closes = [sunriseMinutes(today), starts[2], starts[3], starts[4], MINUTES_PER_DAY];
-  return prayers.map((p, i) => ({
-    id: p.name.toLowerCase(), name: prayerLabel(p.name), start: starts[i], end: closes[i], done: p.done,
-  }));
-}
-
-const prayerLabel = name => name[0] + name.slice(1).toLowerCase();
-
-// Where the day's prayers stand at `now` (minutes): the open window (if any) and the next one still to open.
-function prayerNow(events, today, now) {
-  const windows = todayPrayerWindows(events, today);
-  return {
-    windows,
-    current: windows.find(w => now >= w.start && now < w.end) ?? null,
-    next: windows.find(w => w.start > now) ?? null,
-  };
-}
 
 function lastStudyCourse(events) {
   return events.findLast(isStudy)?.course ?? ACADEMICS.courses[0].id;
-}
-
-// Deen's rows in the order the day runs: each prayer, with morning adhkar after Fajr and evening adhkar after Asr,
-// then Quran. A prayer whose window hasn't opened is `later` (dimmed, can't be ticked). Evening adhkar before Asr
-// is `soon`: dimmed so it doesn't nag all morning, but still tickable.
-function deenItems(events, today, now) {
-  const windows = prayerNow(events, today, now).windows;
-  const adhkarAfter = { morning: "fajr", evening: "asr" };
-  const adhkar = a => {
-    const opens = windows.find(w => w.id === adhkarAfter[a.id])?.start ?? 0;
-    const done = events.some(e => e.date === today && isAdhkar(e, a.id));
-    const soon = !done && a.id === "evening" && now < opens;
-    return { act: `adhkar:${a.id}`, label: `${a.name} adhkar`, done, soon, sub: soon ? `from ${clock12(opens)}` : "" };
-  };
-  const items = windows.flatMap(w => [
-    { act: `pray:${w.id}`, label: w.name, done: w.done, later: now < w.start,
-      sub: now < w.start ? `opens ${clock12(w.start)}` : w.done ? "" : now < w.end ? `open until ${clock12(w.end)}` : "window closed" },
-    ...DUA.adhkar.filter(a => adhkarAfter[a.id] === w.id).map(adhkar),
-  ]);
-  items.push(...DUA.adhkar.filter(a => !adhkarAfter[a.id]).map(adhkar));
-  const juz = todayRevision(events);
-  items.push({ act: "quran", label: "Quran revision", done: juz >= QURAN.dailyTarget, sub: juz > 0 && juz < QURAN.dailyTarget ? `${juz} juz so far` : "" });
-  return items;
 }
 
 // Quests worth showing today: a counted one (dishes 3x), one whose usual day is today, or any ticked today.
@@ -94,7 +49,6 @@ function moneyLoggedToday(events, today) {
 // Groups in branch order; each { id, name, items, done, total }. A counted item is one item (done when full).
 function todayItems(events, today, now) {
   const byBranch = {
-    deen: deenItems(events, today, now),
     chores: choreItems(events, today),
     health: healthItems(events, today),
     academics: academicsItems(events, today),

@@ -24,7 +24,7 @@ const files = ["config.js", "config-academics.js", "prayer-times.js", "scoring.j
 vm.runInContext(files.map(f => load("js/" + f)).join("\n") +
   `\nfunction todayString() { return "${TODAY}"; }\nlet prayerDate = "${TODAY}";` +
   slice(deen, "// Tile and dial pass", "function setLabel") + slice(deen, "function setLabel", "// \"Ramadan completed\"") +
-  slice(deen, "const RAMADAN_BUTTON_DAYS", "function drawRamadanDone") +
+  slice(deen, "function toggleRamadan", "function drawRamadanDone") +
   slice(dua, "// Tick or untick", "// Dua detail") + "\nthis.api = { toggleDone, toggleFlag, toggleJamaah, stepRakah, toggleRamadan, toggleToday, togglePersonalLong, saveTodayAmount, PRAYERS };", ctx);
 const A = ctx.api;
 const events = () => JSON.parse(stored);

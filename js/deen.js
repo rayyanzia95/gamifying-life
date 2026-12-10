@@ -76,17 +76,7 @@ function setLabel(set, prayer) {
   return text;
 }
 
-// "Ramadan completed": a quiet one-tap note for the week from Eid (the day after RAMADAN_END) through Eid + 6.
-// One per Ramadan, keyed by `year` (the Gregorian year of RAMADAN_END). No XP, no penalty if never tapped.
-const RAMADAN_BUTTON_DAYS = 7;
-const ramadanYear = () => Number(RAMADAN_END.slice(0, 4));
-const ramadanDone = events => events.some(e => e.activity === "ramadan-complete" && e.year === ramadanYear());
-
-function ramadanButtonOpen(today) {
-  const sinceEid = daysBetween(shiftDate(RAMADAN_END, 1), today);
-  return sinceEid >= 0 && sinceEid < RAMADAN_BUTTON_DAYS;
-}
-
+// "Ramadan completed" (ramadanDone and ramadanButtonOpen live in log-deen.js, shared with Home).
 function toggleRamadan() {
   const done = ramadanDone(loadEvents());
   commitDeen(done ? "Ramadan unticked" : "Ramadan completed", logToggleRamadan);

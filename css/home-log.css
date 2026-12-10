@@ -1,0 +1,61 @@
+/* Home's logging area (#home-log, js/home-log.js + home-deen.js): one card per branch, ticks and steppers in place.
+   Colours come from the shared tokens, so light, dark and every palette follow. Each card sets --c to its branch colour. */
+/* The area itself is only a frame (it carries .card for the grid rules); the cards inside have the borders. */
+.hl-area { font-family: system-ui, sans-serif; color: var(--text); padding: 0; border: 0; background: none; }
+.hl-area button { font: inherit; color: inherit; cursor: pointer; }
+.hl-area :is(button):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Deen column on the left, the other cards on the right (one column under 760px). */
+.hl-grid { display: grid; gap: 14px; align-items: start; }
+.hl-side, .hl-cards { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.hl-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hl-cards > .hl-card:first-child, .hl-cards > .hl-card[data-branch="health"], .hl-cards > .hl-card[data-branch="personal"] { grid-column: 1 / -1; }
+@media (min-width: 760px) { .hl-grid.has-cards { grid-template-columns: minmax(300px, 1fr) minmax(0, 1.5fr); } }
+@media (max-width: 759px) { .hl-cards { grid-template-columns: minmax(0, 1fr); } }
+
+.hl-card { background: var(--surface); border: 1px solid var(--border); border-radius: calc(10px * var(--round)); padding: 10px 12px; min-width: 0; }
+.hl-head {
+  display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 6px; padding: 0; background: none; border: 0; text-align: left;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+}
+.hl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.hl-count { margin-left: auto; font-size: 0.8125rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+
+.hl-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 44px; padding: 2px 0; border-top: 1px solid var(--line); font-size: 0.9375rem; }
+.hl-card > .hl-head + .hl-row { border-top: 0; }
+.hl-t { flex: none; width: 52px; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hl-label { min-width: 0; }
+.hl-note { font-size: 0.8125rem; }
+.hl-row.later { opacity: 0.55; }
+.hl-row.next { box-shadow: inset 3px 0 0 var(--c); padding-left: 6px; margin-left: -6px; }
+.hl-right { margin-left: auto; }
+
+/* Round tick: a 44px tap target around a 22px circle. */
+.hl-tick {
+  position: relative; flex: none; width: 44px; height: 44px; margin: -11px -11px -11px -11px; padding: 0;
+  display: grid; place-items: center; background: none; border: 0; border-radius: 50%; font-size: 0.8125rem; color: var(--on-accent);
+}
+.hl-tick::before { content: ""; position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--control-border); }
+.hl-tick.on::before { background: var(--c); border-color: var(--c); }
+.hl-tick.on::after { content: "✓"; position: relative; }
+
+/* Pills under a ticked prayer, lined up with the labels. */
+.hl-sub { padding: 0 0 6px 60px; }
+.hl-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.hl-pill { min-height: 32px; padding: 2px 11px; font-size: 0.8125rem; background: none; border: 1px solid var(--control-border); border-radius: 999px; }
+.hl-pill.on { background: color-mix(in srgb, var(--c) 22%, var(--surface)); border-color: var(--c); }
+
+/* − 1 / 5 + */
+.hl-step { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-variant-numeric: tabular-nums; }
+.hl-step-btn { width: 32px; height: 32px; padding: 0; background: var(--surface); border: 1px solid var(--control-border); border-radius: calc(8px * var(--round)); }
+.hl-step-btn:disabled { opacity: 0.4; cursor: default; }
+.hl-step-value { min-width: 44px; text-align: center; font-weight: 500; }
+
+/* Folded cards on a phone: one line (title, count, ▸) until the header is tapped. */
+@media (max-width: 759px) {
+  .hl-card.fold:not(.open) > :not(.hl-head) { display: none; }
+  .hl-card.fold > .hl-head { min-height: 44px; margin: 0; }
+  .hl-card.fold:not(.open) > .hl-head::after { content: "▸"; color: var(--muted); }
+  .hl-card.fold.open > .hl-head::after { content: "▾"; color: var(--muted); }
+}
+@media (min-width: 760px) { .hl-card.fold > .hl-head { cursor: default; pointer-events: none; } }

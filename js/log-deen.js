@@ -82,3 +82,15 @@ function logToggleRamadan(events) {
     ? events.filter(e => !isThisYear(e))
     : [...events, { date: todayString(), activity: "ramadan-complete", year }];
 }
+
+// "Ramadan completed": a quiet one-tap note for the week from Eid (the day after RAMADAN_END) through Eid + 6.
+// One per Ramadan, keyed by `year` (the Gregorian year of RAMADAN_END). No XP, no penalty if never tapped.
+// The Deen page and Home both show the tick while ramadanButtonOpen(today) is true.
+const RAMADAN_BUTTON_DAYS = 7;
+const ramadanYear = () => Number(RAMADAN_END.slice(0, 4));
+const ramadanDone = events => events.some(e => e.activity === "ramadan-complete" && e.year === ramadanYear());
+
+function ramadanButtonOpen(today) {
+  const sinceEid = daysBetween(shiftDate(RAMADAN_END, 1), today);
+  return sinceEid >= 0 && sinceEid < RAMADAN_BUTTON_DAYS;
+}

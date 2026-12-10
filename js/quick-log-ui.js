@@ -1,4 +1,4 @@
-// Home quick logging, drawing + taps: the "Now" strip, the quick-log chips, the Today checklist, the
+// Home quick logging, drawing + taps: the quick-log chips, the Today checklist, the
 // Spend / Study sheet and the Undo toast. Data from today-items.js, writers from quick-log.js.
 // drawQuickLog(events) is called by home.js render(); a tap saves, then Home redraws through render().
 
@@ -13,54 +13,6 @@ function qlNow() {
 const qlCount = item => (item.goal ? `${item.count}/${item.goal}` : "");
 
 // ---- Drawing ----
-
-// "Opens 5:12 AM · in 7h 3m" for tomorrow's Fajr, under the given title (no tick, no bar).
-function qlFajrTomorrowHtml(today, now, title) {
-  const fajr = prayerOpensAt("fajr", shiftDate(today, 1));
-  return `<div class="ql-pr"><div class="ql-grow"><div class="ql-name">${title}</div>
-      <div class="ql-sub">Opens ${clock12(fajr)} · in ${durationLabel(MINUTES_PER_DAY - now + fajr)}</div></div></div>`;
-}
-
-// The next two deadlines not yet ticked, within three weeks: "ASTRO Quiz: Modules 7–8 · in 2 days".
-// Each links to the Planner. Exams get the exam colour so they stand out from assignments.
-const QL_UPCOMING = { count: 2, days: 21 };
-
-function qlUpcomingHtml(events, today) {
-  const ticked = tickedDeadlines(events);
-  const due = deadlinesBetween(today, shiftDate(today, QL_UPCOMING.days))
-    .filter(d => !ticked.has(deadlineId(d))).slice(0, QL_UPCOMING.count);
-  if (!due.length) return "";
-  const rows = due.map(d => `<a class="ql-due${d.kind === "exam" ? " exam" : ""}" href="planner.html" style="--c:var(--${ACADEMICS.branch})">
-      <span>${courseShort(d.course)} ${d.title}</span><small>${countdownLabel(today, d.date)}</small></a>`).join("");
-  return `<div class="ql-upcoming" role="group" aria-label="Coming up">${rows}</div>`;
-}
-
-function qlNowStripHtml(events, today, now, groups) {
-  const { windows, current, next } = prayerNow(events, today, now);
-  const prayed = windows.filter(w => w.done).length;
-  const dots = windows.map(w => `<i class="${w.done ? "on" : ""}${w === current ? " cur" : ""}"></i>`).join("");
-  let main;
-  if (current && current.id === "isha" && current.done) {
-    main = qlFajrTomorrowHtml(today, now, "Next: Fajr tomorrow");
-  } else if (current) {
-    const span = current.end - current.start;
-    const left = durationLabel(current.end - now);
-    main = `<div class="ql-pr">
-        <button type="button" class="ql-tick${current.done ? " on" : ""}" style="--c:var(--deen)" data-ql="pray:${current.id}" data-key="now-tick" aria-pressed="${current.done}" aria-label="${current.name} prayed">${QL_CHECK}</button>
-        <div class="ql-grow"><div class="ql-name">${current.name}</div><div class="ql-sub">Open until ${clock12(current.end)} · ${left} left</div></div>
-        <button type="button" class="ql-btn${current.done ? " done" : " primary"}" style="--c:var(--deen)" data-ql="pray:${current.id}" data-key="now-btn">${current.done ? "Prayed" : "I prayed"}</button>
-      </div>
-      <div class="ql-pbar" role="img" aria-label="${Math.round(100 * (now - current.start) / span)}% of the ${current.name} window passed"><i style="width:${Math.round(100 * (now - current.start) / span)}%"></i></div>`;
-  } else if (next) {
-    main = `<div class="ql-pr"><div class="ql-grow"><div class="ql-name">Next: ${next.name}</div>
-      <div class="ql-sub">Opens ${clock12(next.start)} · in ${durationLabel(next.start - now)}</div></div></div>`;
-  } else {
-    main = qlFajrTomorrowHtml(today, now, "Prayers done for today");
-  }
-  return `<div class="ql-hd"><h2>Now · ${clock12(now)}</h2><small>${prayed} of ${windows.length} prayers</small></div>${main}
-    <div class="ql-dots" role="img" aria-label="${prayed} of ${windows.length} prayers done today">${dots}</div>
-    ${qlUpcomingHtml(events, today)}`;
-}
 
 // One chip: act, label, branch colour and a small meta ("1/3") when it counts something.
 function qlChipHtml(act, label, branch, meta, full) {
@@ -114,7 +66,6 @@ function drawQuickLog(events) {
   const groups = todayItems(events, today, now);
   const focused = document.activeElement?.dataset?.key;
   document.getElementById("home-date").textContent = dayLabel(today);
-  document.getElementById("now-strip").innerHTML = qlNowStripHtml(events, today, now, groups);
   document.getElementById("quick-log").innerHTML = qlChipsHtml(groups);
   document.getElementById("today-list").innerHTML = qlListHtml(groups);
   if (focused) document.querySelector(`[data-key="${focused}"]`)?.focus();

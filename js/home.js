@@ -72,6 +72,7 @@ function render() {
   drawPeopleNote();
   drawLevelNote();
   drawQuickLog(events);
+  drawHomeLog();
 }
 
 setupQuickLog();

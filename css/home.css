@@ -71,7 +71,7 @@
   background: var(--gold);
 }
 
-/* ---- Home layout: A "Now" strip + C quick chips (.home-side), the centrepiece (#home-card), B Today list.
+/* ---- Home layout: C quick chips (.home-side), the logging area (#home-log), the centrepiece (#home-card), B Today list.
    Phone: side, centrepiece, list stacked. Desktop (>=1000px): three columns, centrepiece in the middle.
    Other layouts (HUD, Orrery, Wheel, Grimoire) keep their own Home first, with side + list in two columns under it. ---- */
 .home-head {
@@ -107,12 +107,15 @@
 .home-grid > .card, .home-side > .card { margin-bottom: 0; min-width: 0; }
 
 [data-layout]:not([data-layout="classic"]) .home-centre { order: -1; }
+/* The logging area (css/home-log.css) is full width: under the centrepiece in every layout, below the three columns in Classic on desktop. */
+#home-log { grid-column: 1 / -1; }
+[data-layout]:not([data-layout="classic"]) #home-log { order: -1; }
 
-/* One column (under 1000px), Classic layout: the centrepiece on top like the other layouts, then what you tap first: Now, the Today list, quick log. .home-side dissolves so its two cards can be ordered among the others. */
+/* One column (under 1000px), Classic layout: the centrepiece on top like the other layouts, then what you tap first: the logging area, the Today list, quick log. .home-side dissolves so its two cards can be ordered among the others. */
 @media (max-width: 999px) {
   :is(:root:not([data-layout]), [data-layout="classic"]) .home-side { display: contents; }
   :is(:root:not([data-layout]), [data-layout="classic"]) #home-card { order: 0; }
-  :is(:root:not([data-layout]), [data-layout="classic"]) #now-strip { order: 1; }
+  :is(:root:not([data-layout]), [data-layout="classic"]) #home-log { order: 1; }
   :is(:root:not([data-layout]), [data-layout="classic"]) #today-list { order: 2; }
   :is(:root:not([data-layout]), [data-layout="classic"]) #quick-log { order: 3; }
 }
