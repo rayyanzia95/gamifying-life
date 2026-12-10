@@ -31,29 +31,55 @@ function levelUpsToday(events) {
     .map(({ branch, level }) => ({ branch, level }));
 }
 
-// The day each overall level from 2 up was reached, in order. A binary search per level
-// over the days with events keeps this to a few dozen scorings, not one per day.
+// The day each overall level from 2 up was reached, in order. Exact: a day's level is
+// scoring only the events up to that day. Scoring is slow, so one cheap pass first guesses
+// each level's day (running per-event XP, no weekly bonuses); the guess is kept only if the
+// exact level is reached that day and not the day before. Otherwise a binary search finds it.
 function overallLevelDates(events) {
   const days = [...new Set(events.map(e => e.date))].sort();
+  if (days.length === 0) return [];
   const levels = new Map();
   const levelOn = i => {
     if (!levels.has(i)) levels.set(i, levelOf(xpByBranch(events.filter(e => e.date <= days[i])), null).level);
     return levels.get(i);
   };
-  if (days.length === 0) return [];
+  const guessLevels = guessedOverallLevels(events, days);
 
   const dates = [];
   let low = 0;
   for (let level = 2; level <= levelOn(days.length - 1); level++) {
-    let high = days.length - 1;
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2);
-      if (levelOn(mid) >= level) high = mid;
-      else low = mid + 1;
-    }
+    const guess = Math.max(guessLevels.findIndex(l => l >= level), low);
+    const guessRight = guessLevels.some(l => l >= level) &&
+      levelOn(guess) >= level && (guess === low || levelOn(guess - 1) < level);
+    if (guessRight) low = guess;
+    else low = firstDayAtLevel(levelOn, level, low, days.length - 1);
     dates.push(days[low]);
   }
   return dates;
+}
+
+// Binary search for the first day index in [low, high] at `level` or above.
+function firstDayAtLevel(levelOn, level, low, high) {
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (levelOn(mid) >= level) high = mid;
+    else low = mid + 1;
+  }
+  return low;
+}
+
+// The overall level per day from one pass over the events: a guess only (see above).
+function guessedOverallLevels(events, days) {
+  const byDay = new Map();
+  for (const event of events) {
+    const score = scoreEvent(event, events);
+    if (score) byDay.set(event.date, (byDay.get(event.date) || 0) + score.core + score.extra);
+  }
+  let total = 0;
+  return days.map(day => {
+    total += byDay.get(day) || 0;
+    return levelInfo(total, LEVELS.overallMultiplier).level;
+  });
 }
 
 // The days something was logged (a spend or a no-spend), for the logging streak.

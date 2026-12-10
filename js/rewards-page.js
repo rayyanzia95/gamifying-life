@@ -16,10 +16,11 @@ function perkBranchName(branch) {
 }
 
 // Each perk with where it stands: unlocked, claimed, and levels still to go.
-function perkStates(events) {
+// totals = xpByBranch(events), scored once per render (scoring is the slow part).
+function perkStates(events, totals) {
   const claimed = new Set(events.filter(isClaim).map(e => e.perk));
   return events.filter(isPerk).map(perk => {
-    const now = branchLevel(events, perk.branch === "overall" ? null : perk.branch).level;
+    const now = levelOf(totals, perk.branch === "overall" ? null : perk.branch).level;
     return { perk, claimed: claimed.has(perk.id), togo: Math.max(perk.level - now, 0) };
   });
 }
@@ -157,26 +158,26 @@ function drawStarters(events) {
   section.replaceChildren(title, note, ...rows, buttons);
 }
 
-function drawOverall(events) {
-  const info = branchLevel(events, null);
+function drawOverall(totals) {
+  const info = levelOf(totals, null);
   document.getElementById("overall").innerHTML = `
     <div class="card-title">Overall level ${info.level}</div>
     <div class="bar"><div class="bar-fill" style="width: ${(info.into / info.cost) * 100}%"></div></div>
     <p>${info.into} / ${info.cost} XP to level ${info.level + 1}</p>`;
 }
 
-function drawPerks(events) {
+function drawPerks(events, totals) {
   const section = document.getElementById("perks");
   const title = Object.assign(document.createElement("div"), { className: "card-title", textContent: "Perks" });
-  const states = perkStates(events).sort(perkOrder);
+  const states = perkStates(events, totals).sort(perkOrder);
   const empty = Object.assign(document.createElement("p"), { className: "muted",
     textContent: "Nothing yet. Add something you'd like, and the level that earns it." });
   section.replaceChildren(title, ...(states.length ? states.map(perkRow) : [empty]), perkForm());
 }
 
-function drawRest(events) {
+function drawRest(events, totals) {
   const held = restDaysHeld(events);
-  const next = branchLevel(events, null).level + 1;
+  const next = levelOf(totals, null).level + 1;
   const tokens = Array.from({ length: REWARDS.restMax }, (_, i) =>
     `<span class="token${i < held ? " full" : ""}"></span>`).join("");
   const left = held >= REWARDS.restMax
@@ -190,10 +191,11 @@ function drawRest(events) {
 
 function render() {
   const events = loadEvents();
-  drawOverall(events);
+  const totals = xpByBranch(events);
+  drawOverall(totals);
   drawStarters(events);
-  drawPerks(events);
-  drawRest(events);
+  drawPerks(events, totals);
+  drawRest(events, totals);
 }
 
 render();
