@@ -1,7 +1,7 @@
 /* Home's logging area (#home-log, js/home-log.js + home-deen.js): one card per branch, ticks and steppers in place.
    Colours come from the shared tokens, so light, dark and every palette follow. Each card sets --c to its branch colour. */
-/* The area itself is only a frame (it carries .card for the grid rules); the cards inside have the borders. */
-.hl-area { font-family: system-ui, sans-serif; color: var(--text); padding: 0; border: 0; background: none; }
+/* The area is only a frame; the cards inside carry the borders. */
+.hl-area { font-family: system-ui, sans-serif; color: var(--text); }
 .hl-area button { font: inherit; color: inherit; cursor: pointer; }
 .hl-area :is(button):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
@@ -23,7 +23,7 @@
 
 .hl-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 44px; padding: 2px 0; border-top: 1px solid var(--line); font-size: 0.9375rem; }
 .hl-card > .hl-head + .hl-row { border-top: 0; }
-.hl-t { flex: none; width: 52px; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hl-t { flex: none; width: 46px; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .hl-label { min-width: 0; }
 .hl-note { font-size: 0.8125rem; }
 .hl-row.later { opacity: 0.55; }
@@ -40,7 +40,7 @@
 .hl-tick.on::after { content: "✓"; position: relative; }
 
 /* Pills under a ticked prayer, lined up with the labels. */
-.hl-sub { padding: 0 0 6px 60px; }
+.hl-sub { padding: 0 0 6px 84px; }
 .hl-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .hl-pill { min-height: 32px; padding: 2px 11px; font-size: 0.8125rem; background: none; border: 1px solid var(--control-border); border-radius: 999px; }
 .hl-pill.on { background: color-mix(in srgb, var(--c) 22%, var(--surface)); border-color: var(--c); }

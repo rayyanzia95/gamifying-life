@@ -108,7 +108,7 @@
 
 [data-layout]:not([data-layout="classic"]) .home-centre { order: -1; }
 /* The logging area (css/home-log.css) is full width: under the centrepiece in every layout, below the three columns in Classic on desktop. */
-#home-log { grid-column: 1 / -1; }
+#home-log { grid-column: 1 / -1; min-width: 0; }
 [data-layout]:not([data-layout="classic"]) #home-log { order: -1; }
 
 /* One column (under 1000px), Classic layout: the centrepiece on top like the other layouts, then what you tap first: the logging area, the Today list, quick log. .home-side dissolves so its two cards can be ordered among the others. */

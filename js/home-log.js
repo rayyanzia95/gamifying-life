@@ -76,7 +76,7 @@ function homeCard(branchId, title, count, { foldOnPhone = false } = {}) {
   head.append(dot, name, total);
   if (foldOnPhone) {
     head.type = "button";
-    head.dataset.key = `fold-${branchId}`;
+    head.dataset.key = `hl-fold-${branchId}`;
     head.setAttribute("aria-expanded", String(card.classList.contains("open")));
     head.addEventListener("click", () => {
       homeOpenCards = new Set(homeOpenCards.has(branchId) ? [...homeOpenCards].filter(id => id !== branchId) : [...homeOpenCards, branchId]);
@@ -108,16 +108,16 @@ function homeText(className, text) {
 }
 
 // A round tick, then the label. Options: time (small text before the tick), note (muted text after the label),
-// dim (greyed), next (accent stripe), right (an element at the row's end, e.g. a pill group).
-// A dimmed tick is still tappable: onTap decides what a tap does (say, "opens at 3:35").
-function tickRow(label, on, onTap, { time = "", note = "", dim = false, next = false, right = null, key = label } = {}) {
+// dim (greyed), closed (not tickable yet: aria-disabled), next (accent stripe), right (an element at the row's end, e.g. a pill group).
+// A closed tick is still tappable: onTap decides what a tap does (say, "opens at 3:35").
+function tickRow(label, on, onTap, { time = "", note = "", dim = false, closed = false, next = false, right = null, key = label } = {}) {
   const row = document.createElement("div");
   row.className = "hl-row" + (dim ? " later" : "") + (next ? " next" : "");
   const tick = homeButton("hl-tick" + (on ? " on" : ""), "", onTap, `tick-${key}`);
   tick.setAttribute("role", "checkbox");
   tick.setAttribute("aria-checked", String(on));
   tick.setAttribute("aria-label", label);
-  if (dim && !on) tick.setAttribute("aria-disabled", "true");
+  if (closed && !on) tick.setAttribute("aria-disabled", "true");
   row.append(homeText("hl-t", time), tick, homeText("hl-label", label));
   if (note) row.append(homeText("muted hl-note", note));
   if (right) {
@@ -174,4 +174,4 @@ setInterval(() => {
 }, HOME_LOG_REFRESH_MS);
 
 // Another tab changed the events: redraw everything here.
-window.addEventListener("storage", redrawHome);
+window.addEventListener("storage", event => { if (event.key === STORAGE_KEY) redrawHome(); });

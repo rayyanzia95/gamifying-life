@@ -42,16 +42,19 @@ ok("a prayer whose window has not opened is dimmed; a ticked one is not", () => 
   const dim = id => rows.find(r => r.id === id).dim;
   assert.strictEqual(dim("fajr"), false);
   assert.strictEqual(dim("maghrib"), true);
-  assert.strictEqual(dim("asr"), true); // opens at 3:35
+  assert.strictEqual(dim("asr"), false); // closed but next: shown plainly with its stripe
   assert.strictEqual(dim("tahajjud"), true); // bonus, not done
   assert.strictEqual(dim("dhuhr"), false); // open and waiting to be ticked
 });
 
-ok("evening adhkar is dimmed until Asr opens, morning adhkar never", () => {
-  const before = A.deenRows([], TODAY, at(10, 0)), after = A.deenRows([], TODAY, at(16, 0));
-  assert.strictEqual(before.find(r => r.id === "adhkar:evening").dim, true);
-  assert.strictEqual(before.find(r => r.id === "adhkar:morning").dim, false);
-  assert.strictEqual(after.find(r => r.id === "adhkar:evening").dim, false);
+ok("closed is about being tickable, dim only about looks", () => {
+  const rows = A.deenRows([], TODAY, at(15, 10));
+  const get = id => rows.find(r => r.id === id);
+  assert.strictEqual(get("asr").closed, true);
+  assert.strictEqual(get("maghrib").closed, true);
+  assert.strictEqual(get("dhuhr").closed, false);
+  assert.strictEqual(get("tahajjud").closed, false); // dimmed as a bonus, but tickable
+  assert.strictEqual(get("adhkar:evening").dim, false);
 });
 
 ok("done reads today's events only", () => {

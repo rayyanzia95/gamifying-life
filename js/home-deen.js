@@ -5,24 +5,23 @@
 
 const homeClock = minutes => clock12(minutes).replace(" ", "");
 
-// One prayer's row: { kind, id, label, prayer, main, done, opensAt, open, time, dim }.
+// One prayer's row: { kind, id, label, note, prayer, main, done, opensAt, open, closed, time, dim }. closed = can't be ticked yet; dim = looks faded.
 function prayerRowOf(events, today, now, prayer) {
   const main = mainSet(prayer);
   const done = Boolean(findPrayerEvent(events, prayer.id, main.id, today));
   const opensAt = prayerOpensAt(prayer.id, today);
   const open = prayerOpen(prayer.id, today, now);
   return {
-    kind: "prayer", id: prayer.id, label: prayer.name, note: prayer.bonus ? "bonus" : "", prayer, main, done, opensAt, open,
-    time: opensAt === null ? "" : homeClock(opensAt), dim: !done && (!open || Boolean(prayer.bonus)),
+    kind: "prayer", id: prayer.id, label: prayer.name, note: prayer.bonus ? "· bonus" : "", prayer, main, done, opensAt, open,
+    time: opensAt === null ? "" : homeClock(opensAt), closed: !done && !open, dim: !done && (!open || Boolean(prayer.bonus)),
   };
 }
 
-// Morning adhkar sits after Fajr, evening after Asr. Evening before Asr is dimmed (still tickable) so it doesn't nag.
-function adhkarRowOf(events, today, now, time) {
+// Morning adhkar sits after Fajr, evening after Asr. Both are always tickable.
+function adhkarRowOf(events, today, time) {
   const done = events.some(e => e.date === today && isAdhkar(e, time));
-  const after = time === "morning" ? "fajr" : "asr";
   return { kind: "adhkar", id: `adhkar:${time}`, label: `${DUA.adhkar.find(a => a.id === time).name} adhkar`,
-    adhkarTime: time, done, time: "after", dim: time === "evening" && !done && now < prayerOpensAt(after, today) };
+    adhkarTime: time, done, time: "after", dim: false };
 }
 
 // The next fard still to open (by prayerOpensAt), or null once Isha has opened.
@@ -31,13 +30,13 @@ function nextFardId(today, now) {
   return upcoming.length ? upcoming.reduce((a, b) => (prayerOpensAt(b.id, today) < prayerOpensAt(a.id, today) ? b : a)).id : null;
 }
 
-// Rows in HOME_LOG.deenRows order; the next fard has next: true and inMinutes.
+// Rows in HOME_LOG.deenRows order; the next fard has next: true and inMinutes, and is never dimmed.
 function deenRows(events, today, now) {
   const nextId = nextFardId(today, now);
   return HOME_LOG.deenRows.map(id => {
-    if (id.startsWith("adhkar:")) return adhkarRowOf(events, today, now, id.slice(7));
+    if (id.startsWith("adhkar:")) return adhkarRowOf(events, today, id.slice(7));
     const row = prayerRowOf(events, today, now, PRAYERS.find(p => p.id === id));
-    return row.id === nextId ? { ...row, next: true, inMinutes: row.opensAt - now } : row;
+    return row.id === nextId ? { ...row, next: true, dim: false, inMinutes: row.opensAt - now } : row;
   });
 }
 
@@ -136,9 +135,9 @@ function prayerPills(events, row, today) {
 // ---- Drawing ----
 
 function prayerRowEls(events, row, today, now) {
-  const note = row.next ? `in ${durationLabel(row.inMinutes)}` : row.note;
+  const note = row.next ? `· in ${durationLabel(row.inMinutes)}` : row.note;
   const tick = tickRow(row.label, row.done, () => homeTogglePrayer(row, row.main.id),
-    { time: row.time, note, dim: row.dim, next: Boolean(row.next), key: row.id });
+    { time: row.time, note, dim: row.dim, closed: row.closed, next: Boolean(row.next), key: row.id });
   const pills = prayerPills(events, row, today);
   return pills.length ? [tick, subPills(pills, pill => pill.tap())] : [tick];
 }
