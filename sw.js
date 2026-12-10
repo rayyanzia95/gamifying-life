@@ -1,9 +1,10 @@
 // Service worker: makes the app open offline.
 //
 // Strategy (a "cache strategy" is just the rule for choosing between the network and saved copies):
-//  - Our own files (HTML/JS/CSS/icons): NETWORK-FIRST. Online, you always get the newest deploy
-//    (a push shows up after one reload); each good response is saved. Offline, or if the network
-//    takes longer than NETWORK_TIMEOUT_MS, the saved copy is used.
+//  - Our own files (HTML/JS/CSS/icons): STALE-WHILE-REVALIDATE. The saved copy is used at once, so
+//    a page opens without waiting on GitHub, and the network copy is fetched in the background and
+//    saved for next time. So a push shows up on the second load, not the first. A file never saved
+//    yet (first visit) waits for the network, with the same timeout as before.
 //  - Pinned CDN files (supabase-js, three.js, Google Fonts): CACHE-FIRST. Their URLs name a version
 //    and never change, so once saved there's no reason to ask the network again.
 //  - Supabase API calls: never touched. The service worker doesn't even look at them, so
@@ -11,7 +12,7 @@
 //
 // To retire old files from the cache after deleting/renaming something, bump CACHE_VERSION.
 
-const CACHE_VERSION = "v18";
+const CACHE_VERSION = "v19";
 const CACHE = `gamifying-life-${CACHE_VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -182,21 +183,27 @@ self.addEventListener("fetch", event => {
   const { request } = event;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (url.origin === location.origin) event.respondWith(networkFirst(request));
+  if (url.origin === location.origin) event.respondWith(staleWhileRevalidate(event));
   else if (CDN_HOSTS.includes(url.hostname)) event.respondWith(cacheFirst(request));
   // anything else (Supabase, etc.): not intercepted
 });
 
-async function networkFirst(request) {
+async function staleWhileRevalidate(event) {
+  const { request } = event;
   const cache = await caches.open(CACHE);
-  try {
-    // no-cache skips GitHub Pages' 10-minute browser cache; the server answers 304 if unchanged.
-    const response = await fetchWithTimeout(request, NETWORK_TIMEOUT_MS);
-    if (response.ok) cache.put(request, response.clone());
+  // no-cache skips GitHub Pages' 10-minute browser cache; the server answers 304 if unchanged.
+  const fresh = fetchWithTimeout(request, NETWORK_TIMEOUT_MS).then(response => {
+    if (response.ok) return cache.put(request, response.clone()).then(() => response);
     return response;
+  });
+  const saved = await cache.match(request, { ignoreSearch: true });
+  if (saved) {
+    event.waitUntil(fresh.catch(() => {})); // keep the worker alive until the update is saved; offline is fine
+    return saved;
+  }
+  try {
+    return await fresh;
   } catch {
-    const saved = await cache.match(request, { ignoreSearch: true });
-    if (saved) return saved;
     if (request.mode === "navigate") return (await cache.match("./")) || Response.error();
     return Response.error();
   }
