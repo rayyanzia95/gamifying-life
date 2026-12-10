@@ -35,9 +35,7 @@ function choreFromFields(base, fields) {
 
 // events with the "chores" config event set to { list, archived } (one event, later `at` wins).
 function withChoresConfig(events, list, archived) {
-  const old = events.find(e => e.activity === "config" && e.key === "chores");
-  const next = { ...old, date: todayString(), activity: "config", key: "chores", value: { list, archived }, at: Date.now() };
-  return old ? events.map(e => (e === old ? next : e)) : [...events, next];
+  return withConfigEvent(events, "chores", { list, archived });
 }
 
 // ---- The editor on the page ----

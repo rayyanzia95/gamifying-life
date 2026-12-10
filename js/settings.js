@@ -103,7 +103,6 @@ const FX_CHOICES = {
   fxBurst: { label: "Level-up line burst", options: ON_OFF, default: "on" },
   fxCursor: { label: "Typing-cursor page titles", options: ON_OFF, default: "off" },
 };
-const FX_KEYS = Object.keys(FX_CHOICES);
 
 // Round-2 animations (Appearance → Animations and sci-fi FX), each on or off. js/anims.js and css/anims.css
 // draw them; the three level-up ones are choices under Level-up effect instead, since only one can play.
@@ -116,7 +115,6 @@ const ANIM_CHOICES = {
   animDay: { label: "Day complete: the seven rings close and glow", options: ON_OFF, default: "on" },
   animBuild: { label: "City: a building rebuilds floor by floor when its tier grows", options: ON_OFF, default: "on" },
 };
-const ANIM_KEYS = Object.keys(ANIM_CHOICES);
 const EFFECT_CHOICES = { ...ANIM_CHOICES, ...FX_CHOICES };
 const EFFECT_KEYS = Object.keys(EFFECT_CHOICES);
 

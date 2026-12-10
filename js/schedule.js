@@ -163,19 +163,8 @@ const PLANNED_DAYS = {
     ["cmput", "CMPUT Post-test 6: Queues and Linked Lists", "Due tonight (Canvas: 12:30 a.m.)"]),
 };
 
-// ---- ECON final rescue plan (Nov 22): what each template ECON slot covers ----
-// From the "ECON 101 Final Exam Rescue Plan" doc (Study page). On these dates the
-// template's generic ECON slot (Mon 2 p.m., Thu 11:15, Fri 11:00) becomes this.
-// The final is Mon Dec 14, 9 a.m. (DEADLINES); Dec 8–13 are in PLANNED_DAYS below.
-const ECON_FINAL_PLAN = {
-  // Nov 26: nothing on this list was done yet, so the dates moved. The new ones are full
-  // days in WEEK_NOV_23 and REPLAN_NOV_26 below; this object is now empty on purpose.
-};
-const econSlot = (date, slot) => ECON_FINAL_PLAN[date] ?? slot;
+// ---- ECON final (Mon Dec 14, 9 a.m., DEADLINES): exam-period days, Dec 8–13 in PLANNED_DAYS below ----
 
-// Dec 8–13: classes are over. ECON in the mornings, the rest of the day left for ASTRO and PHYS finals.
-const econFinalDay = (a, b) => [study("09:30", "12:00", ...a), rest("12:00", "13:00", "Dhuhr + lunch"),
-  ...(b ? [study("13:00", "14:30", ...b)] : [])];
 const PAST_FINAL = year => ["econ", `ECON past final: Fall ${year}, timed`, "150 min, on paper, no notes. Then mark it with the detailed answers"];
 // Exam period: ECON in the mornings until the Dec 14 final, PHYS (new Parts 9–11) in the afternoons.
 const examDay = (a, b, c) => [study("09:30", "12:00", ...a), rest("12:00", "13:00", "Dhuhr + lunch"),
@@ -316,13 +305,13 @@ function templateDay(date) {
   const phys = slot => (isBetween(date, SCHEDULE.physMidterm) ? PHYS_PREP : slot);
   const cmputMid = isBetween(date, SCHEDULE.cmputMidterm);
   switch (weekday) {
-    case 1: return monWed(date, phys(["phys", "PHYS review: this week's lectures"]), econSlot(date, ["econ", "ECON: this week's chapter"]));
+    case 1: return monWed(date, phys(["phys", "PHYS review: this week's lectures"]), ["econ", "ECON: this week's chapter"]);
     case 2: return tuesday(["phys", "PHYS prelab + submit last week's lab report", "Report due 11 a.m."]);
     case 3: return monWed(date, ["astro", "ASTRO: this week's module"], phys(["phys", "PHYS Content Quiz", "Due Thu night"]));
     case 4: return freeDay(
       cmputMid ? ["cmput", "CMPUT Midterm 3 prep", "Midterm Mon Dec 7, 25%"] : ["cmput", "CMPUT lab or assignment due Fri"],
-      econSlot(date, ["econ", "ECON: this week's chapter"]), ["phys", "PHYS lab report draft"], ["astro", "ASTRO: module + Knowledge Check"]);
-    case 5: return friday(econSlot(date, ["econ", "ECON problems"]), cmputMid ? ["cmput", "CMPUT Midterm 3 practice"] : ["cmput", "CMPUT assignment"]);
+      ["econ", "ECON: this week's chapter"], ["phys", "PHYS lab report draft"], ["astro", "ASTRO: module + Knowledge Check"]);
+    case 5: return friday(["econ", "ECON problems"], cmputMid ? ["cmput", "CMPUT Midterm 3 practice"] : ["cmput", "CMPUT assignment"]);
     case 6: return saturday(phys(["phys", "PHYS problem set"]));
     default: return [study("10:00", "11:30", "phys", "PHYS Reading Quiz + ASTRO Knowledge Check", "Both due Monday morning"),
       study("11:45", "13:00", "study", "Study Skills quiz + plan the week")];

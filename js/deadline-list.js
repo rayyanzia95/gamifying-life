@@ -44,24 +44,3 @@ function deadlineRow(deadline, ticked, { withDate = false } = {}) {
   }
   return row;
 }
-
-// A titled list of deadline rows, or a quiet line when there are none.
-function deadlineSection(title, deadlines, ticked, { withDate = false, empty = "Nothing due" } = {}) {
-  const heading = document.createElement("h3");
-  heading.className = "list-heading";
-  heading.textContent = title;
-  const count = document.createElement("span");
-  count.className = "muted";
-  count.textContent = String(deadlines.length);
-  heading.append(count);
-  if (deadlines.length === 0) {
-    const none = document.createElement("p");
-    none.className = "muted";
-    none.textContent = empty;
-    return [heading, none];
-  }
-  const list = document.createElement("ul");
-  list.className = "plain-list";
-  list.append(...deadlines.map(d => deadlineRow(d, ticked, { withDate })));
-  return [heading, list];
-}

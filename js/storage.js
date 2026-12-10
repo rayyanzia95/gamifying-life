@@ -39,19 +39,19 @@ function saveSettingEvent(key, value) {
   saveEvents(old ? events.map(e => (e === old ? next : e)) : [...events, next]);
 }
 
-// Synced config (an editable list, say) as one event per key, same rules as a setting: the later `at` wins.
-// { date, activity: "config", key, value, at: ms }
-function saveConfigEvent(key, value) {
-  const events = loadEvents();
-  const old = events.find(e => e.activity === "config" && e.key === key);
-  const next = { ...old, date: todayString(), activity: "config", key, value, at: Date.now() };
-  saveEvents(old ? events.map(e => (e === old ? next : e)) : [...events, next]);
-}
-
 // The saved value of a config key, or `fallback` when none was ever saved.
 function configValue(events, key, fallback) {
   const found = events.find(e => e.activity === "config" && e.key === key);
   return found ? found.value : fallback;
+}
+
+// Synced config (an editable list, say) as one event per key, same rules as a setting: the later `at` wins.
+// { date, activity: "config", key, value, at: ms }
+// Returns a new list; the caller saves it (commitWithUndo).
+function withConfigEvent(events, key, value) {
+  const old = events.find(e => e.activity === "config" && e.key === key);
+  const next = { ...old, date: todayString(), activity: "config", key, value, at: Date.now() };
+  return old ? events.map(e => (e === old ? next : e)) : [...events, next];
 }
 
 function dateString(d) {

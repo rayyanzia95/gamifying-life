@@ -361,18 +361,8 @@ h1 {
   stroke-width: 8;
 }
 
-/* A split Home ring (Health): each part in its own colour, over a faint
-   track in that colour. Sleep is night blue, diet rose, exercise the usual green. */
-.ring-part,
-.ring-part-track {
-  fill: none;
-  stroke-width: 8;
-}
-
-.ring-part-track {
-  opacity: 0.18;
-}
-
+/* Split bar parts (Health): each part in its own colour.
+   Sleep is night blue, diet rose, exercise the usual green. */
 .part-sleep {
   stroke: var(--sleep);
   background: var(--sleep);
