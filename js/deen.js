@@ -15,81 +15,53 @@ function findEvent(events, prayerId, setId, date = todayString()) {
   );
 }
 
-function toggleDone(prayerId, setId, date = prayerDate) {
-  const events = loadEvents();
-  const prayer = PRAYERS.find(p => p.id === prayerId);
-  const isMain = setId === mainSet(prayer).id;
-  // Not before its window opens (a stale page); unticking is always fine.
-  if (!findEvent(events, prayerId, setId, date) && !prayerOpen(prayerId, date)) return render();
-
-  const ticked = !findEvent(events, prayerId, setId, date);
-  const undo = commitWithUndo(all => {
-    if (!ticked) {
-      return clampAfterPrayerDua(all.filter(e => {
-        const sameDay = e.date === date && e.prayer === prayerId;
-        return !sameDay || !(isMain || e.set === setId);
-      }));
-    }
-    return clampAfterPrayerDua([...all, { date, prayer: prayerId, set: setId, ...backfillFields(date) }]);
+// Save change(events) with an undo, redraw, and offer the undo toast. A writer that finds nothing to
+// change returns the same array (see log-deen.js), and that gets no toast.
+function commitDeen(label, change) {
+  let changed = false;
+  const undo = commitWithUndo(events => {
+    const next = change(events);
+    changed = next !== events;
+    return next;
   });
   render();
-  showUndo(`${prayer.name} ${ticked ? "ticked" : "unticked"}`, undo, render);
+  if (changed) showUndo(label, undo, render);
 }
 
-// Save today's count for an activity as one event (none when it's 0),
-// replacing any earlier one for today. Used by the juz and dua counters.
-function saveTodayAmount(activity, amount) {
-  const today = todayString();
-  const others = loadEvents().filter(e => !(e.date === today && e.activity === activity));
-  const updated = amount > 0 ? [...others, { date: today, activity, amount }] : others;
-  saveEvents(updated);
-  render();
+function toggleDone(prayerId, setId, date = prayerDate) {
+  const prayer = PRAYERS.find(p => p.id === prayerId);
+  const ticked = !findEvent(loadEvents(), prayerId, setId, date);
+  // Not before its window opens (a stale page); unticking is always fine.
+  if (ticked && !prayerOpen(prayerId, date)) return render();
+  commitDeen(`${prayer.name} ${ticked ? "ticked" : "unticked"}`, events => logTogglePrayer(events, prayerId, setId, date));
 }
 
-// Replace today's event for this prayer set with change(event), leaving the rest alone.
-function updateEvent(prayerId, setId, change) {
-  const events = loadEvents();
-  const target = findEvent(events, prayerId, setId, prayerDate);
-  if (!target) return;
-  saveEvents(events.map(e => (e === target ? change(e) : e)));
-  render();
+// Save today's count for an activity as one event (none when it's 0). Used by the juz and dua counters.
+function saveTodayAmount(activity, amount, label) {
+  commitDeen(label, events => logSetTodayAmount(events, activity, amount));
+}
+
+// An add-on under a prayer (jama'ah, on time, masjid, dua, 10+ min): write it with writer, toast "Fajr masjid ticked".
+function toggleAddon(prayerId, setId, key, name, writer) {
+  const prayer = PRAYERS.find(p => p.id === prayerId);
+  const turningOn = !findEvent(loadEvents(), prayerId, setId, prayerDate)?.[key];
+  commitDeen(`${prayer.name} ${name} ${turningOn ? "ticked" : "unticked"}`, events => writer(events, prayerId, setId, prayerDate));
 }
 
 // [flag] uses the variable's value as the key, e.g. { ...e, masjid: !e.masjid }.
-function toggleFlag(prayerId, setId, flag) {
-  updateEvent(prayerId, setId, e => ({ ...e, [flag]: !e[flag] }));
-}
+const toggleFlag = (prayerId, setId, flag, name) =>
+  toggleAddon(prayerId, setId, flag, name, (events, ...ids) => logToggleFlag(events, ...ids, flag));
 
-// Jama'ah means you prayed on time, so ticking it ticks on time too.
-// Unticking it leaves on time alone; masjid is separate either way.
-function toggleJamaah(prayerId, setId) {
-  updateEvent(prayerId, setId, e => ({ ...e, jamaah: !e.jamaah, onTime: e.jamaah ? e.onTime : true }));
-}
-
-// The other direction: not on time means it can't have been jama'ah.
-function toggleOnTime(prayerId, setId) {
-  updateEvent(prayerId, setId, e => ({ ...e, onTime: !e.onTime, jamaah: e.onTime ? false : e.jamaah }));
-}
-
-function toggleDua(prayerId, setId) {
-  updateEvent(prayerId, setId, e => ({ ...e, dua: !e.dua, long: e.dua ? false : e.long }));
-}
+const toggleJamaah = (prayerId, setId) => toggleAddon(prayerId, setId, "jamaah", "jama'ah", logToggleJamaah);
+const toggleOnTime = (prayerId, setId) => toggleAddon(prayerId, setId, "onTime", "on time", logToggleOnTime);
+const toggleDua = (prayerId, setId) => toggleAddon(prayerId, setId, "dua", "dua", logToggleDua);
 
 function stepRakah(prayerId, set, delta) {
-  let events = loadEvents();
-  const event = findEvent(events, prayerId, set.id, prayerDate);
+  const prayer = PRAYERS.find(p => p.id === prayerId);
+  const event = findEvent(loadEvents(), prayerId, set.id, prayerDate);
   const next = (event ? (event.rakah ?? set.rakah) : 0) + delta;
-  if (next < 0 || next > set.rakah) return;
-
-  if (!event) {
-    events.push({ date: prayerDate, prayer: prayerId, set: set.id, rakah: next, ...backfillFields(prayerDate) });
-  } else if (next === 0) {
-    events = events.filter(e => e !== event);
-  } else {
-    event.rakah = next;
-  }
-  saveEvents(events);
-  render();
+  commitDeen(`${prayer.name} ${setLabel(set, prayer)} ${next}/${set.rakah}`,
+    events => logStepRakah(events, prayerId, set, prayerDate, delta));
 }
 
 function setLabel(set, prayer) {
@@ -117,11 +89,7 @@ function ramadanButtonOpen(today) {
 
 function toggleRamadan() {
   const done = ramadanDone(loadEvents());
-  const undo = commitWithUndo(all => done
-    ? all.filter(e => !(e.activity === "ramadan-complete" && e.year === ramadanYear()))
-    : [...all, { date: todayString(), activity: "ramadan-complete", year: ramadanYear() }]);
-  render();
-  showUndo(done ? "Ramadan unticked" : "Ramadan completed", undo, render);
+  commitDeen(done ? "Ramadan unticked" : "Ramadan completed", logToggleRamadan);
 }
 
 function drawRamadanDone(events) {
@@ -166,13 +134,13 @@ function render() {
     if (mainEvent && main.type === "fard") {
       addons.append(makeCheckbox("jama'ah", Boolean(mainEvent.jamaah), () => toggleJamaah(prayer.id, main.id)));
       addons.append(makeCheckbox("on time", Boolean(mainEvent.onTime), () => toggleOnTime(prayer.id, main.id)));
-      addons.append(makeCheckbox("masjid", Boolean(mainEvent.masjid), () => toggleFlag(prayer.id, main.id, "masjid")));
+      addons.append(makeCheckbox("masjid", Boolean(mainEvent.masjid), () => toggleFlag(prayer.id, main.id, "masjid", "masjid")));
     }
 
     if (mainEvent && main.type === "tahajjud") {
       addons.append(makeCheckbox("dua", Boolean(mainEvent.dua), () => toggleDua(prayer.id, main.id)));
       if (mainEvent.dua) {
-        addons.append(makeCheckbox("10+ min", Boolean(mainEvent.long), () => toggleFlag(prayer.id, main.id, "long")));
+        addons.append(makeCheckbox("10+ min", Boolean(mainEvent.long), () => toggleFlag(prayer.id, main.id, "long", "10+ min")));
       }
     }
 
@@ -189,7 +157,7 @@ function render() {
           row.append(makeCheckbox(setLabel(set, prayer), Boolean(event), () => toggleDone(prayer.id, set.id)));
         }
         if (event && set.type === "wajib") {
-          row.append(" ", makeCheckbox("on time", Boolean(event.onTime), () => toggleFlag(prayer.id, set.id, "onTime")));
+          row.append(" ", makeCheckbox("on time", Boolean(event.onTime), () => toggleFlag(prayer.id, set.id, "onTime", `${setLabel(set, prayer)} on time`)));
         }
         addons.append(row);
       }

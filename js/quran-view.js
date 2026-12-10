@@ -14,7 +14,7 @@ function quranTile(events) {
 function stepRevision(delta) {
   const next = todayRevision(loadEvents()) + delta;
   if (next < 0 || next > QURAN.total) return;
-  saveTodayAmount("quran", next);
+  saveTodayAmount("quran", next, `Juz ${next}`);
 }
 
 // Quran detail: Ramadan countdown, streak, and the pace needed to finish.

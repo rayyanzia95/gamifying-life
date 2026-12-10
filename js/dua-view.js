@@ -1,6 +1,6 @@
 // Dua screens on the Deen page: the tile and the detail card.
-// Uses makeCheckbox, makeStepper and streakBadge from ui.js, and makeTile, saveTodayAmount, streakLabel
-// and render from deen.js. Fine, because they only run after every script loads.
+// Uses makeCheckbox, makeStepper and streakBadge from ui.js, and makeTile, saveTodayAmount, commitDeen, streakLabel
+// and render from deen.js, and log-deen.js for the writers. Fine, because they only run after every script loads.
 
 // Dua tile (full row): adhkar and personal dua ticks, plus the after-prayers counter.
 function duaTile(events) {
@@ -13,40 +13,33 @@ function duaTile(events) {
 
 function personalTick(events) {
   return makeCheckbox("Made my own dua", Boolean(todayEvent(events, isPersonalDua)),
-    () => toggleToday(isPersonalDua, { activity: "dua" }));
+    () => toggleToday("Own dua", isPersonalDua, { activity: "dua" }));
 }
 
 // − 2 / 5 +: + stops at the number of fards ticked today.
 function afterPrayerStepper(events) {
   return makeStepper("after prayers", afterPrayerDuaToday(events), fardsPrayedToday(events),
-    delta => saveTodayAmount("dua-after-prayers", afterPrayerDuaToday(loadEvents()) + delta),
+    delta => {
+      const next = afterPrayerDuaToday(loadEvents()) + delta;
+      saveTodayAmount("dua-after-prayers", next, `Dua after prayers ${next}`);
+    },
     { step: 1, target: DAILY_FARDS, unit: "dua after prayers" });
 }
 
 function adhkarTicks(events) {
   return DUA.adhkar.map(a => makeCheckbox(a.name, Boolean(todayEvent(events, e => isAdhkar(e, a.id))),
-    () => toggleToday(e => isAdhkar(e, a.id), { activity: "adhkar", time: a.id })));
+    () => toggleToday(a.name, e => isAdhkar(e, a.id), { activity: "adhkar", time: a.id })));
 }
 
-// Tick or untick a once-a-day activity for today, without changing the old list.
-function toggleToday(matches, newEvent) {
-  const events = loadEvents();
-  const today = todayString();
-  const isToday = e => e.date === today && matches(e);
-  const updated = events.some(isToday)
-    ? events.filter(e => !isToday(e))
-    : [...events, { date: today, ...newEvent }];
-  saveEvents(updated);
-  render();
+// Tick or untick a once-a-day activity for today; label is the toast text, e.g. "Morning adhkar".
+function toggleToday(label, matches, newEvent) {
+  const isOn = Boolean(todayEvent(loadEvents(), matches));
+  commitDeen(`${label} ${isOn ? "unticked" : "ticked"}`, events => logToggleToday(events, matches, newEvent));
 }
 
 function togglePersonalLong() {
-  const today = todayString();
-  const updated = loadEvents().map(e =>
-    e.date === today && isPersonalDua(e) ? { ...e, long: !e.long } : e
-  );
-  saveEvents(updated);
-  render();
+  const isOn = Boolean(todayEvent(loadEvents(), isPersonalDua)?.long);
+  commitDeen(`Dua 10+ min ${isOn ? "unticked" : "ticked"}`, logTogglePersonalLong);
 }
 
 // Dua detail: adhkar, the dua-after-prayers counter, personal dua (+ 10+ min).
