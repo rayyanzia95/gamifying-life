@@ -23,6 +23,7 @@ function homeAmountForm({ key, button, note = false, onSave }) {
     className: "hl-input hl-input-note", placeholder: "note", maxLength: MAX_NOTE, value: homeDraft(`${key}-note`),
   });
   noteBox?.setAttribute("aria-label", "Note");
+  if (noteBox) noteBox.dataset.key = `${key}-note`;
   noteBox?.addEventListener("input", () => setHomeDraft(`${key}-note`, noteBox.value));
   const save = Object.assign(homeButton("hl-btn", button, () => {}, `${key}-save`), { type: "submit" });
   const error = Object.assign(document.createElement("p"), { className: "hl-error", hidden: true });
