@@ -304,6 +304,36 @@ const CityScene = (() => {
       stir();
     }, { capture: true, passive: true }));
     canvas.addEventListener("touchend", () => { s.touchMid = null; }, true);
+    passThroughTags(canvas);
+  }
+
+  // The tags sit over the canvas, so a wheel or mouse drag that starts on one would never reach it. Hand those to the canvas as
+  // copies (OrbitControls and the listeners above take them as their own); a drag that moved more than DRAG_PX then isn't a tap,
+  // so its click neither opens the branch nor follows the link. Touch is left alone: phones are still, and a tag tap stays a tap.
+  const DRAG_PX = 5;
+  function passThroughTags(canvas) {
+    const onTag = e => !s.still && e.target.closest?.(".city-tag")?.parentElement === canvas.parentElement; // the stage can be redrawn, so ask the document
+    document.addEventListener("wheel", e => {
+      if (!onTag(e)) return;
+      e.preventDefault();
+      canvas.dispatchEvent(new WheelEvent("wheel", e));
+    }, { passive: false });
+    document.addEventListener("pointerdown", e => {
+      s.tagDrag = null; // a drag that ended off its tag left no click behind
+      if (!onTag(e) || e.pointerType === "touch") return;
+      s.tagDrag = { x: e.clientX, y: e.clientY, moved: false };
+      canvas.dispatchEvent(new PointerEvent("pointerdown", e));
+    });
+    window.addEventListener("pointermove", e => {
+      const drag = s.tagDrag;
+      if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > DRAG_PX) drag.moved = true;
+    });
+    window.addEventListener("click", e => { // window capture runs before city-home's document handler
+      const moved = s.tagDrag?.moved;
+      s.tagDrag = null;
+      if (moved && onTag(e)) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    document.addEventListener("contextmenu", e => { if (onTag(e)) e.preventDefault(); }); // a right drag pans
   }
 
   // Slide the zoomed view by a drag of dx, dy screen pixels: the picture follows the pointer (applyFrame keeps it inside the frame).
@@ -464,6 +494,7 @@ const CityScene = (() => {
     if (!tag) {
       tag = document.createElement("a");
       tag.className = "city-tag";
+      tag.draggable = false; // a drag on a tag moves the city, not the link (see passThroughTags)
       s.tags.set(item.id, tag);
     }
     tag.style.setProperty("--c", item.c);
