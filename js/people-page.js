@@ -6,7 +6,6 @@
 
 const MAX_NAME_LENGTH = 40;
 const CLOCK_REFRESH_MS = 60 * 1000;
-const KIND_VERBS = { call: "called", text: "texted", visit: "visited" };
 
 function button(text, onClick, pressed = null) {
   const b = Object.assign(document.createElement("button"),
@@ -83,9 +82,7 @@ function personRow(person, events, today) {
   if (personDue(events, person, today)) {
     who.append(Object.assign(document.createElement("small"), { className: "people-due", textContent: "due" }));
   }
-  const group = PEOPLE.groups.find(g => g.id === person.group);
-  const kinds = PEOPLE.kinds.filter(kind => kind.id !== "visit" || group?.visits);
-  const buttons = kinds.map(kind => {
+  const buttons = personKinds(person).map(kind => {
     const done = events.some(e => isContact(e) && e.date === today &&
       e.name === person.name && e.kind === kind.id);
     return button(done ? `${kind.name} ✓` : kind.name, () => toggleContact(person, kind.id), done);

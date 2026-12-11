@@ -3,6 +3,14 @@
 // Callers save the result (commitWithUndo / saveEvents) and redraw. Event shapes: see score-people.js.
 // Needs: score-people.js (isContact, isWished, isDue, peopleList), storage.js (todayString).
 
+const KIND_VERBS = { call: "called", text: "texted", visit: "visited" };
+
+// The kinds a person can be logged with: visits only for groups you visit (PEOPLE.groups[].visits).
+function personKinds(person) {
+  const group = PEOPLE.groups.find(g => g.id === person.group);
+  return PEOPLE.kinds.filter(kind => kind.id !== "visit" || group?.visits);
+}
+
 // One tap logs a call/text/visit; tapping it again takes the latest one back. The person's group is
 // copied in (so a call home still counts after the person is removed).
 function logToggleContact(events, personName, kind, date) {

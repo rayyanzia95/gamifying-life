@@ -1,5 +1,5 @@
-// What is due today, as data (no DOM): the Today checklist draws from this. Deen and Health are not here: Home's
-// cards (home-deen.js, home-health.js) show them. Needs the scoring files.
+// What is due today, as data (no DOM): the Today checklist draws from this. Deen, Health, Money and People are not here:
+// Home's cards (home-deen.js, home-health.js, home-money.js, home-people.js) show them. Needs the scoring files.
 // An item: { act, label, sub, done, count?, goal?, later?, soon?, branch }. act is what a tap does (quick-log-ui.js).
 
 function lastStudyCourse(events) {
@@ -31,18 +31,12 @@ function academicsItems(events, today) {
     count: Math.min(blocks, ACADEMICS.blocksPerDay), goal: ACADEMICS.blocksPerDay, sub: `${ACADEMICS.blockMinutes} min each` }, ...due];
 }
 
-function moneyLoggedToday(events, today) {
-  return events.some(e => e.date === today && (e.activity === "spend" || e.activity === "no-spend"));
-}
-
 // Groups in branch order; each { id, name, items, done, total }. A counted item is one item (done when full).
 function todayItems(events, today, now) {
   const byBranch = {
     chores: choreItems(events, today),
     academics: academicsItems(events, today),
     personal: [{ act: "journal", label: "Journalled today", done: events.some(e => e.activity === "journal" && e.date === today), sub: "" }],
-    money: [{ act: "spend", label: "Money logged today", done: moneyLoggedToday(events, today),
-      sub: events.some(e => e.date === today && e.activity === "no-spend") ? "no spend today" : "a spend, or no spend" }],
   };
   return BRANCHES.filter(b => byBranch[b.id]?.length).map(b => {
     const items = byBranch[b.id].map(item => ({ ...item, branch: b.id }));

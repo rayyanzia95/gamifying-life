@@ -112,20 +112,12 @@ function qlSetJournal(on) {
   });
 }
 
-// Money: a spend today; it also ends that day's no-spend, like addSpend in money-page.js.
+// Money: a spend today; it also ends that day's no-spend. Same writer as the Money page (log-money.js).
 function qlAddSpend(cents, category) {
-  const today = todayString();
-  return qlCommit(events => [
-    ...events.filter(e => !(e.activity === "no-spend" && e.date === today)),
-    { id: qlId(), date: today, activity: "spend", cents, category },
-  ]);
+  return qlCommit(events => logAddSpend(events, todayString(), cents, category, ""));
 }
 
-// Money: "No spend today", like toggleNoSpend in money-page.js.
+// Money: "No spend today". Same writer as the Money page (log-money.js).
 function qlToggleNoSpend() {
-  const today = todayString();
-  const mine = e => e.activity === "no-spend" && e.date === today;
-  return qlCommit(events => events.some(mine)
-    ? events.filter(e => !mine(e))
-    : [...events, { id: qlId(), date: today, activity: "no-spend" }]);
+  return qlCommit(events => logToggleNoSpend(events, todayString()));
 }

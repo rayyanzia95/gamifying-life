@@ -11,19 +11,7 @@ function ringArc(cls, r, from, length) {
     transform="rotate(-90 50 50)" stroke-dasharray="0 ${from} ${length} ${C}"/>`;
 }
 
-// 850 → "$8.50". Shared by the Money page.
-function dollars(cents) {
-  return "$" + (cents / 100).toFixed(2);
-}
-
-// The goal the savings ring shows: the latest one, or null if none is set yet.
-function currentGoal(events) {
-  return savingsGoals(events).at(-1) ?? null;
-}
-
-function savedPercent(goal) {
-  return Math.round(Math.min(goal.saved / goal.cents, 1) * 100);
-}
+// dollars, currentGoal and savedPercent live in log-money.js (Home's Money card shares them).
 
 // "4 days" (today included), or "last day" on Saturday.
 function daysToGo(week, today) {

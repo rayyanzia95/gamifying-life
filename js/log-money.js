@@ -1,9 +1,27 @@
 // Pure Money writers: events in, new events out. No DOM, no saving, no mutation, so the Money page and
 // Home can both log spends, no-spend days, deposits and the budget and write exactly the same events.
 // Callers save the result (commitWithUndo / saveEvents) and redraw. Event shapes: see scoring.js "Money".
-// Needs: score-money.js (buildSpend), storage.js (weekStart, todayString).
+// Needs: score-money.js (buildSpend, savingsGoals), storage.js (weekStart, todayString).
 
 const MAX_SPEND_DOLLARS = 100000; // anything bigger is a typo
+const MONEY_LOW_SHARE = 0.2; // the budget bar turns gold under this share left
+
+// 850 → "$8.50". Shared by the Money page and Home's Money card.
+function dollars(cents) {
+  return "$" + (cents / 100).toFixed(2);
+}
+
+// The goal the savings ring and bar show: the latest one, or null if none is set yet.
+function currentGoal(events) {
+  return savingsGoals(events).at(-1) ?? null;
+}
+
+function savedPercent(goal) {
+  return Math.round(Math.min(goal.saved / goal.cents, 1) * 100);
+}
+
+// The budget bar's fill: how much of the week's budget is left, 0..1 (0 with no budget).
+const budgetLeftShare = week => (week.budget ? week.left / week.budget : 0);
 
 // "8.50" or "$8.50" → 850. null if it isn't a positive amount.
 function parseCents(text) {

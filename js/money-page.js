@@ -3,8 +3,6 @@
 // (budget, spent, left, by category) and Savings (goal + deposits).
 // The event shapes are listed in scoring.js under "Money".
 
-const MONEY_LOW_SHARE = 0.2; // the budget bar turns gold under this share left
-
 // Saves a change through the shared writers (log-money.js), redraws, and shows the undo toast when
 // there is a label. parseCents and isNoSpendOn live in log-money.js too.
 function commitMoney(label, change) {
@@ -247,7 +245,7 @@ function paceLine(week, dayNumber) {
 // The budget bar: how much is left, draining as he spends. Gold (never red) when low;
 // the tick marks where an even pace would have it today.
 function budgetBar(week, dayNumber) {
-  const leftShare = week.budget ? week.left / week.budget : 0;
+  const leftShare = budgetLeftShare(week);
   const bar = document.createElement("div");
   bar.className = "big-bar";
   const fill = document.createElement("div");

@@ -107,6 +107,25 @@ function homeText(className, text) {
   return span;
 }
 
+// Keep a folded <details> (say a "＋ Deposit" form) open or shut across redraws; id must not clash with a branch id.
+function homeFold(id, summaryText, ...body) {
+  const fold = document.createElement("details");
+  fold.className = "hl-fold";
+  fold.open = homeOpenCards.has(id);
+  fold.addEventListener("toggle", () => {
+    homeOpenCards = new Set(fold.open ? [...homeOpenCards, id] : [...homeOpenCards].filter(open => open !== id));
+  });
+  const summary = document.createElement("summary");
+  summary.textContent = summaryText;
+  fold.append(summary, ...body);
+  return fold;
+}
+
+// Text typed into a Home field but not saved yet (key -> text), so a redraw (the minute tick, a pill tap) doesn't lose it.
+let homeDrafts = {};
+const homeDraft = key => homeDrafts[key] ?? "";
+const setHomeDraft = (key, text) => { homeDrafts = { ...homeDrafts, [key]: text }; };
+
 // A round tick, then the label. Options: time (small text before the tick), note (muted text after the label),
 // dim (greyed), closed (not tickable yet: aria-disabled), next (accent stripe), right (an element at the row's end, e.g. a pill group).
 // A closed tick is still tappable: onTap decides what a tap does (say, "opens at 3:35").
