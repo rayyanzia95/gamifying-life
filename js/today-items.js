@@ -1,5 +1,5 @@
-// What is due today, as data (no DOM): the Today checklist draws from this. Deen is not here: Home's Deen column
-// (home-deen.js) shows it. Needs the scoring files.
+// What is due today, as data (no DOM): the Today checklist draws from this. Deen and Health are not here: Home's
+// cards (home-deen.js, home-health.js) show them. Needs the scoring files.
 // An item: { act, label, sub, done, count?, goal?, later?, soon?, branch }. act is what a tap does (quick-log-ui.js).
 
 function lastStudyCourse(events) {
@@ -21,17 +21,6 @@ function choreItems(events, today) {
   });
 }
 
-function healthItems(events, today) {
-  const week = weekStart(today);
-  const sessions = events.filter(e => isExercise(e) && e.date >= week && e.date < shiftDate(week, 7));
-  const water = events.find(e => isDiet(e) && e.date === today)?.water ?? 0;
-  return [
-    { act: "workout", label: "Workout", done: sessions.some(e => e.date === today), sub: `${sessions.length} of ${EXERCISE.perWeek} this week` },
-    { act: "water", label: "Water", done: water >= DIET.water.glasses, count: Math.min(water, DIET.water.glasses),
-      goal: DIET.water.glasses, sub: "tap to add a glass" },
-  ];
-}
-
 function academicsItems(events, today) {
   const blocks = events.filter(e => isStudy(e) && e.date === today).length;
   const ticked = tickedDeadlines(events);
@@ -50,7 +39,6 @@ function moneyLoggedToday(events, today) {
 function todayItems(events, today, now) {
   const byBranch = {
     chores: choreItems(events, today),
-    health: healthItems(events, today),
     academics: academicsItems(events, today),
     personal: [{ act: "journal", label: "Journalled today", done: events.some(e => e.activity === "journal" && e.date === today), sub: "" }],
     money: [{ act: "spend", label: "Money logged today", done: moneyLoggedToday(events, today),
