@@ -5,17 +5,18 @@
 // 3D over the buildings; the gradient and the far starfield are drawn straight to the screen so they never move with the camera.
 
 const CityStars = (() => {
-  const LIFT = 5;          // the constellations float this far above the tallest roof in town, staggered a little per branch
-  const STAGGER = 2;
+  const LIFT = 8;          // the constellations float this far above the tallest roof in town, staggered a little per branch
+  const STAGGER = 3;
   const TURN = Math.PI / 6;  // the default camera is turned this far from straight on (scene.js VIEW_STARS); figures face it
   const SEED = 7;
   const FAR_STARS = 360;
   const TAP_PX = 38;         // a tap this close to a star counts as a tap on its constellation
-  const GLOW_PX = 36, DOT_PX = 9, FAR_PX = 3.2;
+  const GLOW_PX = 36, DOT_PX = 10, FAR_PX = 3.2;
   const SKY = {
     dark: { top: 0x03050f, mid: 0x0a1330, glow: 0x24386a, below: 0x050814, far: 0.8, unlit: [0.62, 0.72, 0.92], line: 0.32 },
-    light: { top: 0x6e9fe0, mid: 0xaecbef, glow: 0xf8dcc0, below: 0xe9d9c6, far: 0.0, unlit: [0.3, 0.38, 0.54], line: 0.45 },
+    light: { top: 0x6e9fe0, mid: 0xaecbef, glow: 0xf8dcc0, below: 0xe9d9c6, far: 0.0, unlit: [0.26, 0.34, 0.5], line: 0.5 },
   };
+  const LIGHT_TINT = 0.78; // a lit star's colour on the light sky, so it reads against the pale blue
   const HORIZON = 0.36; // where the sky meets the ground, as a fraction of the stage height from the bottom
 
   let st = null;
@@ -81,19 +82,21 @@ const CityStars = (() => {
 
   const starMaterial = () => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uWhite: { value: 0.75 }, uHalo: { value: 0.7 } },
-    vertexShader: `uniform float uTime, uPx; attribute float aSize, aPhase, aLit; attribute vec3 color; varying vec3 vC; varying float vLit, vTw;
+    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uWhite: { value: 0.75 }, uHalo: { value: 0.7 }, uInner: { value: 0 }, uUnlit: { value: 0.75 }, uScale: { value: 1 } },
+    vertexShader: `uniform float uTime, uPx, uScale; attribute float aSize, aPhase, aLit; attribute vec3 color; varying vec3 vC; varying float vLit, vTw;
       void main() {
         vC = color; vLit = aLit;
         vTw = 0.82 + 0.18 * sin(uTime * (1.1 + aPhase * 0.3) + aPhase * 9.0);
-        gl_PointSize = aSize * uPx * mix(1.0, vTw, aLit);
+        gl_PointSize = aSize * uPx * mix(1.0, uScale, aLit) * mix(1.0, vTw, aLit);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
-    fragmentShader: `uniform float uWhite, uHalo; varying vec3 vC; varying float vLit, vTw;
+    fragmentShader: `uniform float uWhite, uHalo, uInner, uUnlit; varying vec3 vC; varying float vLit, vTw;
       void main() {
         ${DOT}
-        vec3 c = mix(vC, vec3(1.0), core * uWhite * vLit);
-        float a = vLit > 0.5 ? clamp(core + halo * uHalo, 0.0, 1.0) * vTw : core * 0.9;
+        float inner = 1.0 - smoothstep(0.06, 0.15, d); // a small white heart, for the light sky
+        vec3 c = mix(vC, vec3(1.0), max(core * uWhite, inner * uInner) * vLit);
+        float quiet = (1.0 - smoothstep(0.26, 0.46, d)) * uUnlit; // an unlit star: a plain dot, visible but calm
+        float a = vLit > 0.5 ? clamp(core + halo * uHalo, 0.0, 1.0) * vTw : quiet;
         gl_FragColor = vec4(c, a);
       }`,
   });
@@ -115,10 +118,15 @@ const CityStars = (() => {
     show(false);
   }
 
-  function show(on) {
-    st.shown = on;
-    [st.sky, st.far, st.stars, st.lines].forEach(o => { o.visible = on; });
+  // sky: the gradient and the far starfield; figures: the constellations (hidden in build mode, where the slots need the room).
+  function show(sky, figures = sky) {
+    st.shown = figures;
+    [st.sky, st.far].forEach(o => { o.visible = sky; });
+    [st.stars, st.lines].forEach(o => { o.visible = figures; });
   }
+
+  // Where the sky meets the land, as a share of the stage height from the bottom (scene.js moves it with the camera).
+  const setHorizon = share => { st.sky.material.uniforms.uHorizon.value = share; };
 
   // Dark or light sky. Glow is additive on the dark sky, plain on the light one, where an additive glow would wash out.
   function setTheme(dark) {
@@ -126,11 +134,21 @@ const CityStars = (() => {
     const sky = SKY[dark ? "dark" : "light"], u = st.sky.material.uniforms;
     u.uTop.value.set(sky.top); u.uMid.value.set(sky.mid); u.uGlow.value.set(sky.glow); u.uBelow.value.set(sky.below);
     st.far.material.uniforms.uAlpha.value = sky.far;
-    const blend = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
-    st.stars.material.blending = blend;
-    st.stars.material.uniforms.uWhite.value = dark ? 0.75 : 0.0; // a white core and a wide halo are for the dark sky only
-    st.stars.material.uniforms.uHalo.value = dark ? 0.7 : 0.3;
-    st.lines.material.blending = blend;
+    starLook(st.stars.material, dark);
+    st.lines.material.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+  }
+
+  // How lit stars read: on the dark sky a white core inside a bright additive glow; on the light sky (where additive
+  // light washes out) a normal-blended coloured glow round a small white heart. Shared with the Big sky (sky.js).
+  function starLook(material, dark) {
+    const u = material.uniforms;
+    material.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+    material.needsUpdate = true;
+    u.uWhite.value = dark ? 0.75 : 0;
+    u.uInner.value = dark ? 0 : 1;
+    u.uHalo.value = dark ? 0.7 : 1.1;
+    u.uScale.value = dark ? 1 : 1.35; // a lit star is larger on the light sky, where a glow carries less
+    u.uUnlit.value = dark ? 0.7 : 0.8;
   }
 
   // World position of a figure's star: the local pattern turned to face the default camera, over the building.
@@ -176,7 +194,7 @@ const CityStars = (() => {
     const entries = order.map(({ group, item }, slot) => {
       const shape = cityConstellation(item, SEED);
       const base = { x: group.position.x, y: roof + LIFT + (slot % 3) * STAGGER, z: group.position.z };
-      const colour = rgb(colourOf(item)).multiplyScalar(st.dark ? 1 : 0.8); // a touch deeper on the light sky
+      const colour = rgb(colourOf(item)).multiplyScalar(st.dark ? 1 : LIGHT_TINT); // deeper on the light sky
       return { item, shape, colour, world: shape.stars.map(star => worldStar(base, star)) };
     });
     fillFigures(st.stars, st.lines, entries, st.dark);
@@ -202,6 +220,6 @@ const CityStars = (() => {
 
   const pick = (camera, box, clientX, clientY) => (st?.shown ? nearest(st.figures, camera, box, clientX, clientY) : null);
 
-  return { create, show, setTheme, sync, tick, pick, horizon: HORIZON,
-    makeSky, makeFarStars, starMaterial, lineMaterial, fillFigures, nearest, palette: SKY }; // the pieces js/city/sky.js reuses
+  return { create, show, setHorizon, setTheme, sync, tick, pick, horizon: HORIZON,
+    makeSky, makeFarStars, starMaterial, lineMaterial, fillFigures, nearest, starLook, palette: SKY, lightTint: LIGHT_TINT }; // the pieces js/city/sky.js reuses
 })();

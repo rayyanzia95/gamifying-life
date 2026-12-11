@@ -42,8 +42,11 @@ function cityLoad3d() {
   return cityLoading;
 }
 
+let cityWebgl = null; // asked once: every probe opens a WebGL context, and a browser only keeps about sixteen
+
 function cityHasWebgl() {
-  try { return !!document.createElement("canvas").getContext("webgl"); } catch { return false; }
+  cityWebgl ??= (() => { try { return !!document.createElement("canvas").getContext("webgl"); } catch { return false; } })();
+  return cityWebgl;
 }
 
 // Held still on phones and when motion isn't welcome.
@@ -139,7 +142,7 @@ function cityStreaksHtml(events) {
 
 // The branches as a legend: links like the tags, so a tap goes to that branch's card in the log.
 function cityLegendHtml(branches) {
-  return `<nav class="city-legend" aria-label="Branches">${branches.map(b => `<a class="city-chip" href="${b.page}" data-branch="${b.id}" style="--c: var(--${b.id})">
+  return `<nav class="city-legend" aria-label="Branches">${branches.map(b => `<a class="city-chip" href="${b.page}" data-branch="${b.id}" style="--c: var(--${b.id})" aria-label="${b.name}, ${cityPercent(b.share)}% today" title="${b.name}">
     <i></i><span>${b.name}</span><span class="num">${cityPercent(b.share)}%</span></a>`).join("")}</nav>`;
 }
 
@@ -156,7 +159,7 @@ function cityHudHtml(events, overall, overallXp, branches, state) {
   return `<div class="city-hud city-hud-tl"><span class="city-date">${dayLabel(todayString())}</span>${cityNextPrayerHtml(events, todayString())}</div>
     <div class="city-hud city-hud-tr">${cityLevelHtml(overall, overallXp)}${cityStreaksHtml(events)}</div>
     ${corner}
-    <div class="city-hud city-hud-br">${cityLegendHtml(branches)}</div>`;
+    ${cityIsSky() || cityBuilding ? "" : `<div class="city-hud city-hud-br">${cityLegendHtml(branches)}</div>`}`; // the Big sky's cards say the same; build mode needs the room for its hint
 }
 
 let cityPending = null; // the items for the 3D stage that cityHomeMount fills in

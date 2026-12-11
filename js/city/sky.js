@@ -13,12 +13,13 @@ const CitySky = (() => {
   const SEED = 7;                        // the same figures as City + stars
   const DRIFT_PX = 6, POINTER_PX = 8, EASE = 0.06; // sway and pointer parallax, in px at mid depth
   const EDGE = 12, HUD_GAP = 10;         // room kept at the stage edge and around the HUD panels
-  const GLOW = { share: 0.22, range: [20, 46] }, DOT = { share: 0.08, range: [6, 14] }; // star sizes follow the cluster's width
+  const GLOW = { share: 0.22, range: [20, 46] }, DOT = { share: 0.09, range: [9, 17] }; // star sizes follow the cluster's width
+  const NEBULA = { dark: 0.3, light: 0.34, lit: 0.14, wide: 1.7, tall: 2.6 }; // the glow behind a cluster: opacity (more when lit), and its size against the figure
   const STARFIELD = { count: 520, low: -1, high: 1, skew: 1, fade: [-1.1, -0.85] };
   const SHOOT = { first: 1200, every: 20000, lasts: 1.6, depth: 90, from: [0.3, 0.1], to: [0.92, 0.44], length: 0.2, parts: 10, strands: [-1, 0, 1] }; // strands: px offsets, so the line is thicker than 1px
   const THEMES = {
-    dark: { top: 0x03050f, mid: 0x0a1330, glow: 0x24386a, far: 0.85, white: 0.75, halo: 0.7, tint: 1, trail: 0xffffff },
-    light: { top: 0xa9c3ea, mid: 0xd4dff2, glow: 0xfbe4d0, far: 0, white: 0, halo: 0.3, tint: 0.8, trail: 0xb77a1c }, // a pale dawn
+    dark: { top: 0x03050f, mid: 0x0a1330, glow: 0x24386a, far: 0.85, tint: 1, trail: 0xffffff },
+    light: { top: 0xa9c3ea, mid: 0xd4dff2, glow: 0xfbe4d0, far: 0, tint: CityStars.lightTint, trail: 0xb77a1c }, // a pale dawn
   };
 
   let s = null; // everything three.js made, once
@@ -39,6 +40,34 @@ const CitySky = (() => {
     return trail;
   }
 
+  // A soft round glow, white to clear, that a sprite tints with a branch's colour.
+  function makeGlowMap() {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext("2d"), glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    [[0, 1], [0.35, 0.45], [0.7, 0.1], [1, 0]].forEach(([at, alpha]) => glow.addColorStop(at, `rgba(255,255,255,${alpha})`));
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  // One faint glow sprite behind each cluster, in its branch colour, a little stronger the more of today is lit.
+  function drawNebulae(slots) {
+    s.nebulae.children.forEach(sprite => sprite.material.dispose());
+    s.nebulae.clear();
+    const blending = s.dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+    slots.forEach(({ slot, centre, k, item, colour }) => {
+      const material = new THREE.SpriteMaterial({ map: s.glowMap, color: colour, transparent: true, depthWrite: false, blending,
+        opacity: (s.dark ? NEBULA.dark : NEBULA.light) + NEBULA.lit * Math.min(item.lit, 1) });
+      const sprite = new THREE.Sprite(material);
+      const wide = slot.figW * k * NEBULA.wide;
+      sprite.position.set(centre[0], centre[1], -slot.d);
+      sprite.scale.set(wide, Math.max(slot.figH * k * NEBULA.tall, wide * 0.55), 1);
+      sprite.renderOrder = -50;
+      s.nebulae.add(sprite);
+    });
+  }
+
   function create() {
     const canvas = document.createElement("canvas");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -54,8 +83,9 @@ const CitySky = (() => {
     stars.frustumCulled = lines.frustumCulled = false;
     stars.renderOrder = 2;
     lines.renderOrder = 1;
-    scene.add(sky, far, lines, stars, trail);
-    s = { canvas, renderer, scene, camera, sky, far, stars, lines, trail, dark: true, host: null, items: [], shapes: [], figures: [], cards: new Map(),
+    const nebulae = new THREE.Group();
+    scene.add(sky, far, nebulae, lines, stars, trail);
+    s = { canvas, renderer, scene, camera, sky, far, nebulae, stars, lines, trail, dark: true, px: { w: 0, h: 0 }, glowMap: makeGlowMap(), host: null, items: [], shapes: [], figures: [], cards: new Map(),
       size: { w: 0, h: 0 }, pointer: { x: 0, y: 0 }, eased: { x: 0, y: 0 }, shootAt: null, opts: {}, still: false, visible: true, queued: false, last: 0, down: null };
     watchPointer();
     new IntersectionObserver(([e]) => { s.visible = e.isIntersecting; wake(); }).observe(canvas);
@@ -89,9 +119,8 @@ const CitySky = (() => {
     u.uTop.value.set(t.top); u.uMid.value.set(t.mid); u.uGlow.value.set(t.glow); u.uBelow.value.set(t.mid);
     s.far.material.uniforms.uAlpha.value = t.far;
     const blend = s.dark ? THREE.AdditiveBlending : THREE.NormalBlending;
-    [s.stars, s.lines, s.trail].forEach(o => { o.material.blending = blend; });
-    s.stars.material.uniforms.uWhite.value = t.white;
-    s.stars.material.uniforms.uHalo.value = t.halo;
+    [s.lines, s.trail].forEach(o => { o.material.blending = blend; });
+    CityStars.starLook(s.stars.material, s.dark);
     const colour = new THREE.Color(t.trail), at = s.trail.geometry.attributes.color;
     for (let i = 0; i < at.count; i++) at.setXYZ(i, colour.r, colour.g, colour.b);
     at.needsUpdate = true;
@@ -123,6 +152,7 @@ const CitySky = (() => {
     const { inset, avoid } = reserved(w, h);
     const slots = citySkyLayout({ count: s.items.length, w, h, inset, avoid, card: cardSize(), ratios: boxes.map(b => b.h / b.w) });
     const scale = s.dark ? 1 : THEMES.light.tint;
+    const glows = [];
     s.figures = slots.map((slot, i) => {
       const { id } = s.items[i], shape = s.shapes[i], box = boxes[i];
       const d = DEPTH.far + (DEPTH.near - DEPTH.far) * slot.depth, k = wpp(d, h);
@@ -130,17 +160,22 @@ const CitySky = (() => {
       const centre = [(slot.x - w / 2) * k, (h / 2 - slot.y) * k];
       const world = shape.stars.map(star => [centre[0] + (star.x - box.cx) * unit, centre[1] + (star.y - box.cy) * unit, -d + star.z * unit]);
       const colour = new THREE.Color(CityScene.cssColor(s.items[i].c, s.host)).multiplyScalar(scale);
+      glows.push({ slot: { ...slot, d }, centre, k, item: s.items[i], colour });
       return { id, shape, world, colour, glow: sized(slot.figW, GLOW), dot: sized(slot.figW, DOT), item: s.items[i],
         anchor: [centre[0], centre[1] - (slot.figH * k) / 2, -d] };
     });
     CityStars.fillFigures(s.stars, s.lines, s.figures, s.dark);
+    drawNebulae(glows);
   }
 
   function fit() {
     const w = s.canvas.clientWidth, h = s.canvas.clientHeight;
     if (!w || !h) return;
     s.size = { w, h };
-    s.renderer.setSize(w, h, false);
+    if (s.px.w !== w || s.px.h !== h) { // setSize clears the canvas, so an unchanged box is left alone
+      s.renderer.setSize(w, h, false);
+      s.px = { w, h };
+    }
     s.camera.aspect = w / h;
     s.camera.updateProjectionMatrix();
     build();
@@ -223,6 +258,11 @@ const CitySky = (() => {
     s.queued = false;
     if (!s.still) wake();
     if (document.hidden || !s.visible || (!s.still && time - s.last < FRAME_MS)) return;
+    draw(time);
+  }
+
+  // One frame, now. mount() calls it too, so a redraw of Home never shows the canvas blank until the next throttled frame.
+  function draw(time) {
     s.last = time;
     const t = time / 1000, pixelRatio = s.renderer.getPixelRatio();
     moveCamera(t);
@@ -242,6 +282,7 @@ const CitySky = (() => {
     applyTheme();
     s.size = { w: 0, h: 0 };
     fit();
+    if (s.size.w && s.visible && !document.hidden) draw(performance.now());
     wake(); // fit() skips this when the box has no size yet; the data may have changed too
   }
 

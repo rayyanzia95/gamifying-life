@@ -22,9 +22,18 @@ const CityScene = (() => {
     pool: { main: "#00CED1", accent: "#FF4500", dark: "#008B8B", light: "#E0FFFF", glow: "#00FFFF" },
   };
 
-  // City + stars (data-scene="citystars"): a lower camera, the city in the bottom of the frame, a sky above it.
-  const VIEW_CITY = { at: [50, 50, 50], polar: [0.18, 0.42], frame: 0, zoom: 1 };
-  const VIEW_STARS = { at: [42, 21, 72.7], polar: [0.3, 0.47], frame: 0.3, zoom: 1 };
+  // The two cameras. at: where it looks from (it always looks at TARGET); polar: orbit limits in turns of PI; fillW / fillH: the
+  // most of the stage's width / height the plot may take; low: where the plot's middle sits, as a share of the stage height from
+  // the bottom; zoom: the wheel and pinch limits. "stars" (City + stars) is a lower camera with the city in the bottom of the
+  // frame and a sky above it; "city" is the high one, which build mode needs to reach every slot.
+  const VIEWS = {
+    city: { at: [50, 50, 50], polar: [0.18, 0.42], fillW: 0.94, fillH: 0.9, low: 0.5, zoom: [0.8, 2.6] },
+    stars: { at: [42, 36, 72.7], polar: [0.3, 0.47], fillW: 0.97, fillH: 0.6, low: 0.39, zoom: [0.9, 1.8] },
+  };
+  const TARGET = [0, 2.5, 0]; // a little up, so the tall towers keep their tops in frame
+  const PLOT_TOP = 8;         // the height above the ground that the fit leaves room for (towers and their tags)
+  const GROUND_Y = 1.5;       // the height of the land's back edge: where the sky meets it
+  const TWEEN_MS = 600;       // the camera's move between the two views (build mode on / off)
 
   let s = null; // everything three.js made, once
 
@@ -174,14 +183,11 @@ const CityScene = (() => {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 300);
-    camera.position.set(50, 50, 50);
+    camera.position.set(...VIEWS.city.at);
     const controls = new THREE.OrbitControls(camera, canvas);
-    controls.target.set(0, 2.5, 0); // a little up, so the tall towers keep their tops in frame
+    controls.target.set(...TARGET);
     controls.update();
-    Object.assign(controls, {
-      enableDamping: true, enablePan: false, minZoom: 0.8, maxZoom: 2.6,
-      minPolarAngle: Math.PI * 0.18, maxPolarAngle: Math.PI * 0.42,
-    });
+    Object.assign(controls, { enableDamping: true, enablePan: false });
     const ground = cssColor("var(--city-ground)", host);
     const dark = cssColor("var(--bg)", host) < 0x808080;
     const hemi = new THREE.HemisphereLight(0xffffff, 0x444455, dark ? 0.45 : 0.6);
@@ -198,7 +204,7 @@ const CityScene = (() => {
     floor.receiveShadow = true;
     scene.add(floor);
     CityTerrain.build(scene);
-    s = { canvas, renderer, scene, camera, controls, floor, hemi, mode: "city", districts: new Map(), tags: new Map(), visible: true, last: 0, down: null, still: false, queued: false,
+    s = { canvas, renderer, scene, camera, controls, floor, hemi, mode: null, tween: null, frames: {}, frame: null, aspect: 1, px: { w: 0, h: 0 }, zoomAt: 0, districts: new Map(), tags: new Map(), visible: true, last: 0, down: null, still: false, queued: false,
       placed: new Map(), roads: null, markers: null, city: null, cityDrawn: false };
     CityStars.create(scene);
     addScenery();
@@ -235,17 +241,36 @@ const CityScene = (() => {
     });
   }
 
-  // The camera, sky and ground for the scene: "stars" (City + stars, but not while building: the slots need the high view)
-  // or "city". Moving the camera only when the mode changes leaves a user's orbit alone on every redraw.
-  function applyMode(mode) {
+  // The camera for the scene: "stars" (City + stars, but not while building: the slots need the high view) or "city". The sky
+  // stays in City + stars while building; only the constellations step aside. Moving the camera only when the mode changes
+  // leaves a user's orbit alone on every redraw. A change tweens (jumps when still: phones and reduced motion).
+  function applyMode(mode, sky, figures) {
+    s.floor.visible = !sky;
+    CityStars.show(sky, figures);
     if (s.mode === mode) return;
+    const first = s.mode === null;
     s.mode = mode;
-    const view = mode === "stars" ? VIEW_STARS : VIEW_CITY;
+    if (first || s.still || !s.frame) return setView(mode);
+    s.tween = { start: performance.now(), from: { at: s.camera.position.toArray(), frame: { ...s.frame }, zoom: s.camera.zoom }, to: mode };
+    const polar = Object.values(VIEWS).flatMap(view => view.polar); // both views' orbit limits, so the controls don't clamp the move
+    setLimits(Math.min(...polar), Math.max(...polar), VIEWS[mode].zoom);
+    wake();
+  }
+
+  const setLimits = (low, high, zoom) => {
+    Object.assign(s.controls, { minPolarAngle: low * Math.PI, maxPolarAngle: high * Math.PI, minZoom: zoom[0], maxZoom: zoom[1] });
+  };
+
+  // Put the camera straight on a view: where it looks from, its orbit limits and the stage fit for it.
+  function setView(mode) {
+    const view = VIEWS[mode];
+    s.tween = null;
     s.camera.position.set(...view.at);
-    [s.controls.minPolarAngle, s.controls.maxPolarAngle] = view.polar.map(a => a * Math.PI);
+    s.camera.zoom = Math.min(Math.max(s.camera.zoom, view.zoom[0]), view.zoom[1]);
+    setLimits(...view.polar, view.zoom);
     s.controls.update();
-    s.floor.visible = mode !== "stars";
-    CityStars.show(mode === "stars");
+    s.frame = s.frames[mode] ?? s.frame;
+    applyFrame();
   }
 
   // Light or dark: the sky, the ground and the lights follow the page's background colour.
@@ -279,17 +304,60 @@ const CityScene = (() => {
     s.cityDrawn = true;
   }
 
-  // The camera shows the whole plot whatever the shape of the box: wide boxes show the plot's width, tall ones its height.
+  // Where a view puts the plot on a stage of this aspect (width / height): its bounds are projected into the camera's own
+  // space, so the fit holds for any stage shape. half: half the visible height; cx, cy: the plot's middle in that space; low:
+  // where on the stage it sits; back: the land's back edge in that space (the sky's horizon).
+  function fitFor(view, aspect) {
+    const eye = new THREE.Vector3(...view.at);
+    const toView = new THREE.Matrix4().lookAt(eye, new THREE.Vector3(...TARGET), new THREE.Vector3(0, 1, 0)).setPosition(eye).invert();
+    const [width, depth] = CityTerrain.size;
+    const at = (x, y, z) => new THREE.Vector3(x * width / 2, y, z * depth / 2).applyMatrix4(toView);
+    const corners = [-1, 1].flatMap(x => [-1, 1].flatMap(z => [0, PLOT_TOP].map(y => at(x, y, z))));
+    const xs = corners.map(c => c.x), ys = corners.map(c => c.y);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const half = Math.max((x1 - x0) / (2 * aspect * view.fillW), (y1 - y0) / (2 * view.fillH));
+    const back = Math.max(...[-1, 1].flatMap(x => [-1, 1].map(z => at(x, GROUND_Y, z).y)));
+    return { half, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, low: view.low, back };
+  }
+
+  // Write the frame (and the zoom) into the camera. Zooming scales the picture about the plot's middle, so a zoom never
+  // pushes the city off the stage; the sky's horizon follows the land.
+  function applyFrame() {
+    if (!s.frame) return; // before the first fit
+    const { half, cx, cy, low, back } = s.frame, zoom = s.camera.zoom;
+    const middle = cy + (0.5 - low) * 2 * half / zoom;
+    Object.assign(s.camera, { left: cx - half * s.aspect, right: cx + half * s.aspect, top: middle + half, bottom: middle - half });
+    s.camera.updateProjectionMatrix();
+    s.zoomAt = zoom;
+    CityStars.setHorizon(low + (back - cy) * zoom / (2 * half));
+  }
+
   function fit() {
     const w = s.canvas.clientWidth, h = s.canvas.clientHeight;
     if (!w || !h) return;
-    s.renderer.setSize(w, h, false);
-    const aspect = w / h, stars = s.mode === "stars";
-    const half = Math.max(10, 18 / aspect) * (stars ? VIEW_STARS.zoom : 1);
-    const shift = stars ? half * VIEW_STARS.frame : 0; // moves the city down, so the sky has the top of the frame
-    Object.assign(s.camera, { left: -half * aspect, right: half * aspect, top: half + shift, bottom: -half + shift });
-    s.camera.updateProjectionMatrix();
+    if (s.px.w !== w || s.px.h !== h) { // setSize clears the canvas, so an unchanged box is left alone
+      s.renderer.setSize(w, h, false);
+      s.px = { w, h };
+    }
+    s.aspect = w / h;
+    s.frames = { city: fitFor(VIEWS.city, s.aspect), stars: fitFor(VIEWS.stars, s.aspect) };
+    if (s.tween) s.tween.to = s.mode; else s.frame = s.frames[s.mode ?? "city"];
+    applyFrame();
     wake();
+  }
+
+  const mix = (a, b, e) => a + (b - a) * e;
+  const easeOut = p => 1 - (1 - p) ** 3;
+
+  // One step of the camera's move between views (about TWEEN_MS, ease-out).
+  function stepTween(now) {
+    const { start, from, to } = s.tween, p = Math.min((now - start) / TWEEN_MS, 1), e = easeOut(p), view = VIEWS[to];
+    if (p === 1) return setView(to);
+    s.camera.position.set(...from.at.map((v, i) => mix(v, view.at[i], e)));
+    s.camera.zoom = mix(from.zoom, Math.min(Math.max(from.zoom, view.zoom[0]), view.zoom[1]), e);
+    const goal = s.frames[to];
+    s.frame = Object.fromEntries(Object.entries(goal).map(([key, v]) => [key, mix(from.frame[key], v, e)]));
+    applyFrame();
   }
 
   // Ask for one frame (never two at once). Moving mode keeps asking from frame(); still mode only when told.
@@ -318,24 +386,47 @@ const CityScene = (() => {
     return tag;
   }
 
+  // Each tag sits over its building; tags that would cover one another are nudged up (lowest on screen first) until they clear.
+  // anchors: [{ x, y (px, the tag's bottom middle), w, h }]. Returns the same list with the y's moved.
+  const TAG_GAP = 3, TAG_TRIES = 12;
+  function spreadTags(anchors, width) {
+    const rect = ({ x, y, w, h }) => ({ left: x - w / 2, right: x + w / 2, top: y - h, bottom: y });
+    const hits = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom + TAG_GAP && b.top < a.bottom + TAG_GAP;
+    return [...anchors].sort((a, b) => b.y - a.y).reduce((placed, anchor) => {
+      const x = Math.min(Math.max(anchor.x, anchor.w / 2 + 4), width - anchor.w / 2 - 4);
+      let next = { ...anchor, x };
+      for (let i = 0; i < TAG_TRIES && placed.some(p => hits(rect(next), rect(p))); i++) next = { ...next, y: next.y - (anchor.h + TAG_GAP) / 2 };
+      return [...placed, next];
+    }, []);
+  }
+
   const spot = new THREE.Vector3();
   function placeTags() {
     const w = s.canvas.clientWidth, h = s.canvas.clientHeight;
-    s.districts.forEach(({ group, item }) => {
-      const tag = item && s.tags.get(item.id);
-      if (!tag) return;
+    const anchors = [...s.districts.values()].filter(({ item }) => item && s.tags.get(item.id)).map(({ group, item }) => {
+      const tag = s.tags.get(item.id);
       spot.copy(group.position).setY(group.userData.top + 0.4).project(s.camera);
+      return { id: item.id, x: ((spot.x + 1) / 2) * w, y: ((1 - spot.y) / 2) * h, w: tag.offsetWidth, h: tag.offsetHeight };
+    });
+    spreadTags(anchors, w).forEach(({ id, x, y }) => {
+      const tag = s.tags.get(id);
       tag.classList.add("is-placed"); // labels stay hidden until they have a position
-      tag.style.transform = `translate(${((spot.x + 1) / 2) * w}px, ${((1 - spot.y) / 2) * h}px) translate(-50%, -100%)`;
+      tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     });
   }
 
   function frame(time) {
     s.queued = false;
-    if (!s.still || builds.length || s.markers) wake(); // markers breathe, so build mode keeps drawing
+    if (!s.still || builds.length || s.markers || s.tween) wake(); // markers breathe, so build mode keeps drawing
     if (document.hidden || !s.visible || (!s.still && time - s.last < FRAME_MS)) return;
+    draw(time);
+  }
+
+  // One frame, now. mount() calls it too, so a redraw of Home never shows the canvas blank until the next throttled frame.
+  function draw(time) {
     s.last = time;
     const t = time / 1000;
+    if (s.tween) stepTween(time);
     CityBuildKit.tick(s.scene, t); // water, boats, flags and lamps (CityUtils.tick), plus the train, the funicular and markers
     stepBuilds(time / 1000);
     CityStars.tick(t, s.renderer.getPixelRatio());
@@ -348,6 +439,7 @@ const CityScene = (() => {
       });
     });
     s.controls.update();
+    if (s.camera.zoom !== s.zoomAt) applyFrame(); // a wheel or pinch: the frame keeps the city where it is
     s.renderer.render(s.scene, s.camera);
     placeTags();
   }
@@ -360,12 +452,14 @@ const CityScene = (() => {
     s.controls.enabled = !still;
     items.forEach(item => addDistrict(item, grown));
     if (city) drawCity(city);
-    applyMode(city?.scene === "citystars" && !city.building ? "stars" : "city");
+    const sky = city?.scene === "citystars";
+    applyMode(sky && !city.building ? "stars" : "city", sky, sky && !city.building);
     applyTheme(host); // after the buildings: each constellation hangs over its own roof, and its lit stars follow the same share as the windows
     host.classList.toggle("is-building", Boolean(city?.building));
     host.classList.toggle("is-still", still);
     host.replaceChildren(s.canvas, ...items.map(tagFor));
     fit();
+    if (s.px.w && s.visible && !document.hidden) draw(performance.now());
     wake(); // fit() skips this when the box has no size yet; the data may have changed too
   }
 

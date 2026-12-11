@@ -70,6 +70,7 @@
 
 .city-stage {
   position: relative;
+  box-sizing: border-box; /* height: 100% includes the padding and border, so the flat map never spills out of the stage */
   min-width: 0;
   padding: 12px;
   border: 1px solid var(--city-edge);
@@ -94,15 +95,20 @@
   line-height: 1.5;
   white-space: nowrap;
   will-change: transform;
-  visibility: hidden; /* until scene.js has positioned it (is-placed) */
+  opacity: 0; /* until scene.js has positioned it (is-placed), then it fades in */
+  pointer-events: none;
+  transition: opacity 0.4s ease-out, background-color 0.15s, color 0.15s;
 }
-.city-tag.is-placed { visibility: visible; }
+.city-tag.is-placed { opacity: 1; pointer-events: auto; }
+.city-tag::after { content: ""; position: absolute; inset: -11px -6px; } /* a 40px-tall tap area round a small label */
 
 /* Held still (phones): names only, at the 12px floor, so the towers stay visible. */
 .city-stage.is-still .city-tag { font-size: 0.75rem; padding: 0 6px; }
 .city-stage.is-still .city-tag .lv { display: none; }
 
 .city-tag:is(:hover, :focus-visible) { background: var(--c); color: var(--on-accent); }
+.city-tag:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.city-tag:active { filter: brightness(0.9); }
 
 /* ---- The HUD over the stage (js/city-home.js cityHudHtml): glass panels in the corners ---- */
 
@@ -148,13 +154,16 @@
 
 .city-hud .city-bar { gap: 8px; }
 .city-hud .city-stage-name { display: none; color: var(--text); }
-.city-hud .city-bar .cb-button { min-height: 36px; }
+.city-hud .city-bar .cb-button { min-height: 40px; }
 
-.city-legend { display: grid; gap: 2px; }
-.city-chip { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 8px; color: var(--text); }
-.city-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.city-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 4px; }
+.city-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 8px; border-radius: 99px; font-size: 0.75rem; color: var(--text); white-space: nowrap;
+  transition: background-color 0.15s, transform 0.15s; }
+.city-chip i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--c); }
 .city-chip .num { color: var(--muted); }
 .city-chip:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--c) 18%, transparent); }
+.city-chip:focus-visible { outline: 2px solid var(--c); outline-offset: -2px; }
+.city-chip:active { transform: scale(0.96); }
 
 /* Phone: the scene is a compact card (the log follows right under it), the HUD one line plus Level and Build. */
 .city-stage.is-3d { aspect-ratio: auto; height: 260px; }
@@ -173,7 +182,7 @@
     scrollbar-width: thin; overscroll-behavior: contain;
   }
   .city, .city-main, .city-wrap { display: block; height: 100%; }
-  .city-stage.is-3d { height: 100%; }
+  .city-stage, .city-stage.is-3d { height: 100%; }
   #city-flat { height: 100%; display: grid; place-items: center; }
   #city-flat .city-map { max-height: 100%; }
 
@@ -190,7 +199,7 @@
   .city-streaks { display: flex; flex-direction: column; gap: 2px; }
   .city-hud-bl { bottom: 14px; left: 14px; padding: 6px 8px 6px 14px; }
   .city-hud .city-stage-name { display: block; font-size: 0.875rem; }
-  .city-hud-br { display: block; bottom: 14px; right: 14px; padding: 6px; }
+  .city-hud-br { display: block; bottom: 14px; right: 14px; padding: 4px; max-width: min(480px, calc(100% - 290px)); }
   .city-build-hint { position: absolute; z-index: 1; left: 50%; bottom: 76px; transform: translateX(-50%); margin: 0; padding: 6px 14px;
     width: max-content; max-width: min(420px, calc(100% - 28px)); text-align: center; border-radius: 14px;
     background: color-mix(in srgb, var(--surface) 80%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
@@ -240,10 +249,15 @@
   line-height: 1.25;
   white-space: nowrap;
   will-change: transform;
-  visibility: hidden; /* until sky.js has positioned it (is-placed) */
+  opacity: 0; /* until sky.js has positioned it (is-placed), then it fades in */
+  pointer-events: none;
+  transition: opacity 0.4s ease-out, background-color 0.15s, border-color 0.15s;
 }
-.sky-card.is-placed { visibility: visible; }
-.sky-card:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--c) 22%, var(--surface)); border-color: var(--c); outline: none; }
+.sky-card.is-placed { opacity: 1; pointer-events: auto; }
+.sky-card::after { content: ""; position: absolute; inset: -6px; } /* a larger tap area */
+.sky-card:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--c) 22%, var(--surface)); border-color: var(--c); }
+.sky-card:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.sky-card:active { filter: brightness(0.92); }
 .sky-ring { width: 30px; height: 30px; flex: none; }
 .sky-ring-bg, .sky-ring-fg { fill: none; stroke-width: 4; }
 .sky-ring-bg { stroke: color-mix(in srgb, var(--muted) 35%, transparent); }
@@ -278,4 +292,17 @@
   .sky-day i[data-shade="2"] { height: 18px; }
   .sky-day i[data-shade="3"] { height: 26px; }
   .sky-day i[data-shade="4"] { height: 34px; }
+}
+
+/* Narrow desktop (the stage is a tall strip): the legend drops its names to dots and a percentage, above the Build bar. */
+@media (min-width: 900px) and (max-width: 1199.98px) {
+  .city-chip > span:not(.num) { display: none; }
+  .city-chip { padding: 0 8px; }
+  .city-hud-br { bottom: 76px; left: 14px; right: 14px; max-width: none; }
+  .city-legend { justify-content: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .city-tag, .sky-card, .city-chip { transition: none; }
+  .city-chip:active { transform: none; }
 }

@@ -4,11 +4,11 @@
 
 const CITY_SKY = {
   seed: 11,
-  gap: [6, 14],            // clear space (px) around a cluster inside its cell: smallest on phones, largest on desktop
+  gap: [4, 10],            // clear space (px) around a cluster inside its cell: smallest on phones, largest on desktop
   cardGap: 8,              // between a cluster and its card
-  depth: [0.78, 1],        // a cluster's width at the back of the sky, and at the front, as a share of what its cell allows
+  depth: [0.9, 1.12],       // a cluster's width at the back of the sky, and at the front, as a share of what its cell allows
   ratio: [0.3, 0.9],       // height / width of a figure, kept inside this so a flat or tall one still fits
-  cellAspect: 1.1,         // the cells (width / height) we aim for
+  cellAspect: 1.45,        // the cells (width / height) we aim for
   cols: [2, 4],            // least and most columns to try
   minFigure: 40,           // px
 };

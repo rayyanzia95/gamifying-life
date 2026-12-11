@@ -33,8 +33,15 @@ document.documentElement.dataset.layout = homeLayoutName;
 if (homeScenePeek) document.documentElement.dataset.scene = homeScenePeek;
 
 // Another device changed the layout (a sync pull): the files loaded here are the wrong ones, so the page reloads
-// (redrawPage in sync.js checks this). A city peek ignores the saved layout, so it never goes stale.
-const homeLayoutStale = () => !homeLayoutPeek && loadSettings().layout !== homeLayoutName;
+// (redrawPage in sync.js checks this). A city peek ignores the saved layout and scene, so it never goes stale.
+// The City's scene counts too: Home draws one WebGL canvas for the scene it started with, so a changed scene reloads rather than leaving
+// the old canvas (and its renderer) behind.
+const homeSceneName = loadSettings().cityScene;
+const homeLayoutStale = () => {
+  if (homeLayoutPeek) return false;
+  const saved = loadSettings();
+  return saved.layout !== homeLayoutName || (homeLayoutName === "city" && saved.cityScene !== homeSceneName);
+};
 
 // The city pill in the header: "← Back" (first) while peeking, hidden when City is already the layout.
 document.addEventListener("DOMContentLoaded", () => {
