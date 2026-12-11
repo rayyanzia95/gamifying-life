@@ -163,7 +163,14 @@ function sleepDial({ bed, wake, fajr, onChange }) {
 
 // ---- The block: dial + times + Fajr gap + Save / Edit / Clear ----
 
-let sleepEditing = false; // Edit pressed on a saved night: show the dial again until Save or Cancel
+// Kept across redraws (the Health page redraws everything on every commit, and sync can redraw too), so an
+// unsaved drag and an open Edit aren't lost. Both are keyed by date and dropped on Save, Cancel and Clear.
+let sleepEditingDate = null; // Edit pressed on a saved night: show the dial again until Save or Cancel
+let sleepDraft = null;       // { date, bed, wake, fajrGap } the user has changed but not saved
+
+// The stored draft when it is for this date, else the fresh starting values. Pure.
+const draftFor = (stored, date, fresh) => (stored?.date === date ? stored : { ...fresh, date });
+const endSleepEdit = () => { sleepEditingDate = null; sleepDraft = null; };
 
 const hhmmChanges = ({ bed, wake, fajrGap }) => ({ bed: minutesToHhmm(bed), wake: minutesToHhmm(wake), fajrGap });
 
@@ -192,15 +199,21 @@ function drawSleepBlock(events, container, commit) {
   const date = todayString();
   const night = events.find(e => isSleep(e) && e.date === date);
   const saved = Boolean(night?.bed && night?.wake);
+  const editing = sleepEditingDate === date;
   const redraw = () => drawSleepBlock(events, container, commit);
   const save = changes => commit(all => logSaveSleep(all, date, changes), "Sleep saved");
-  let draft = { ...dialStart(events, date), fajrGap: night?.fajrGap ?? 0 };
+  const folded = saved && !editing;
+  if (folded) sleepDraft = null; // a night saved elsewhere (sync) wins over an old draft
+  let draft = draftFor(sleepDraft, date, { ...dialStart(events, date), fajrGap: night?.fajrGap ?? 0 });
+  const keepDraft = next => { draft = next; sleepDraft = next; };
 
   const gapSlot = document.createElement("div");
   const drawGap = () => {
     const onStep = delta => {
-      draft = { ...draft, fajrGap: Math.max(draft.fajrGap + delta, 0) };
-      return saved ? save(hhmmChanges(draft)) : drawGap();
+      keepDraft({ ...draft, fajrGap: Math.max(draft.fajrGap + delta, 0) });
+      if (!saved) return drawGap();
+      sleepDraft = null; // saved now, so the redraw starts from the saved night
+      return save(hhmmChanges(draft));
     };
     const stepper = makeStepper("", draft.fajrGap, Infinity, onStep,
       { step: SLEEP.fajrStep, unit: "minutes", format: n => n + " min" });
@@ -212,19 +225,19 @@ function drawSleepBlock(events, container, commit) {
   drawGap();
 
   const clear = sleepButton("Clear", () => {
-    sleepEditing = false;
+    endSleepEdit();
     commit(all => logClearSleep(all, date), "Sleep cleared");
   });
   const block = document.createElement("div");
   block.className = "sd-block";
 
-  if (saved && !sleepEditing) {
+  if (folded) {
     const line = document.createElement("p");
     line.className = "sd-summary";
     line.textContent = savedLine(night);
     const actions = document.createElement("div");
     actions.className = "sd-actions";
-    actions.append(sleepButton("Edit", () => { sleepEditing = true; redraw(); }), clear);
+    actions.append(sleepButton("Edit", () => { sleepEditingDate = date; redraw(); }), clear);
     block.append(line, actions, gapSlot);
   } else {
     const times = document.createElement("div");
@@ -235,15 +248,16 @@ function drawSleepBlock(events, container, commit) {
     hint.textContent = saved ? "Drag the moon and sun, then save" : "Last night · starts at your usual, drag to change";
     const dial = sleepDial({
       ...draft, fajr: prayerOpensAt("fajr", date),
-      onChange: ({ bed, wake }) => { draft = { ...draft, bed, wake }; times.textContent = timesLine(draft); },
+      onChange: ({ bed, wake }) => { keepDraft({ ...draft, bed, wake }); times.textContent = timesLine(draft); },
     });
     const actions = document.createElement("div");
     actions.className = "sd-actions";
     actions.append(sleepButton(saved ? "Save" : "Save last night", () => {
-      sleepEditing = false;
-      save(hhmmChanges(draft));
+      const changes = hhmmChanges(draft);
+      endSleepEdit();
+      save(changes);
     }, true));
-    if (saved) actions.append(sleepButton("Cancel", () => { sleepEditing = false; redraw(); }));
+    if (saved) actions.append(sleepButton("Cancel", () => { endSleepEdit(); redraw(); }));
     if (night) actions.append(clear);
     block.append(dial, times, hint, gapSlot, actions);
   }

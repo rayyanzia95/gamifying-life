@@ -11,7 +11,7 @@ const files = ["config.js", "config-academics.js", "prayer-times.js", "scoring.j
   "score-academics.js", "score-money.js", "score-personal.js", "score-people.js", "score-levels.js",
   "storage.js", "log-health.js", "sleep-dial.js"];
 vm.runInContext(files.map(f => load("js/" + f)).join("\n") +
-  "\nthis.api = { dialMinutesFromPoint, minutesInBedBetween, dialStart, SLEEP };", ctx);
+  "\nthis.api = { dialMinutesFromPoint, minutesInBedBetween, dialStart, draftFor, SLEEP };", ctx);
 const A = ctx.api;
 
 // A point on a circle of radius 50 around (100, 100) at that many minutes after midnight.
@@ -57,4 +57,12 @@ ok("dialStart uses the saved night, then the usual bedtime, then the config", ()
 ok("a night with only a bedtime is not treated as saved", () => {
   const partial = [{ date: TODAY, activity: "sleep", bed: "21:00" }];
   assert.deepStrictEqual({ ...A.dialStart(partial, TODAY) }, { ...A.dialStart([], TODAY) });
+});
+
+ok("a stored draft is used for its own date only", () => {
+  const fresh = { bed: 1380, wake: 390, fajrGap: 0 };
+  const stored = { date: TODAY, bed: 1350, wake: 400, fajrGap: 10 };
+  assert.deepStrictEqual({ ...A.draftFor(stored, TODAY, fresh) }, stored);
+  assert.deepStrictEqual({ ...A.draftFor(stored, "2026-12-10", fresh) }, { ...fresh, date: "2026-12-10" });
+  assert.deepStrictEqual({ ...A.draftFor(null, TODAY, fresh) }, { ...fresh, date: TODAY });
 });
