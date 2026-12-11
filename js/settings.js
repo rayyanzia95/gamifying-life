@@ -325,6 +325,15 @@ const APPEARANCE_CHOICES = {
       { value: "tilt", label: "3D tilt (drag to turn)", group: "experimental" },
     ],
   },
+  // Only Home under Layout = City uses it (js/city-home.js): the scene behind the log. Peek: ?scene=sky (home-layout.js).
+  cityScene: {
+    label: "Home scene (when Layout is City)",
+    options: [
+      { value: "citystars", label: "City + stars" },
+      { value: "city", label: "City" },
+      { value: "sky", label: "Big sky" },
+    ],
+  },
 };
 
 // Every setting in one object, so loading, saving and sync treat them all the same way.
@@ -436,6 +445,7 @@ function applyAppearance() {
     density: s.density, levelUp: s.levelUp, texture: s.texture, icons: s.icons, tint: s.tint,
     layout: (typeof homeLayoutPeek === "string" && homeLayoutPeek) || s.layout, // Home's city peek (home-layout.js)
     orreryView: s.orreryView, centre: s.centre,
+    scene: (typeof homeScenePeek === "string" && homeScenePeek) || s.cityScene, // Home's scene peek (home-layout.js)
     ...Object.fromEntries(EFFECT_KEYS.map(key => [key, s[key]])), // fxBoot → data-fx-boot, animTick → data-anim-tick
   });
   root.style.setProperty("--accent-hue", s.accentHue); // a number the CSS turns into an oklch colour

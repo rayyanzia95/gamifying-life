@@ -78,7 +78,7 @@
 }
 
 /* The 3D canvas (js/city-home.js decides; no WebGL means the plain map instead). */
-.city-stage.is-3d { padding: 0; overflow: hidden; aspect-ratio: 4 / 3; }
+.city-stage.is-3d { padding: 0; overflow: hidden; }
 .city-stage.is-3d canvas { display: block; width: 100%; height: 100%; }
 .city-stage.is-3d > svg { display: block; width: 100%; height: 100%; } /* the flat map holds the place while 3D loads */
 
@@ -104,43 +104,96 @@
 
 .city-tag:is(:hover, :focus-visible) { background: var(--c); color: var(--on-accent); }
 
-.city-side { display: grid; gap: 14px; min-width: 0; }
+/* ---- The HUD over the stage (js/city-home.js cityHudHtml): glass panels in the corners ---- */
 
-.city-next {
-  display: grid;
-  gap: 2px;
-  padding: 12px;
-  border: 1px solid var(--city-edge);
-  border-radius: calc(14px * var(--round));
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.city-next strong { font-size: 1.4rem; line-height: 1.15; color: var(--text); }
-
-.city-rows { display: grid; }
-
-.city-row {
-  display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto;
+.city-wrap { position: relative; }
+.city-hud {
+  position: absolute;
+  z-index: 1;
+  display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 12px;
-  border-bottom: 1px solid var(--line);
-  font-size: 0.9rem;
+  padding: 6px 10px;
+  border: 1px solid var(--city-edge);
+  border-radius: calc(12px * var(--round));
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
 }
+.city-hud-tl { top: 8px; left: 8px; max-width: calc(100% - 96px); }
+.city-hud-tr { top: 8px; right: 8px; }
+.city-hud-bl { bottom: 8px; left: 8px; padding: 4px; }
+.city-hud-br { display: none; }
+.city-hud a { color: inherit; text-decoration: none; }
 
-.city-row:last-child { border-bottom: 0; }
-.city-row i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
-.city-row .num { color: var(--muted); font-size: 0.82rem; }
-.city-row:is(:hover, :focus-visible) span:first-of-type { color: var(--c); }
+.city-date { white-space: nowrap; }
+.city-next { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; color: var(--muted); }
+.city-next > span:first-child { display: none; }
+.city-next strong { font-size: 0.75rem; font-weight: 600; color: var(--text); }
+.city-next:is(:hover, :focus-visible) strong { color: var(--deen); }
 
-.city-hint { margin: 0; color: var(--muted); font-size: 0.8rem; }
+.city-lv { display: flex; align-items: center; gap: 6px; color: var(--text); }
+.city-lv svg { display: none; width: 40px; height: 40px; flex: none; }
+.city-lv b { font-size: 0.8125rem; }
+.city-ring-bg, .city-ring-fg { fill: none; stroke-width: 4; }
+.city-ring-bg { stroke: color-mix(in srgb, var(--muted) 35%, transparent); }
+.city-ring-fg { stroke: var(--gold); stroke-linecap: round; }
+.city-streaks { display: none; gap: 8px; }
+.city-streak { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.city-streak .streak-flame { display: inline-flex; width: 14px; height: 14px; color: var(--gold); }
+.city-streak.is-paused { opacity: 0.6; }
+
+.city-hud .city-bar { gap: 8px; }
+.city-hud .city-stage-name { display: none; color: var(--text); }
+.city-hud .city-bar .cb-button { min-height: 36px; }
+
+.city-legend { display: grid; gap: 2px; }
+.city-chip { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 8px; color: var(--text); }
+.city-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.city-chip .num { color: var(--muted); }
+.city-chip:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--c) 18%, transparent); }
+
+/* Phone: the scene is a compact card (the log follows right under it), the HUD one line plus Level and Build. */
+.city-stage.is-3d { aspect-ratio: auto; height: 260px; }
+.city-build-hint { margin: 8px 0 0; color: var(--muted); font-size: 0.8125rem; }
 
 @media (min-width: 900px) {
-  [data-layout="city"] body.has-nav:has(.city) { --page-width: min(1100px, calc(100vw - 268px)); }
-  .city { grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); align-items: start; }
+  [data-layout="city"] body.has-nav:has(.city) { --page-width: calc(100vw - 268px); }
+
+  /* Scene on the left (sticky, as tall as the screen under the header), the log a right rail that scrolls on its own. */
+  html[data-layout="city"][data-layout] .home-grid { grid-template-columns: minmax(0, 1fr) clamp(360px, 30vw, 420px); gap: 16px; align-items: start; }
+  html[data-layout="city"][data-layout] .home-grid > .home-centre {
+    grid-column: 1; order: 0; position: sticky; top: 12px; height: calc(100vh - var(--city-head, 96px));
+  }
+  html[data-layout="city"][data-layout] .home-grid > #home-log {
+    grid-column: 2; order: 0; position: sticky; top: 12px; max-height: calc(100vh - var(--city-head, 96px)); overflow-y: auto;
+    scrollbar-width: thin; overscroll-behavior: contain;
+  }
+  .city, .city-main, .city-wrap { display: block; height: 100%; }
+  .city-stage.is-3d { height: 100%; }
+  #city-flat { height: 100%; display: grid; place-items: center; }
+  #city-flat .city-map { max-height: 100%; }
+
+  .city-hud { gap: 14px; padding: 8px 14px; font-size: 0.8125rem; }
+  .city-hud-tl { top: 14px; left: 14px; max-width: none; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .city-next { flex-direction: column; align-items: flex-start; gap: 0; }
+  .city-next > span:first-child { display: block; }
+  .city-next strong { font-size: 1.15rem; }
+  .city-date { font-size: 0.9375rem; color: var(--text); }
+  .city-hud-tr { top: 14px; right: 14px; }
+  .city-lv svg { display: block; }
+  .city-lv { position: relative; }
+  .city-lv b { position: absolute; left: 0; width: 40px; text-align: center; font-size: 0.75rem; }
+  .city-streaks { display: flex; flex-direction: column; gap: 2px; }
+  .city-hud-bl { bottom: 14px; left: 14px; padding: 6px 8px 6px 14px; }
+  .city-hud .city-stage-name { display: block; font-size: 0.875rem; }
+  .city-hud-br { display: block; bottom: 14px; right: 14px; padding: 6px; }
+  .city-build-hint { position: absolute; z-index: 1; left: 50%; bottom: 76px; transform: translateX(-50%); margin: 0; padding: 6px 14px;
+    width: max-content; max-width: min(420px, calc(100% - 28px)); text-align: center; border-radius: 14px;
+    background: color-mix(in srgb, var(--surface) 80%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 }
 
 /* ---- Branch pages (body.city-branch, set by js/city-svg.js) ---- */

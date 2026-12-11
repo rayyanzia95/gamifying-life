@@ -88,6 +88,20 @@ function homeCard(branchId, title, count, { foldOnPhone = false } = {}) {
   return card;
 }
 
+// Bring a branch's card into view (a tap on its building in the City layout): unfold it if folded, scroll to it and
+// flash it once. false when it has no card today, so the caller can follow the link to the branch page instead.
+function homeShowCard(branchId) {
+  const card = document.querySelector(`#home-log .hl-card[data-branch="${branchId}"]`);
+  if (!card) return false;
+  if (card.classList.contains("fold") && !card.classList.contains("open")) card.querySelector(".hl-head")?.click();
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  card.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "nearest" });
+  card.classList.remove("is-pinged");
+  void card.offsetWidth; // restart the flash if it was already running
+  card.classList.add("is-pinged");
+  return true;
+}
+
 // ---- Row helpers (each returns an element) ----
 
 function homeButton(className, text, onTap, key) {

@@ -221,7 +221,7 @@ const CityScene = (() => {
         let o = hit.object;
         while (o && !o.userData.id) o = o.parent;
         const entry = o && s.districts.get(o.userData.id);
-        if (entry?.item?.href) { location.href = entry.item.href; return; }
+        if (entry?.item?.href) { if (!s.city?.onBranch?.(entry.item.id)) location.href = entry.item.href; return; }
       }
     });
   }
@@ -280,6 +280,7 @@ const CityScene = (() => {
     level.textContent = ` · Lv ${item.level}`;
     tag.append(level);
     tag.setAttribute("aria-label", item.label);
+    tag.dataset.branch = item.id; // city-home.js sends a tap to that branch's card in the log
     if (item.href) tag.href = item.href; else tag.removeAttribute("href");
     return tag;
   }

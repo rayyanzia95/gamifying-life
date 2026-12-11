@@ -23,10 +23,14 @@ const HOME_LAYOUT_FILES = {
 
 // The "City →" pill opens index.html?view=city: this visit shows the City layout, the saved layout stays as it is.
 // applyAppearance (settings.js) reads homeLayoutPeek so a light/dark toggle keeps the city.
-const homeLayoutPeek = new URLSearchParams(location.search).get("view") === "city" ? "city" : "";
+// ?scene=citystars|city|sky picks the City's scene for this visit too; a valid scene alone turns the city peek on.
+const HOME_SCENES = ["citystars", "city", "sky"];
+const homeScenePeek = (scene => (HOME_SCENES.includes(scene) ? scene : ""))(new URLSearchParams(location.search).get("scene"));
+const homeLayoutPeek = new URLSearchParams(location.search).get("view") === "city" || homeScenePeek ? "city" : "";
 const homeLayoutName = homeLayoutPeek || loadSettings().layout;
 const homeLayoutFiles = HOME_LAYOUT_FILES[homeLayoutName] ?? { css: [], js: [] };
 document.documentElement.dataset.layout = homeLayoutName;
+if (homeScenePeek) document.documentElement.dataset.scene = homeScenePeek;
 
 // Another device changed the layout (a sync pull): the files loaded here are the wrong ones, so the page reloads
 // (redrawPage in sync.js checks this). A city peek ignores the saved layout, so it never goes stale.

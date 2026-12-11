@@ -103,3 +103,9 @@
 }
 .sd-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .sd-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* A card a tap on its building (City layout) just brought into view: one soft flash, opacity only. */
+.hl-card { position: relative; scroll-margin: 12px 0 96px; } /* 96px: clear of the phone tab bar */
+.hl-card.is-pinged::after { content: ""; position: absolute; inset: -1px; border: 2px solid var(--c); border-radius: inherit; pointer-events: none; animation: hl-ping 1.2s ease-out forwards; }
+@keyframes hl-ping { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hl-card.is-pinged::after { animation-duration: 0.01s; } }

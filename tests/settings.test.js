@@ -21,6 +21,9 @@ ok("kept level-up effects stay", () => {
 });
 ok("a parked layout is honoured", () => assert.equal(settingsWith({ layout: "orrery" }).loadSettings().layout, "orrery"));
 ok("an unknown layout falls back to the default", () => assert.equal(settingsWith({ layout: "nope" }).loadSettings().layout, "classic"));
+ok("the home scene defaults to City + stars", () => assert.equal(settingsWith({}).loadSettings().cityScene, "citystars"));
+ok("a saved home scene is honoured", () => assert.equal(settingsWith({ cityScene: "sky" }).loadSettings().cityScene, "sky"));
+ok("an unknown home scene falls back to the default", () => assert.equal(settingsWith({ cityScene: "nope" }).loadSettings().cityScene, "citystars"));
 ok("a retired palette still maps", () => assert.equal(settingsWith({ paletteDark: "candle" }).loadSettings().paletteDark, "amber"));
 ok("parked layouts are listed", () => assert.deepEqual([...settingsWith({}).EXPERIMENTAL_LAYOUTS], ["orrery", "wheel", "codex"]));
 

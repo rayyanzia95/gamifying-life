@@ -138,7 +138,7 @@ function cityMapSvg(items, label) {
     const lift = cityTopH(cityPadLevel(at));
     const inner = scenery ? citySceneryHtml(gx, gy, scenery) : `<g class="city-bld" style="--c: ${it.c}" data-id="${it.id}" data-gx="${gx}" data-gy="${gy}" data-lit="${it.lit}">${cityBuildingSvg(gx, gy, it.tier, it.lit)}</g>`;
     const g = `<g transform="translate(0 ${-lift})">${inner}</g>`;
-    parts.push({ key: at.x + at.y + 0.5, svg: it?.href ? `<a href="${it.href}" aria-label="${it.label}">${g}</a>` : g });
+    parts.push({ key: at.x + at.y + 0.5, svg: it?.href ? `<a data-branch="${it.id}" href="${it.href}" aria-label="${it.label}">${g}</a>` : g });
   });
   const body = parts.sort((a, b) => a.key - b.key).map(p => p.svg).join("");
   const x0 = cityIso(0, CITY_ROWS)[0] - 10;

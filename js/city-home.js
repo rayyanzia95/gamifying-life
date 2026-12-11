@@ -63,6 +63,10 @@ function cityNextPrayerHtml(events, today) {
     <span class="num">in ${orrIn(at - nowMinutes)}</span></a>`;
 }
 
+// Which Home scene is on (Appearance → Home scene, or the ?scene= peek): "citystars" | "city" | "sky". Steps 2 and 3
+// draw the other two; for now every value shows the same city.
+const cityScene = () => document.documentElement.dataset.scene ?? "citystars";
+
 const cityPercent = share => Math.round(Math.min(share, 1) * 100);
 
 // What each building needs: tier from its level, lit from today's share.
@@ -104,7 +108,45 @@ function cityBarHtml(state) {
   return `<div class="city-bar">
     <span class="city-stage-name">${citySummary(state)}${waiting ? ` · ${waiting} to place` : ""}</span>
     <button type="button" class="cb-button${cityBuilding ? " primary" : ""}" id="city-build-toggle" aria-pressed="${cityBuilding}">${cityBuilding ? "Done" : "Build"}</button>
-  </div>${cityBuilding ? `<p class="city-build-hint">${cityMoving ? "Pick a glowing place to move it to." : state.free > 0 || waiting ? "Tap a glowing place to build. Tap something you built to move it." : "No blueprints to spend. The next overall level brings one. Tap something you built to move it."}</p>` : ""}`;
+  </div>`;
+}
+
+function cityHintHtml(state) {
+  if (!cityBuilding) return "";
+  const waiting = state.unplaced.length;
+  return `<p class="city-build-hint">${cityMoving ? "Pick a glowing place to move it to." : state.free > 0 || waiting ? "Tap a glowing place to build. Tap something you built to move it." : "No blueprints to spend. The next overall level brings one. Tap something you built to move it."}</p>`;
+}
+
+// ---- The HUD floating over the stage (desktop: four glass panels in the corners; phone: one line + level + Build) ----
+
+const CITY_RING_R = 16;
+
+// A small overall ring (into this level) with "Lv N".
+function cityLevelHtml(overall, overallXp) {
+  const fill = Math.min(overall.into / overall.cost, 1) * 100;
+  return `<div class="city-lv" title="${overallXp} XP in all" aria-label="Overall level ${overall.level}">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle class="city-ring-bg" cx="20" cy="20" r="${CITY_RING_R}"/>
+      <circle class="city-ring-fg" cx="20" cy="20" r="${CITY_RING_R}" pathLength="100" stroke-dasharray="${fill.toFixed(1)} 100" transform="rotate(-90 20 20)"/></svg>
+    <b>Lv ${overall.level}</b></div>`;
+}
+
+function cityStreaksHtml(events) {
+  const chip = (name, { days, paused }) => `<span class="city-streak${paused ? " is-paused" : ""}" aria-label="${name} streak ${days} day${days === 1 ? "" : "s"}${paused ? ", paused" : ""}">
+    <span class="streak-flame" aria-hidden="true">${iconSvg("flame")}</span>${name} ${Number(days)}</span>`;
+  return `<div class="city-streaks">${chip("Quran", revisionStreak(events))}${chip("Dua", duaStreak(events))}</div>`;
+}
+
+// The branches as a legend: links like the tags, so a tap goes to that branch's card in the log.
+function cityLegendHtml(branches) {
+  return `<nav class="city-legend" aria-label="Branches">${branches.map(b => `<a class="city-chip" href="${b.page}" data-branch="${b.id}" style="--c: var(--${b.id})">
+    <i></i><span>${b.name}</span><span class="num">${cityPercent(b.share)}%</span></a>`).join("")}</nav>`;
+}
+
+function cityHudHtml(events, overall, overallXp, branches, state) {
+  return `<div class="city-hud city-hud-tl"><span class="city-date">${dayLabel(todayString())}</span>${cityNextPrayerHtml(events, todayString())}</div>
+    <div class="city-hud city-hud-tr">${cityLevelHtml(overall, overallXp)}${cityStreaksHtml(events)}</div>
+    <div class="city-hud city-hud-bl">${cityBarHtml(state)}</div>
+    <div class="city-hud city-hud-br">${cityLegendHtml(branches)}</div>`;
 }
 
 let cityPending = null; // the items for the 3D stage that cityHomeMount fills in
@@ -139,21 +181,14 @@ function cityHomeHtml(events, overall, overallXp, branches) {
   const stage = live
     ? `<div class="city-stage is-3d" id="city-stage" role="group" aria-label="${label}">${cityFlatSvg(items, state, label)}</div>`
     : `<div class="city-stage${cityBuilding ? " is-building" : ""}" id="city-flat">${cityFlatSvg(items, state, label)}</div>`;
-  const rows = branches.map(b => `<a class="city-row" href="${b.page}" style="--c: var(--${b.id})">
-    <i></i><span>${b.name}</span><span class="num">Lv ${b.level} · ${cityPercent(b.share)}% today</span></a>`).join("");
-  return `<div class="city">
-    <div class="city-main">${cityBarHtml(state)}${stage}</div>
-    <aside class="city-side">
-      ${cityNextPrayerHtml(events, today)}
-      <div class="city-rows">${rows}</div>
-      <p class="city-hint">${overallXp} XP in all · overall level ${overall.level} · ${state.earned} blueprint${state.earned === 1 ? "" : "s"} earned, ${state.spent} spent</p>
-    </aside>
+  return `<div class="city" data-scene-name="${cityScene()}">
+    <div class="city-main"><div class="city-wrap">${stage}${cityHudHtml(events, overall, overallXp, branches, state)}</div>${cityHintHtml(state)}</div>
   </div>`;
 }
 
 // What the 3D scene needs from the builder (scene.js drawCity).
 function citySceneState() {
-  return { ...cityNow, building: cityBuilding, slots: cityLitSlots(cityNow.state), onSlot: cityTapSlot };
+  return { ...cityNow, building: cityBuilding, slots: cityLitSlots(cityNow.state), onSlot: cityTapSlot, onBranch: cityOpenBranch };
 }
 
 // After home.js has put the card in the page: bring the 3D scene in, or swap in the SVG if it can't load.
@@ -323,6 +358,10 @@ function cityMoveTargetsFor(state, slotId) {
   return CITY_SLOTS.filter(slot => !state.bySlot.has(slot.id) && cityFits(project, slot)).map(slot => slot.id);
 }
 
+// A tap on a branch goes to its card in the log (scroll + unfold, home-log.js). false when it has none today:
+// the caller then follows the link to the branch page.
+const cityOpenBranch = id => typeof homeShowCard === "function" && homeShowCard(id);
+
 // One listener for the Build button and for the flat map's plates and projects.
 document.addEventListener("click", event => {
   if (document.documentElement.dataset.layout !== "city") return;
@@ -332,7 +371,9 @@ document.addEventListener("click", event => {
     return render();
   }
   const target = cityBuilding && event.target.closest?.("#city-flat [data-slot], #city-stage > svg [data-slot]");
-  if (target) { event.preventDefault(); cityTapSlot(target.dataset.slot); }
+  if (target) { event.preventDefault(); cityTapSlot(target.dataset.slot); return; }
+  const branch = !cityBuilding && event.target.closest?.("a[data-branch]"); // a tag, a flat-map building or a legend chip
+  if (branch && cityOpenBranch(branch.dataset.branch)) event.preventDefault();
 });
 
 // Crossing the wide-screen line (a resized window, a rotated tablet) switches between moving and still.

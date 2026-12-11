@@ -225,7 +225,7 @@ function cityBuildMapSvg(items, state, label, options = {}) {
     const inner = scenery ? citySceneryHtml(gx, gy, scenery)
       : `<g class="city-bld" style="--c: ${it.c}" data-id="${it.id}" data-gx="${gx}" data-gy="${gy}" data-lit="${it.lit}">${cityBuildingSvg(gx, gy, it.tier, it.lit)}</g>`;
     const g = `<g transform="translate(0 ${-lift})">${inner}</g>`;
-    parts.push({ key: at.x + at.y + 0.5, svg: it?.href && !options.build ? `<a href="${it.href}" aria-label="${it.label}">${g}</a>` : g });
+    parts.push({ key: at.x + at.y + 0.5, svg: it?.href && !options.build ? `<a data-branch="${it.id}" href="${it.href}" aria-label="${it.label}">${g}</a>` : g });
   });
   const plates = options.slots ? options.slots.map(citySlot) : options.build ? cityOpenSlots(state) : [];
   plates.forEach(slot => parts.push(citySlotPart(slot, state)));
