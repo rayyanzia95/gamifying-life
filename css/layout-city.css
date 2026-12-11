@@ -282,6 +282,8 @@
   .sky-card { padding: 1px 8px; border-radius: 99px; }
   .sky-ring, .sky-meta { display: none; }
   .sky-text strong { font-weight: 500; font-size: 0.75rem; }
+  /* The Build button floats on its own (no glass box), so it covers less of the land on the small card. */
+  .city-hud-bl { padding: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 @media (min-width: 900px) {
