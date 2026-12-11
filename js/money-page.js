@@ -3,18 +3,14 @@
 // (budget, spent, left, by category) and Savings (goal + deposits).
 // The event shapes are listed in scoring.js under "Money".
 
-const MAX_DOLLARS = 100000; // anything bigger is a typo
 const MONEY_LOW_SHARE = 0.2; // the budget bar turns gold under this share left
 
-// "8.50" or "$8.50" → 850. null if it isn't a positive amount.
-function parseCents(text) {
-  const value = Number(text.trim().replace(/^\$/, ""));
-  if (!Number.isFinite(value) || value <= 0 || value > MAX_DOLLARS) return null;
-  return Math.round(value * 100);
-}
-
-function isNoSpendOn(date) {
-  return e => e.activity === "no-spend" && e.date === date;
+// Saves a change through the shared writers (log-money.js), redraws, and shows the undo toast when
+// there is a label. parseCents and isNoSpendOn live in log-money.js too.
+function commitMoney(label, change) {
+  const undo = commitWithUndo(change);
+  render();
+  if (label) showUndo(label, undo, render);
 }
 
 function categoryName(id) {
@@ -142,31 +138,19 @@ function addSpend(category) {
     return;
   }
   const noteInput = document.getElementById("note");
-  const spend = buildSpend(editing, { date: logDate, cents, category, note: noteInput.value });
-  const key = JSON.stringify(editing);
-  const undo = commitWithUndo(events => {
-    const editIndex = editing ? events.findIndex(e => JSON.stringify(e) === key) : -1;
-    // A spend means the day isn't a no-spend day any more.
-    const kept = events.filter(e => !isNoSpendOn(logDate)(e));
-    return editIndex === -1
-      ? [...kept, spend]
-      : kept.map(e => (JSON.stringify(e) === key ? spend : e));
-  });
+  const edited = editing, date = logDate, note = noteInput.value;
   input.value = "";
   noteInput.value = "";
   editing = null;
   showError(error, "");
-  render();
-  showUndo(`${dollars(cents)} ${categoryName(category)} ${key === "null" ? "added" : "updated"}`, undo, render);
+  commitMoney(`${dollars(cents)} ${categoryName(category)} ${edited ? "updated" : "added"}`, events => (edited
+    ? logEditSpend(events, edited, date, cents, category, note)
+    : logAddSpend(events, date, cents, category, note)));
 }
 
 function toggleNoSpend() {
-  const events = loadEvents();
-  const isSet = events.some(isNoSpendOn(logDate));
-  saveEvents(isSet
-    ? events.filter(e => !isNoSpendOn(logDate)(e))
-    : [...events, { date: logDate, activity: "no-spend" }]);
-  render();
+  const date = logDate;
+  commitMoney(null, events => logToggleNoSpend(events, date));
 }
 
 // Tap a spend to edit it: its amount fills the box and its chip lights up. Tap again to cancel.
@@ -242,14 +226,7 @@ function drawStreak(events, today) {
 
 // Changing the budget again this week edits this week's; otherwise it starts this week.
 function setBudget(cents) {
-  const today = todayString();
-  const events = loadEvents();
-  const thisWeeks = events.find(e => e.activity === "budget" && e.date >= weekStart(today));
-  const undo = commitWithUndo(all => (thisWeeks
-    ? all.map(e => (e.id === thisWeeks.id ? { ...e, cents } : e))
-    : [...all, { date: today, activity: "budget", cents }]));
-  render();
-  showUndo(`Budget ${dollars(cents)} set`, undo, render);
+  commitMoney(`Budget ${dollars(cents)} set`, events => logSetBudget(events, cents));
 }
 
 function payoutHint(week) {
@@ -333,8 +310,7 @@ function saveGoal(cents, name) {
 }
 
 function addDeposit(cents) {
-  saveEvents([...loadEvents(), { date: todayString(), activity: "deposit", cents }]);
-  render();
+  commitMoney(null, events => logAddDeposit(events, todayString(), cents));
 }
 
 function goalHtml(goal) {

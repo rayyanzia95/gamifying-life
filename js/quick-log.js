@@ -5,8 +5,6 @@
 // Undo works by event id: whatever the tap added is removed, whatever it removed or changed is put back,
 // and everything else (say, events sync pulled in meanwhile) is left alone.
 
-const MAX_SPEND_DOLLARS = 100000; // same typo limit as money-page.js
-
 function qlId() {
   return crypto.randomUUID();
 }
@@ -112,13 +110,6 @@ function qlSetJournal(on) {
     const rest = events.filter(e => !(e.activity === "journal" && e.date === today));
     return on ? [...rest, { id: qlId(), date: today, activity: "journal" }] : rest;
   });
-}
-
-// Money: "8.50" or "$8.50" → 850. null if it isn't a positive amount (same rule as parseCents in money-page.js).
-function qlParseCents(text) {
-  const value = Number(text.trim().replace(/^\$/, ""));
-  if (!Number.isFinite(value) || value <= 0 || value > MAX_SPEND_DOLLARS) return null;
-  return Math.round(value * 100);
 }
 
 // Money: a spend today; it also ends that day's no-spend, like addSpend in money-page.js.

@@ -63,16 +63,15 @@ function lastLabel(contact, today) {
   return `${KIND_VERBS[contact.kind]} ${when}`;
 }
 
+// Saves a change through the shared writers (log-people.js) and redraws. No toast: ticks here are silent.
+function commitPeople(change) {
+  commitWithUndo(change);
+  render();
+}
+
 // One tap logs a call/text/visit for today; tapping it again takes it back.
 function toggleContact(person, kind) {
-  const today = todayString();
-  const events = loadEvents();
-  const matches = e => isContact(e) && e.date === today && e.name === person.name && e.kind === kind;
-  const last = events.findLastIndex(matches);
-  saveEvents(last === -1
-    ? [...events, { date: today, activity: "contact", name: person.name, group: person.group, kind }]
-    : events.filter((_, i) => i !== last));
-  render();
+  commitPeople(events => logToggleContact(events, person.name, kind, todayString()));
 }
 
 function personRow(person, events, today) {
@@ -81,7 +80,7 @@ function personRow(person, events, today) {
   const last = Object.assign(document.createElement("small"),
     { textContent: lastLabel(lastContact(events, person.name), today) });
   who.append(last);
-  if (isDue(person, events, today)) {
+  if (personDue(events, person, today)) {
     who.append(Object.assign(document.createElement("small"), { className: "people-due", textContent: "due" }));
   }
   const group = PEOPLE.groups.find(g => g.id === person.group);
@@ -116,12 +115,7 @@ function drawPeople(events, today) {
 // ---- Dates ----
 
 function toggleWished(upcoming) {
-  const events = loadEvents();
-  const matches = e => isWished(e) && e.label === upcoming.label && e.on === upcoming.on;
-  saveEvents(events.some(matches)
-    ? events.filter(e => !matches(e))
-    : [...events, { date: todayString(), activity: "wished", label: upcoming.label, on: upcoming.on }]);
-  render();
+  commitPeople(events => logToggleWished(events, upcoming));
 }
 
 function removeDate(label) {

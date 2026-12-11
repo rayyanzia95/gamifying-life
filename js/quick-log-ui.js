@@ -115,7 +115,7 @@ function qlOpenSheet(kind) {
 
 function qlSaveSpend() {
   const input = document.getElementById("ql-amount");
-  const cents = qlParseCents(input.value);
+  const cents = parseCents(input.value);
   if (cents === null) {
     document.getElementById("ql-err").textContent = "Type the amount first, like 8.50";
     input.focus();
