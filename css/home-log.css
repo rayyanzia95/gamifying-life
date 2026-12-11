@@ -14,7 +14,7 @@
 @container (max-width: 719px) { .hl-cards { grid-template-columns: minmax(0, 1fr); } }
 
 .hl-card { background: var(--surface); border: 1px solid var(--border); border-radius: calc(10px * var(--round)); padding: 10px 12px; min-width: 0; }
-.hl-head {
+.hl-area .hl-head { /* .hl-area button (font: inherit) would win over a bare .hl-head, so a folding card's button header looks like the plain one */
   display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 6px; padding: 0; background: none; border: 0; text-align: left;
   font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
 }

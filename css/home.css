@@ -105,11 +105,11 @@
 .home-grid > .card { margin-bottom: 0; min-width: 0; }
 
 [data-layout]:not([data-layout="classic"]) .home-centre { order: -1; }
-/* The logging area (css/home-log.css) is full width: under the centrepiece in every layout, below the three columns in Classic on desktop. */
+/* The logging area (css/home-log.css) is full width: under the centrepiece in every layout. */
 #home-log { grid-column: 1 / -1; min-width: 0; }
 [data-layout]:not([data-layout="classic"]) #home-log { order: -1; }
 
-/* One column (under 1000px), Classic layout: the centrepiece on top like the other layouts, then the logging area. */
+/* Classic layout: the centrepiece on top like the other layouts, then the logging area. */
 @media (max-width: 999px) {
   :is(:root:not([data-layout]), [data-layout="classic"]) #home-card { order: 0; }
   :is(:root:not([data-layout]), [data-layout="classic"]) #home-log { order: 1; }
@@ -118,7 +118,8 @@
 @media (min-width: 1000px) {
   body.has-nav.home-page { --page-width: min(1280px, calc(100vw - 268px)); }
 
-  .home-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
+  .home-grid { gap: 20px; }
+  :is(:root:not([data-layout]), [data-layout="classic"]) .home-centre { justify-self: center; width: min(100%, 720px); } /* the ring card keeps a sensible width, centred over the full-width log */
 
   [data-layout]:not([data-layout="classic"]) .home-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   [data-layout]:not([data-layout="classic"]) .home-centre { grid-column: 1 / -1; }
