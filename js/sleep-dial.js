@@ -79,6 +79,7 @@ function dialHandle(kind, icon, name) {
     "aria-valuemin": 0, "aria-valuemax": SLEEP_DAY - SLEEP_DIAL.snap, "aria-orientation": "horizontal",
   });
   group.dataset.handle = kind;
+  group.dataset.key = `sd-${kind}`; // Home restores focus to this after a redraw
   const disc = svgEl("circle", { r: SLEEP_DIAL.handle, class: "sd-disc" });
   const glyph = svgEl("text", { class: "sd-glyph" }, icon);
   group.append(disc, glyph);
@@ -133,6 +134,7 @@ function sleepDial({ bed, wake, fajr, onChange }) {
     const handle = event.target.closest(".sd-handle");
     if (!handle) return;
     dragging = handle.dataset.handle;
+    svg.classList.add("sd-dragging"); // Home skips its minute redraw while this is set
     svg.setPointerCapture(event.pointerId);
     event.preventDefault();
   });
@@ -143,7 +145,7 @@ function sleepDial({ bed, wake, fajr, onChange }) {
     const y = (event.clientY - box.top) / box.height * SLEEP_DIAL.size;
     set(dragging, dialMinutesFromPoint(x, y, dialCentre, dialCentre));
   });
-  const stop = () => { dragging = null; };
+  const stop = () => { dragging = null; svg.classList.remove("sd-dragging"); };
   svg.addEventListener("pointerup", stop);
   svg.addEventListener("pointercancel", stop);
 

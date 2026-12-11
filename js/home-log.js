@@ -187,9 +187,11 @@ function subPills(options, onTap) {
 
 // ---- Keeping it fresh ----
 
-// The minute tick moves "in N min" and opens prayers; skip it while a field in the log has the keyboard.
+// The minute tick moves "in N min" and opens prayers; skip it while a field or a sleep dial handle in the log
+// has the keyboard, or a dial drag is under way (a redraw would drop the focus or the gesture).
+const HOME_BUSY = "#home-log input, #home-log textarea, #home-log .sd-handle";
 setInterval(() => {
-  if (!document.activeElement?.closest?.("#home-log input, #home-log textarea")) drawHomeLog();
+  if (!document.activeElement?.closest?.(HOME_BUSY) && !document.querySelector("#home-log .sd-dragging")) drawHomeLog();
 }, HOME_LOG_REFRESH_MS);
 
 // Another tab changed the events: redraw everything here.

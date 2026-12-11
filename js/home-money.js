@@ -27,6 +27,7 @@ function homeAmountForm({ key, button, note = false, onSave }) {
   noteBox?.addEventListener("input", () => setHomeDraft(`${key}-note`, noteBox.value));
   const save = Object.assign(homeButton("hl-btn", button, () => {}, `${key}-save`), { type: "submit" });
   const error = Object.assign(document.createElement("p"), { className: "hl-error", hidden: true });
+  error.setAttribute("role", "alert");
   form.addEventListener("submit", event => {
     event.preventDefault();
     const cents = parseCents(amount.value);

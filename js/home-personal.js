@@ -3,7 +3,7 @@
 // pure writers as the Personal page (log-personal.js) and reads the same numbers (currentBook, pagesRead).
 // Needs home-log.js (card + row helpers, homeBar from home-money.js), log-personal.js, score-personal.js, config.js.
 
-const PAGE_KEY = "page";
+const pageKey = book => `page-${book.id}`; // per book, so a draft never shows under another book
 
 // Pages read today, across every book.
 const homePagesToday = (events, today) =>
@@ -22,20 +22,21 @@ function homePageForm(book, page) {
   const form = document.createElement("form");
   form.className = "hl-form";
   const input = Object.assign(document.createElement("input"), {
-    className: "hl-input", inputMode: "numeric", placeholder: "Page you're on", value: homeDraft(PAGE_KEY) || (page || ""),
+    className: "hl-input", inputMode: "numeric", placeholder: "Page you're on", value: homeDraft(pageKey(book)) || (page || ""),
   });
   input.setAttribute("aria-label", `Page you're on in ${book.title}`);
-  input.dataset.key = PAGE_KEY;
-  input.addEventListener("input", () => setHomeDraft(PAGE_KEY, input.value));
+  input.dataset.key = pageKey(book);
+  input.addEventListener("input", () => setHomeDraft(pageKey(book), input.value));
   const save = Object.assign(homeButton("hl-btn", "Save", () => {}, "page-save"), { type: "submit" });
   const error = Object.assign(document.createElement("p"), { className: "hl-error", hidden: true });
+  error.setAttribute("role", "alert");
   form.addEventListener("submit", event => {
     event.preventDefault();
     const value = homeParsePage(input.value, book);
     error.hidden = value !== null;
     error.textContent = value === null ? `Type a page from 0 to ${book.pages}` : "";
     if (value === null) return input.focus();
-    setHomeDraft(PAGE_KEY, "");
+    setHomeDraft(pageKey(book), "");
     homeCommit(events => logSavePage(events, todayString(), book.id, value), `Page ${value} saved`);
   });
   form.append(input, save, error);

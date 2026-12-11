@@ -11,6 +11,7 @@ const CSS = path.join(__dirname, "..", "css");
 const FILES = ["palettes.css", "palettes-dark.css", "appearance.css"];
 const BRANCHES = ["deen", "health", "academics", "money", "people", "personal", "chores"];
 const TEXT_MIN = 4.5; // body text (WCAG AA)
+const ERROR_MIX = 0.7; // css/home-log.css .hl-error: this share of --now, the rest --text
 const UI_MIN = 3; // large text, icons, bars, rings (WCAG AA non-text)
 
 // ---- WCAG relative luminance and contrast ratio ----
@@ -46,9 +47,19 @@ function readPalettes() {
   return palettes;
 }
 
+// The colour a mix of --now and --text gives (CSS color-mix in srgb). --now isn't set per palette, so it is base.css's
+// light or dark value, picked by whether the palette's background is dark.
+const NOW = { light: "#d85a30", dark: "#ef7a4f" };
+function errorColour(vars) {
+  const now = NOW[luminance(vars["--bg"]) < 0.18 ? "dark" : "light"].slice(1);
+  const text = vars["--text"].slice(1);
+  const mixed = [0, 2, 4].map(i => Math.round(parseInt(now.slice(i, i + 2), 16) * ERROR_MIX + parseInt(text.slice(i, i + 2), 16) * (1 - ERROR_MIX)));
+  return "#" + mixed.map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
 // ---- the rules ----
 const SCHEMA = ["bg", "surface", "surface-2", "border", "text", "text-2", "text-3", "accent", "on-accent", ...BRANCHES.map(b => "c-" + b)];
-const NEED = { text: TEXT_MIN, "text-2": TEXT_MIN, "text-3": TEXT_MIN, accent: UI_MIN, "on-acc": TEXT_MIN, branch: UI_MIN, chip: TEXT_MIN };
+const NEED = { text: TEXT_MIN, "text-2": TEXT_MIN, "text-3": TEXT_MIN, accent: UI_MIN, "on-acc": TEXT_MIN, branch: UI_MIN, chip: TEXT_MIN, error: TEXT_MIN };
 
 function check({ vars }) {
   const v = name => vars["--" + name];
@@ -62,6 +73,7 @@ function check({ vars }) {
     accent: contrast(v("accent"), v("bg")),
     "on-acc": contrast(v("on-accent"), v("accent")),
     branch: Math.min(...BRANCHES.map(b => onCards(v("c-" + b)))),
+    error: onCards(errorColour(vars)), // .hl-error text
     chip: Math.min(...BRANCHES.map(b => contrast(v("on-accent"), v("c-" + b)))), // level chips: on-accent text on a branch colour
   };
   return { results, failed: Object.keys(NEED).filter(k => results[k] < NEED[k]) };

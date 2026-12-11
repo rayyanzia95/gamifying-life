@@ -60,7 +60,7 @@
 .hl-input { flex: 1 1 90px; min-width: 0; min-height: 44px; padding: 6px 10px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--control-border); border-radius: calc(8px * var(--round)); }
 .hl-input-note { flex: 2 1 120px; }
 .hl-btn { min-height: 44px; padding: 2px 14px; background: color-mix(in srgb, var(--c) 22%, var(--surface)); border: 1px solid var(--c); border-radius: calc(8px * var(--round)); }
-.hl-error { flex: 1 0 100%; margin: 0; font-size: 0.8125rem; color: var(--now); }
+.hl-error { flex: 1 0 100%; margin: 0; font-size: 0.8125rem; color: color-mix(in srgb, var(--now) 70%, var(--text)); } /* 4.5:1+ on every palette (tools/contrast-check.js) */
 .hl-fold > summary { min-height: 36px; display: flex; align-items: center; font-size: 0.8125rem; color: var(--muted); cursor: pointer; }
 .hl-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.875rem; color: var(--accent); }
 .hl-due { padding: 0 6px; font-size: 0.75rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; }
