@@ -59,3 +59,32 @@
   .hl-card.fold.open > .hl-head::after { content: "▾"; color: var(--muted); }
 }
 @media (min-width: 760px) { .hl-card.fold > .hl-head { cursor: default; pointer-events: none; } }
+
+/* Sleep dial (js/sleep-dial.js): used on Home's Health card and the Health page's Sleep card. The arc takes the
+   card's --c (branch colour) when it sets one, else the health colour. */
+.sd-block { display: grid; gap: 8px; justify-items: start; }
+.sd-dial { width: min(210px, 100%); aspect-ratio: 1; touch-action: none; user-select: none; -webkit-user-select: none; align-self: center; justify-self: center; }
+.sd-track { fill: none; stroke: var(--line); stroke-width: 22; }
+.sd-arc { fill: none; stroke: var(--c, var(--health)); stroke-width: 22; stroke-linecap: round; opacity: 0.85; }
+.sd-tick { stroke: var(--border); stroke-width: 1; }
+.sd-tick.major { stroke-width: 2; }
+.sd-label { fill: var(--muted); font-size: 10px; text-anchor: middle; dominant-baseline: middle; }
+.sd-total { fill: var(--text); font-size: 20px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; }
+.sd-fajr, .sd-fajr-dot { fill: var(--deen); }
+.sd-fajr { font-size: 9px; }
+.sd-handle { cursor: grab; outline: none; touch-action: none; }
+.sd-handle:active { cursor: grabbing; }
+.sd-disc { fill: var(--surface); stroke: var(--c, var(--health)); stroke-width: 2; }
+.sd-handle:focus-visible .sd-disc { stroke: var(--gold); stroke-width: 4; }
+.sd-glyph { font-size: 13px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.sd-times { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: pre; }
+.sd-hint { font-size: 0.8125rem; color: var(--muted); }
+.sd-summary { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.sd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sd-block > div:not(.sd-times):not(.sd-hint):not(.sd-actions) { width: 100%; }
+.sd-btn {
+  font: inherit; font-size: 0.875rem; min-height: 36px; padding: 4px 12px; cursor: pointer;
+  color: var(--text); background: var(--surface); border: 1px solid var(--control-border); border-radius: calc(8px * var(--round));
+}
+.sd-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.sd-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }

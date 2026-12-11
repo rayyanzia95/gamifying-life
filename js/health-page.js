@@ -33,51 +33,6 @@ function sleepStreak(events) {
   return restStreak("sleep", new Set(nights), events);
 }
 
-// A labelled <input type="time">. An emptied field saves as no time at all.
-// Browsers fire "change" after each part (hour, then minutes), and saving
-// redraws the card, which would close the picker mid-pick. So while the field
-// has focus we wait, and save once on blur. If focus went to the other time
-// field, it gets focus back after the redraw.
-function timeField(text, value, field) {
-  const label = document.createElement("label");
-  label.className = "field";
-  const input = document.createElement("input");
-  input.type = "time";
-  input.value = value ?? "";
-  input.dataset.field = field;
-  const save = () => {
-    if (input.value !== (value ?? "")) saveSleep({ [field]: input.value || undefined });
-  };
-  input.addEventListener("change", () => { if (document.activeElement !== input) save(); });
-  input.addEventListener("blur", event => {
-    const next = event.relatedTarget?.dataset?.field;
-    save();
-    if (next) document.querySelector(`#sleep input[data-field="${next}"]`)?.focus();
-  });
-  label.append(text, input);
-  return label;
-}
-
-function fajrGapStepper(gap) {
-  const onStep = delta => saveSleep({ fajrGap: Math.max(gap + delta, 0) });
-  const stepper = makeStepper("", gap, Infinity, onStep,
-    { step: SLEEP.fajrStep, unit: "minutes", format: n => n + " min" });
-  const row = document.createElement("div");
-  row.className = "field";
-  row.append("Awake for Fajr", stepper);
-  return row;
-}
-
-// "8 h 10 min", plus "(7 h 50 min asleep)" when some time went to Fajr.
-function sleepSummary(night) {
-  const inBed = minutesInBed(night);
-  if (inBed === null) return "Log last night's bed and wake times";
-  const asleep = minutesAsleep(night);
-  return asleep === inBed
-    ? durationLabel(inBed)
-    : `${durationLabel(inBed)} in bed · ${durationLabel(asleep)} asleep`;
-}
-
 // The three goals with ✓ or ✗. Only drawn once a bedtime is in.
 function sleepCheckList(night, events) {
   const checks = sleepChecks(night, events);
@@ -110,16 +65,12 @@ function drawSleep(events) {
   heading.textContent = "Sleep";
   title.append(heading, streak.days > 0 || streak.rest ? streakBadge(streak) : "");
 
-  const summary = document.createElement("p");
-  summary.className = "sleep-summary";
-  summary.textContent = sleepSummary(night);
+  const block = document.createElement("div");
+  drawSleepBlock(events, block, (change, label) => commitHealth(label, change));
 
   document.getElementById("sleep").replaceChildren(
     title,
-    timeField("Bed", night.bed, "bed"),
-    timeField("Woke", night.wake, "wake"),
-    fajrGapStepper(night.fajrGap ?? 0),
-    summary,
+    block,
     night.bed ? sleepCheckList(night, events) : "",
   );
 }

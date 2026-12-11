@@ -146,6 +146,7 @@ const LOCAL_FILES = [
   "js/settings-page.js",
   "js/settings-tabs.js",
   "js/settings.js",
+  "js/sleep-dial.js",
   "js/sleep-week.js",
   "js/storage.js",
   "js/streak.js",

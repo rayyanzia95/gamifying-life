@@ -4,11 +4,6 @@
   padding: 6px 0;
 }
 
-#sleep .sleep-summary {
-  margin-top: 12px;
-  font-weight: 500;
-}
-
 /* Health top card: the week of nights (sleep-week.js). Bedtime at the bottom, wake at the top. */
 .sleep-week {
   display: block;
