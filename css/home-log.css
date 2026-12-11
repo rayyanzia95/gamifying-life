@@ -1,17 +1,17 @@
 /* Home's logging area (#home-log, js/home-log.js + home-deen.js): one card per branch, ticks and steppers in place.
    Colours come from the shared tokens, so light, dark and every palette follow. Each card sets --c to its branch colour. */
 /* The area is only a frame; the cards inside carry the borders. */
-.hl-area { font-family: system-ui, sans-serif; color: var(--text); }
+.hl-area { font-family: system-ui, sans-serif; color: var(--text); container-type: inline-size; }
 .hl-area button { font: inherit; color: inherit; cursor: pointer; }
 .hl-area :is(button):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
-/* Deen column on the left, the other cards on the right (one column under 760px). */
+/* Deen column on the left, the other cards on the right (one column when the area itself is under 720px wide, whatever the screen). */
 .hl-grid { display: grid; gap: 14px; align-items: start; }
 .hl-side, .hl-cards { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .hl-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hl-cards > .hl-card:first-child, .hl-cards > .hl-card[data-branch="health"], .hl-cards > .hl-card[data-branch="personal"] { grid-column: 1 / -1; }
-@media (min-width: 760px) { .hl-grid.has-cards { grid-template-columns: minmax(300px, 1fr) minmax(0, 1.5fr); } }
-@media (max-width: 759px) { .hl-cards { grid-template-columns: minmax(0, 1fr); } }
+@container (min-width: 720px) { .hl-grid.has-cards { grid-template-columns: minmax(300px, 1fr) minmax(0, 1.5fr); } }
+@container (max-width: 719px) { .hl-cards { grid-template-columns: minmax(0, 1fr); } }
 
 .hl-card { background: var(--surface); border: 1px solid var(--border); border-radius: calc(10px * var(--round)); padding: 10px 12px; min-width: 0; }
 .hl-head {
