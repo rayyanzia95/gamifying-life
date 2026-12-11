@@ -71,3 +71,13 @@ Plan: `docs/round-2-brief.md`. One line per item: code, date, what changed, what
 | Item | Date | What changed | Open |
 | --- | --- | --- | --- |
 | Page switch | 2026-12-09 | Measured live on desktop: first paint ~0.7 s (service worker re-checked 47 files with GitHub), then the card cascade took another ~0.8-0.9 s. Scoring + render is only ~0.1 s (1,700 events). Now `sw.js` is stale-while-revalidate (sw v19: a push shows on the second load) and the cascade is 0.3 s, 30 ms apart, max 5 steps (done by ~0.45 s). | Rewards: ~0.26 s → ~0.1 s (1,722 test events, 6 levels, 5 perks). Levels computed once per render; `overallLevelDates` checks a one-pass guess before binary searching (183 → 80 ms), same days as before (`tests/level-dates.test.js`). |
+
+## Log everything from Home (2026-12-09 → 12-10)
+
+| Item | Date | What changed | Open |
+| --- | --- | --- | --- |
+| Spec + plan | 2026-12-09 | `docs/superpowers/specs/2026-12-09-home-log-everything-design.md`, plan in `docs/superpowers/plans/` (21476ed, 7e7a3f7). | |
+| Stage 1: Deen | 2026-12-09 | Pure writers `js/log-deen.js`; Deen page saves through them; Home Deen column in time order, extras unfold under each ticked prayer (e3503c1–753e55c). | |
+| Stage 2: Health | 2026-12-09 | `js/log-health.js`; sleep dial on Health page and Home; Health card (meals, workout, water, creatine) (1c943f3–7e60351). | |
+| Stage 3: Money, People | 2026-12-10 | `js/log-money.js`, `js/log-people.js`; Home cards: budget bar, spend form, no-spend, savings; contacts, dates, calls home (268b355–3c40e5f). sw v22. | Home spends have no × yet. |
+| Stage 4: Chores, Study, Personal | 2026-12-10 | `js/log-chores.js`, `log-study.js`, `log-personal.js`; Home cards that fold on phone; Quick log, Now strip and Today list removed; Classic on desktop: ring card centred above the log (3ddf893–3ca6b93). sw v23. | Book finished today drops off Home; bi-weekly chore done last week can't be unticked from Home. |
