@@ -17,7 +17,7 @@ const CITY_THREE = [
 ];
 const CITY_DISTRICTS = ["money", "health", "deen", "academics", "chores", "personal", "people"];
 const CITY_FILES = ["js/city/utils.js", "js/city/props.js", ...CITY_DISTRICTS.map(id => `js/city/buildings/${id}.js`), "js/city/terrain.js",
-  "js/city/build/models.js", "js/city/build/scene-kit.js", "js/city/scene.js"];
+  "js/city/build/models.js", "js/city/build/scene-kit.js", "js/city/stars-data.js", "js/city/stars.js", "js/city/scene.js"];
 const CITY_WIDE = "(min-width: 900px)";
 
 let cityLoading = null; // the one fetch of three.js and the city files, shared by every redraw
@@ -188,7 +188,7 @@ function cityHomeHtml(events, overall, overallXp, branches) {
 
 // What the 3D scene needs from the builder (scene.js drawCity).
 function citySceneState() {
-  return { ...cityNow, building: cityBuilding, slots: cityLitSlots(cityNow.state), onSlot: cityTapSlot, onBranch: cityOpenBranch };
+  return { ...cityNow, scene: cityScene(), building: cityBuilding, slots: cityLitSlots(cityNow.state), onSlot: cityTapSlot, onBranch: cityOpenBranch };
 }
 
 // After home.js has put the card in the page: bring the 3D scene in, or swap in the SVG if it can't load.

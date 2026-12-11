@@ -22,6 +22,10 @@ const CityScene = (() => {
     pool: { main: "#00CED1", accent: "#FF4500", dark: "#008B8B", light: "#E0FFFF", glow: "#00FFFF" },
   };
 
+  // City + stars (data-scene="citystars"): a lower camera, the city in the bottom of the frame, a sky above it.
+  const VIEW_CITY = { at: [50, 50, 50], polar: [0.18, 0.42], frame: 0, zoom: 1 };
+  const VIEW_STARS = { at: [42, 21, 72.7], polar: [0.3, 0.47], frame: 0.3, zoom: 1 };
+
   let s = null; // everything three.js made, once
 
   // Any CSS colour (the app's are var()s and colour-mix) to a hex three.js understands, via a 1px canvas.
@@ -180,7 +184,8 @@ const CityScene = (() => {
     });
     const ground = cssColor("var(--city-ground)", host);
     const dark = cssColor("var(--bg)", host) < 0x808080;
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, dark ? 0.45 : 0.6));
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x444455, dark ? 0.45 : 0.6);
+    scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, dark ? 0.75 : 0.9);
     sun.position.set(15, 30, 10);
     sun.castShadow = true;
@@ -193,12 +198,14 @@ const CityScene = (() => {
     floor.receiveShadow = true;
     scene.add(floor);
     CityTerrain.build(scene);
-    s = { canvas, renderer, scene, camera, controls, districts: new Map(), tags: new Map(), visible: true, last: 0, down: null, still: false, queued: false,
+    s = { canvas, renderer, scene, camera, controls, floor, hemi, mode: "city", districts: new Map(), tags: new Map(), visible: true, last: 0, down: null, still: false, queued: false,
       placed: new Map(), roads: null, markers: null, city: null, cityDrawn: false };
+    CityStars.create(scene);
     addScenery();
     watchPointer();
     new IntersectionObserver(([e]) => { s.visible = e.isIntersecting; wake(); }).observe(canvas);
     new ResizeObserver(fit).observe(canvas);
+    new MutationObserver(() => requestAnimationFrame(() => { applyTheme(document.body); wake(); })).observe(document.documentElement, { attributeFilter: ["data-theme", "data-palette"] });
     document.addEventListener("visibilitychange", wake); // a frame skipped while the page was hidden is redrawn on return
   }
 
@@ -216,6 +223,8 @@ const CityScene = (() => {
         s.city.onSlot(slot);
         return;
       }
+      const star = CityStars.pick(s.camera, box, e.clientX, e.clientY);
+      if (star && s.city?.onBranch?.(star)) return;
       ray.setFromCamera(point, s.camera);
       for (const hit of ray.intersectObjects(s.scene.children, true)) {
         let o = hit.object;
@@ -224,6 +233,28 @@ const CityScene = (() => {
         if (entry?.item?.href) { if (!s.city?.onBranch?.(entry.item.id)) location.href = entry.item.href; return; }
       }
     });
+  }
+
+  // The camera, sky and ground for the scene: "stars" (City + stars, but not while building: the slots need the high view)
+  // or "city". Moving the camera only when the mode changes leaves a user's orbit alone on every redraw.
+  function applyMode(mode) {
+    if (s.mode === mode) return;
+    s.mode = mode;
+    const view = mode === "stars" ? VIEW_STARS : VIEW_CITY;
+    s.camera.position.set(...view.at);
+    [s.controls.minPolarAngle, s.controls.maxPolarAngle] = view.polar.map(a => a * Math.PI);
+    s.controls.update();
+    s.floor.visible = mode !== "stars";
+    CityStars.show(mode === "stars");
+  }
+
+  // Light or dark: the sky, the ground and the lights follow the page's background colour.
+  function applyTheme(host) {
+    const dark = cssColor("var(--bg)", host) < 0x808080;
+    s.floor.material.color.set(cssColor("var(--city-ground)", host));
+    s.hemi.intensity = dark ? 0.45 : 0.6;
+    CityStars.setTheme(dark);
+    CityStars.sync(s.districts, item => cssColor(item.c, host));
   }
 
   // Bring the built projects, roads and build-mode markers in line with the city builder's state.
@@ -253,8 +284,10 @@ const CityScene = (() => {
     const w = s.canvas.clientWidth, h = s.canvas.clientHeight;
     if (!w || !h) return;
     s.renderer.setSize(w, h, false);
-    const aspect = w / h, half = Math.max(10, 18 / aspect);
-    Object.assign(s.camera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half });
+    const aspect = w / h, stars = s.mode === "stars";
+    const half = Math.max(10, 18 / aspect) * (stars ? VIEW_STARS.zoom : 1);
+    const shift = stars ? half * VIEW_STARS.frame : 0; // moves the city down, so the sky has the top of the frame
+    Object.assign(s.camera, { left: -half * aspect, right: half * aspect, top: half + shift, bottom: -half + shift });
     s.camera.updateProjectionMatrix();
     wake();
   }
@@ -305,6 +338,7 @@ const CityScene = (() => {
     const t = time / 1000;
     CityBuildKit.tick(s.scene, t); // water, boats, flags and lamps (CityUtils.tick), plus the train, the funicular and markers
     stepBuilds(time / 1000);
+    CityStars.tick(t, s.renderer.getPixelRatio());
     s.districts.forEach(({ group }) => {
       const factor = group.userData.base / GLOW_NEUTRAL;
       group.userData.glow.forEach(o => {
@@ -326,6 +360,8 @@ const CityScene = (() => {
     s.controls.enabled = !still;
     items.forEach(item => addDistrict(item, grown));
     if (city) drawCity(city);
+    applyMode(city?.scene === "citystars" && !city.building ? "stars" : "city");
+    applyTheme(host); // after the buildings: each constellation hangs over its own roof, and its lit stars follow the same share as the windows
     host.classList.toggle("is-building", Boolean(city?.building));
     host.classList.toggle("is-still", still);
     host.replaceChildren(s.canvas, ...items.map(tagFor));
