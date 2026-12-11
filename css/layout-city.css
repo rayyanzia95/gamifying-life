@@ -220,3 +220,62 @@
   .city-build-new { animation: none; }
 }
 .preview-city { width: 120px; margin: 0 auto 8px; }
+
+/* ---- Big sky (data-scene="sky", js/city/sky.js): a glass card by each cluster, a week strip along the bottom ---- */
+
+.sky-card {
+  position: absolute;
+  left: 0; top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  border: 1px solid color-mix(in srgb, var(--c) 55%, var(--city-edge));
+  border-radius: calc(14px * var(--round));
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--text);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  will-change: transform;
+  visibility: hidden; /* until sky.js has positioned it (is-placed) */
+}
+.sky-card.is-placed { visibility: visible; }
+.sky-card:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--c) 22%, var(--surface)); border-color: var(--c); outline: none; }
+.sky-ring { width: 30px; height: 30px; flex: none; }
+.sky-ring-bg, .sky-ring-fg { fill: none; stroke-width: 4; }
+.sky-ring-bg { stroke: color-mix(in srgb, var(--muted) 35%, transparent); }
+.sky-ring-fg { stroke: var(--c); stroke-linecap: round; }
+.sky-text { display: grid; }
+.sky-text strong { font-size: 0.8125rem; font-weight: 600; }
+.sky-meta { color: var(--muted); }
+
+.city-hud-wk { bottom: 8px; left: 50%; transform: translateX(-50%); gap: 6px; padding: 5px 10px; align-items: flex-end; }
+.sky-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; width: 20px; }
+.sky-day i { display: block; width: 10px; height: 4px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 35%, transparent); }
+.sky-day i[data-shade="1"] { height: 8px;  background: color-mix(in srgb, var(--gold) 38%, transparent); }
+.sky-day i[data-shade="2"] { height: 13px; background: color-mix(in srgb, var(--gold) 58%, transparent); }
+.sky-day i[data-shade="3"] { height: 18px; background: color-mix(in srgb, var(--gold) 80%, transparent); }
+.sky-day i[data-shade="4"] { height: 23px; background: var(--gold); }
+.sky-day b { font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+.sky-day.is-today i { outline: 1.5px solid var(--text); outline-offset: 2px; }
+.sky-day.is-today b { color: var(--text); font-weight: 700; }
+
+/* Phone: name chips only. */
+@media (max-width: 899.98px) {
+  .sky-card { padding: 1px 8px; border-radius: 99px; }
+  .sky-ring, .sky-meta { display: none; }
+  .sky-text strong { font-weight: 500; font-size: 0.75rem; }
+}
+
+@media (min-width: 900px) {
+  .city-hud-wk { bottom: 14px; gap: 8px; padding: 8px 14px; }
+  .sky-day { width: 26px; }
+  .sky-day i { width: 14px; }
+  .sky-day i[data-shade="1"] { height: 10px; }
+  .sky-day i[data-shade="2"] { height: 18px; }
+  .sky-day i[data-shade="3"] { height: 26px; }
+  .sky-day i[data-shade="4"] { height: 34px; }
+}

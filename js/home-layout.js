@@ -15,7 +15,7 @@ const HOME_LAYOUT_FILES = {
   city: {
     css: ["css/layout-city.css", "css/city-build.css"],
     js: ["js/city-build.js", "js/city-svg.js", "js/city/build/catalogue.js", "js/city/build/state.js", "js/city/build/svg.js",
-      "js/orrery-home.js", "js/city-home.js"],
+      "js/orrery-home.js", "js/history.js", "js/city/sky-data.js", "js/city-home.js"], // history.js: xpByDay for the Big sky week strip
   },
   wheel: { css: ["css/layout-orrery.css", "css/layout-wheel.css"], js: ["js/command-wheel.js", "js/orrery-home.js", "js/wheel-home.js"] },
   codex: { css: ["css/layout-codex.css"], js: ["js/codex.js"] },

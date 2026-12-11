@@ -49,10 +49,12 @@ const CityStars = (() => {
   }
 
   // The far starfield: positions are screen coordinates (-1..1), so it stays put when the city is orbited and drifts sideways.
-  function makeFarStars() {
+  // The city keeps it to the sky above the horizon; the Big sky (js/city/sky.js) fills the whole screen: low/high is the
+  // band of heights, skew bunches the stars towards `low` (above 1), fade is where they dim out.
+  function makeFarStars({ count = FAR_STARS, low = -0.15, high = 1.0, skew = 0.8, fade = [-0.15, 0.2] } = {}) {
     const pos = [], size = [], phase = [];
-    for (let i = 0; i < FAR_STARS; i++) {
-      pos.push(rand() * 2 - 1, -0.15 + Math.pow(rand(), 0.8) * 1.15, 0);
+    for (let i = 0; i < count; i++) {
+      pos.push(rand() * 2 - 1, low + Math.pow(rand(), skew) * (high - low), 0);
       size.push(0.5 + rand() * 0.9);
       phase.push(rand() * 6.28);
     }
@@ -68,7 +70,7 @@ const CityStars = (() => {
           float x = mod(position.x + 1.0 + uTime * 0.004, 2.0) - 1.0;
           gl_Position = vec4(x, position.y, 0.999, 1.0);
           gl_PointSize = aSize * ${FAR_PX.toFixed(1)} * uPx;
-          vA = uAlpha * (0.45 + 0.55 * sin(uTime * (0.6 + aPhase * 0.25) + aPhase * 7.0)) * smoothstep(-0.15, 0.2, position.y);
+          vA = uAlpha * (0.45 + 0.55 * sin(uTime * (0.6 + aPhase * 0.25) + aPhase * 7.0)) * smoothstep(${fade[0].toFixed(2)}, ${fade[1].toFixed(2)}, position.y);
         }`,
       fragmentShader: `uniform vec3 uTint; varying float vA;
         void main() { ${DOT} gl_FragColor = vec4(uTint, (core + halo * 0.5) * vA); }`,
@@ -136,25 +138,17 @@ const CityStars = (() => {
     base.x + x * Math.cos(TURN) + z * Math.sin(TURN), base.y + y, base.z - x * Math.sin(TURN) + z * Math.cos(TURN),
   ];
 
-  // Rebuild every constellation from the buildings now on the map (cheap: a few dozen stars). districts: the
-  // scene's id -> { group, item } map; colourOf(item) gives the branch colour as a hex number.
-  function sync(districts, colourOf) {
-    const unlit = SKY[st.dark ? "dark" : "light"];
+  // Write figures into a stars Points and a lines LineSegments. entries: [{ item, shape, world, colour, glow?, dot? }] where
+  // shape is a cityConstellation, world its stars' [x, y, z] positions, colour a THREE.Color and glow/dot the point sizes in px.
+  function fillFigures(stars, lines, entries, dark) {
+    const unlit = SKY[dark ? "dark" : "light"];
     const pos = [], col = [], size = [], phase = [], lit = [], linePos = [], lineCol = [], lineAlpha = [];
-    const figures = [];
-    const roof = Math.max(...[...districts.values()].filter(d => d.item).map(d => d.group.userData.top));
-    const across = ({ group }) => group.position.x * Math.cos(TURN) - group.position.z * Math.sin(TURN); // left to right on screen
-    const order = [...districts.values()].filter(d => d.item).sort((a, b) => across(a) - across(b));
-    order.forEach(({ group, item }, slot) => {
-      const shape = cityConstellation(item, SEED);
-      const base = { x: group.position.x, y: roof + LIFT + (slot % 3) * STAGGER, z: group.position.z };
-      const colour = rgb(colourOf(item)).multiplyScalar(st.dark ? 1 : 0.8); // a touch deeper on the light sky
-      const world = shape.stars.map(star => worldStar(base, star));
+    entries.forEach(({ item, shape, world, colour, glow = GLOW_PX, dot = DOT_PX }) => {
       shape.stars.forEach((star, i) => {
         pos.push(...world[i]);
         const c = star.lit ? colour : new THREE.Color(...unlit.unlit);
         col.push(c.r, c.g, c.b);
-        size.push(star.lit ? GLOW_PX : DOT_PX);
+        size.push(star.lit ? glow : dot);
         phase.push((i * 2.4 + (cityHash(item.id) % 7)) % 6.28);
         lit.push(star.lit ? 1 : 0);
       });
@@ -162,7 +156,6 @@ const CityStars = (() => {
         const on = cityLineLit(shape, line), c = on ? colour : new THREE.Color(...unlit.unlit);
         line.forEach(i => { linePos.push(...world[i]); lineCol.push(c.r, c.g, c.b); lineAlpha.push(on ? 0.85 : unlit.line); });
       });
-      figures.push({ id: item.id, world });
     });
     const fill = (geo, attrs) => {
       geo.dispose();
@@ -170,21 +163,36 @@ const CityStars = (() => {
       Object.entries(attrs).forEach(([name, [data, n]]) => next.setAttribute(name, new THREE.Float32BufferAttribute(data, n)));
       return next;
     };
-    st.stars.geometry = fill(st.stars.geometry, { position: [pos, 3], color: [col, 3], aSize: [size, 1], aPhase: [phase, 1], aLit: [lit, 1] });
-    st.lines.geometry = fill(st.lines.geometry, { position: [linePos, 3], color: [lineCol, 3], aAlpha: [lineAlpha, 1] });
-    st.figures = figures;
+    stars.geometry = fill(stars.geometry, { position: [pos, 3], color: [col, 3], aSize: [size, 1], aPhase: [phase, 1], aLit: [lit, 1] });
+    lines.geometry = fill(lines.geometry, { position: [linePos, 3], color: [lineCol, 3], aAlpha: [lineAlpha, 1] });
+  }
+
+  // Rebuild every constellation from the buildings now on the map (cheap: a few dozen stars). districts: the
+  // scene's id -> { group, item } map; colourOf(item) gives the branch colour as a hex number.
+  function sync(districts, colourOf) {
+    const roof = Math.max(...[...districts.values()].filter(d => d.item).map(d => d.group.userData.top));
+    const across = ({ group }) => group.position.x * Math.cos(TURN) - group.position.z * Math.sin(TURN); // left to right on screen
+    const order = [...districts.values()].filter(d => d.item).sort((a, b) => across(a) - across(b));
+    const entries = order.map(({ group, item }, slot) => {
+      const shape = cityConstellation(item, SEED);
+      const base = { x: group.position.x, y: roof + LIFT + (slot % 3) * STAGGER, z: group.position.z };
+      const colour = rgb(colourOf(item)).multiplyScalar(st.dark ? 1 : 0.8); // a touch deeper on the light sky
+      return { item, shape, colour, world: shape.stars.map(star => worldStar(base, star)) };
+    });
+    fillFigures(st.stars, st.lines, entries, st.dark);
+    st.figures = entries.map(({ item, world }) => ({ id: item.id, world }));
   }
 
   function tick(t, pixelRatio) {
     [st.far, st.stars].forEach(o => { o.material.uniforms.uTime.value = t; o.material.uniforms.uPx.value = pixelRatio; });
   }
 
-  // The branch whose star is nearest to a click (client pixels inside the canvas box), within TAP_PX, or null.
+  // The figure whose star is nearest to a click (client pixels inside the canvas box), within TAP_PX, or null.
+  // figures: [{ id, world: [[x, y, z]] }].
   const corner = new THREE.Vector3();
-  function pick(camera, box, clientX, clientY) {
-    if (!st?.shown) return null;
+  function nearest(figures, camera, box, clientX, clientY) {
     let best = null, bestDist = TAP_PX;
-    st.figures.forEach(({ id, world }) => world.forEach(([x, y, z]) => {
+    figures.forEach(({ id, world }) => world.forEach(([x, y, z]) => {
       corner.set(x, y, z).project(camera);
       const d = Math.hypot(box.left + ((corner.x + 1) / 2) * box.width - clientX, box.top + ((1 - corner.y) / 2) * box.height - clientY);
       if (d < bestDist) { best = id; bestDist = d; }
@@ -192,5 +200,8 @@ const CityStars = (() => {
     return best;
   }
 
-  return { create, show, setTheme, sync, tick, pick, horizon: HORIZON };
+  const pick = (camera, box, clientX, clientY) => (st?.shown ? nearest(st.figures, camera, box, clientX, clientY) : null);
+
+  return { create, show, setTheme, sync, tick, pick, horizon: HORIZON,
+    makeSky, makeFarStars, starMaterial, lineMaterial, fillFigures, nearest, palette: SKY }; // the pieces js/city/sky.js reuses
 })();

@@ -369,5 +369,5 @@ const CityScene = (() => {
     wake(); // fit() skips this when the box has no size yet; the data may have changed too
   }
 
-  return { mount };
+  return { mount, cssColor }; // sky.js (the Big sky) reads the page's colours the same way
 })();

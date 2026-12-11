@@ -17,7 +17,7 @@ const CITY_THREE = [
 ];
 const CITY_DISTRICTS = ["money", "health", "deen", "academics", "chores", "personal", "people"];
 const CITY_FILES = ["js/city/utils.js", "js/city/props.js", ...CITY_DISTRICTS.map(id => `js/city/buildings/${id}.js`), "js/city/terrain.js",
-  "js/city/build/models.js", "js/city/build/scene-kit.js", "js/city/stars-data.js", "js/city/stars.js", "js/city/scene.js"];
+  "js/city/build/models.js", "js/city/build/scene-kit.js", "js/city/stars-data.js", "js/city/stars.js", "js/city/scene.js", "js/city/sky.js"];
 const CITY_WIDE = "(min-width: 900px)";
 
 let cityLoading = null; // the one fetch of three.js and the city files, shared by every redraw
@@ -63,9 +63,10 @@ function cityNextPrayerHtml(events, today) {
     <span class="num">in ${orrIn(at - nowMinutes)}</span></a>`;
 }
 
-// Which Home scene is on (Appearance → Home scene, or the ?scene= peek): "citystars" | "city" | "sky". Steps 2 and 3
-// draw the other two; for now every value shows the same city.
+// Which Home scene is on (Appearance → Home scene, or the ?scene= peek): "citystars" | "city" | "sky". The first two are
+// CityScene (scene.js); "sky" is CitySky (sky.js), a star sky with no town: no Build bar, no level-up build.
 const cityScene = () => document.documentElement.dataset.scene ?? "citystars";
+const cityIsSky = () => cityScene() === "sky";
 
 const cityPercent = share => Math.round(Math.min(share, 1) * 100);
 
@@ -142,10 +143,19 @@ function cityLegendHtml(branches) {
     <i></i><span>${b.name}</span><span class="num">${cityPercent(b.share)}%</span></a>`).join("")}</nav>`;
 }
 
+// The Big sky's week strip: a bar per day for the last 7 days of XP (taller and stronger = more), today outlined.
+function citySkyWeekHtml(events) {
+  const today = todayString();
+  const week = citySkyWeek(xpByDay(events, shiftDate(today, -6), today), today);
+  return `<div class="city-hud city-hud-wk" role="img" aria-label="XP, last 7 days: ${week.map(d => `${dayLabel(d.date)} ${d.xp}`).join(", ")}">
+    ${week.map(d => `<span class="sky-day${d.today ? " is-today" : ""}" title="${dayLabel(d.date)} · ${d.xp} XP"><i data-shade="${d.shade}"></i><b>${d.label}</b></span>`).join("")}</div>`;
+}
+
 function cityHudHtml(events, overall, overallXp, branches, state) {
+  const corner = cityIsSky() ? citySkyWeekHtml(events) : `<div class="city-hud city-hud-bl">${cityBarHtml(state)}</div>`;
   return `<div class="city-hud city-hud-tl"><span class="city-date">${dayLabel(todayString())}</span>${cityNextPrayerHtml(events, todayString())}</div>
     <div class="city-hud city-hud-tr">${cityLevelHtml(overall, overallXp)}${cityStreaksHtml(events)}</div>
-    <div class="city-hud city-hud-bl">${cityBarHtml(state)}</div>
+    ${corner}
     <div class="city-hud city-hud-br">${cityLegendHtml(branches)}</div>`;
 }
 
@@ -172,8 +182,10 @@ function cityHomeHtml(events, overall, overallXp, branches) {
   const today = todayString();
   const items = cityItems(branches);
   const state = cityState(events, overall.level, { earned: cityEarned(events) });
+  if (cityIsSky()) { cityBuilding = false; cityMoving = null; } // the sky has no town to build in
   if (cityMoving && !state.bySlot.has(cityMoving)) cityMoving = null;
-  cityNow = { state, running: cityStreakAlive(events), lit: items.reduce((sum, it) => sum + it.lit, 0) / items.length };
+  cityNow = { state, running: cityStreakAlive(events), lit: items.reduce((sum, it) => sum + it.lit, 0) / items.length,
+    prayersDone: hudPrayers(events, today).every(p => p.done) };
   const live = cityHasWebgl() && !cityFlatBuild();
   cityPending = live ? items : null;
   cityShown = items;
@@ -193,13 +205,16 @@ function citySceneState() {
 
 // After home.js has put the card in the page: bring the 3D scene in, or swap in the SVG if it can't load.
 function cityHomeMount() {
-  const grown = cityShown ? cityBuildDue(cityShown) : [];
+  const grown = cityShown && !cityIsSky() ? cityBuildDue(cityShown) : []; // the sky never consumes the level-up build
   const stage = document.getElementById("city-stage");
   const items = cityPending;
   if (!stage || !items) { cityBuildPlaySvg(document.querySelector(".city-stage"), grown); return; }
+  const mountScene = (host, list) => (cityIsSky()
+    ? CitySky.mount(host, list, cityStill(), { onBranch: cityOpenBranch, shooting: cityNow.prayersDone })
+    : CityScene.mount(host, list, grown, cityStill(), citySceneState()));
   cityLoad3d().then(() => {
-    if (stage.isConnected) CityScene.mount(stage, items, grown, cityStill(), citySceneState());
-    else { const now = document.getElementById("city-stage"); if (now) CityScene.mount(now, cityPending, grown, cityStill(), citySceneState()); }
+    if (stage.isConnected) mountScene(stage, items);
+    else { const now = document.getElementById("city-stage"); if (now) mountScene(now, cityPending); }
   }).catch(() => {
     stage.classList.remove("is-3d");
     stage.innerHTML = cityFlatSvg(items, cityNow.state, "Your town");
