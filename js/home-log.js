@@ -38,7 +38,7 @@ function drawHomeLog() {
   if (focused) host.querySelector(`[data-key="${focused}"]`)?.focus();
 }
 
-// Redraw the whole Home (centrepiece, Today list and log), the way a quick-log tap does.
+// Redraw the whole Home (centrepiece and log), the way a card tap does.
 const redrawHome = () => (typeof redrawPage === "function" ? redrawPage() : render());
 
 // Save change(events) with an undo, then redraw and offer the toast. A writer that finds nothing to change

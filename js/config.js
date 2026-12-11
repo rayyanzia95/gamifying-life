@@ -269,7 +269,11 @@ const BACKFILL = { maxDaysBack: 1 };
 
 // Home's logging area (js/home-log.js, home-deen.js). deenRows is the Deen column's order: a prayer id, or
 // "adhkar:<time>" for the slot after that prayer. rakahStep is how far a tap on the Dhuhr sunnah pill moves it.
+// choresShown is how many chores the Chores card lists before "＋ N more"; examSoonDays is how far ahead the
+// Study card mentions an exam.
 const HOME_LOG = {
   deenRows: ["tahajjud", "fajr", "adhkar:morning", "dhuhr", "asr", "adhkar:evening", "maghrib", "isha"],
   rakahStep: 2,
+  choresShown: 4,
+  examSoonDays: 7,
 };

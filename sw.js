@@ -12,7 +12,7 @@
 //
 // To retire old files from the cache after deleting/renaming something, bump CACHE_VERSION.
 
-const CACHE_VERSION = "v22";
+const CACHE_VERSION = "v23";
 const CACHE = `gamifying-life-${CACHE_VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -63,7 +63,6 @@ const LOCAL_FILES = [
   "css/people.css",
   "css/personal.css",
   "css/planner.css",
-  "css/quick-log.css",
   "css/review.css",
   "css/rewards.css",
   "css/settings.css",
@@ -95,6 +94,7 @@ const LOCAL_FILES = [
   "js/fx.js",
   "js/health-page.js",
   "js/history.js",
+  "js/home-chores.js",
   "js/home-deen.js",
   "js/home-health.js",
   "js/home-layout.js",
@@ -102,6 +102,8 @@ const LOCAL_FILES = [
   "js/home-levels.js",
   "js/home-money.js",
   "js/home-people.js",
+  "js/home-personal.js",
+  "js/home-study.js",
   "js/home.js",
   "js/hud-home.js",
   "js/hud-page.js",
@@ -135,9 +137,7 @@ const LOCAL_FILES = [
   "js/prayer-calc.js",
   "js/prayer-times.js",
   "js/prayer-week.js",
-  "js/quick-log-ui.js",
   "js/look-popup.js",
-  "js/quick-log.js",
   "js/quran-view.js",
   "js/quran.js",
   "js/review-page.js",
@@ -163,7 +163,6 @@ const LOCAL_FILES = [
   "js/sync-merge.js",
   "js/sync.js",
   "js/theme.js",
-  "js/today-items.js",
   "js/ui.js",
   "js/wheel-home.js",
 ];

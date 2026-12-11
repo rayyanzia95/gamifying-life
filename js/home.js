@@ -71,9 +71,8 @@ function render() {
   if (document.documentElement.dataset.layout === "orrery") orreryHomeMount();
   drawPeopleNote();
   drawLevelNote();
-  drawQuickLog(events);
+  document.getElementById("home-date").textContent = dayLabel(todayString());
   drawHomeLog();
 }
 
-setupQuickLog();
 render();

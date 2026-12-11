@@ -1623,6 +1623,19 @@ body[data-tab="backup"] [data-panel="backup"] { display: block; }
 .ql-toast:not(:has(button)) { padding: 12px 18px; } /* a plain message (the sync status line) */
 .ql-toast button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
+/* Sheet: a <dialog> that is a bottom sheet on phones and a box in the middle on desktop (the City build dialog, js/city-home.js). */
+.ql-sheet {
+  font-family: system-ui, sans-serif; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); padding: 0; width: min(100%, 400px); max-width: 100%;
+  border-radius: calc(16px * var(--round));
+}
+.ql-sheet::backdrop { background: rgb(0 0 0 / 0.45); }
+.ql-sheet button { font: inherit; color: inherit; cursor: pointer; }
+.ql-sheet button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 599px) {
+  .ql-sheet { margin: auto 0 0; width: 100%; border-radius: calc(18px * var(--round)) calc(18px * var(--round)) 0 0; border-bottom: 0; }
+}
+
 /* History card (js/history.js): the last 12 weeks as a grid, one column per week, Sunday on top. */
 .history-body { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; margin-top: 10px; }
 .history-grid { --cell: 15px; display: grid; gap: 4px; }
@@ -1672,7 +1685,6 @@ html[data-branch="people"] { --action: var(--people); }
 :root .day-nav button:not(:disabled),
 :root .rest-button,
 :root .chore-btn,
-:root .ql-btn:not(.primary):not(.done),
 :root .cb-button:not(.primary) {
   background: color-mix(in oklch, var(--action) 14%, transparent);
   border-color: transparent;
@@ -1686,7 +1698,6 @@ html[data-branch="people"] { --action: var(--people); }
 :root .day-nav button:not(:disabled):hover,
 :root .rest-button:hover,
 :root .chore-btn:hover,
-:root .ql-btn:not(.primary):not(.done):hover,
 :root .cb-button:not(.primary):hover {
   background: color-mix(in oklch, var(--action) 24%, transparent);
   outline: 2px solid var(--action);

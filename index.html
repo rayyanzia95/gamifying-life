@@ -14,7 +14,6 @@
   <title>Gamifying Life</title>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/home.css">
-  <link rel="stylesheet" href="css/quick-log.css">
   <link rel="stylesheet" href="css/home-log.css">
   <link rel="stylesheet" href="css/palettes.css">
   <link rel="stylesheet" href="css/palettes-dark.css">
@@ -33,14 +32,9 @@
   </div>
   <header class="home-head"><h1>Today</h1><span class="home-date" id="home-date"></span><a class="planner-link" href="planner.html">Planner →</a><a class="planner-link" href="review.html">Review →</a><a class="planner-link" href="rewards.html">Rewards →</a><a class="planner-link" id="city-peek" href="index.html?view=city">City →</a><button type="button" class="planner-link" id="look-open">Appearance</button></header>
   <div class="home-grid">
-    <div class="home-side">
-      <section class="card ql-card" id="quick-log" aria-label="Quick log"></section>
-    </div>
     <section class="card home-centre" id="home-card"></section>
-    <section class="card ql-card ql-list" id="today-list" aria-label="Today checklist"></section>
     <section class="hl-area" id="home-log" aria-label="Log today"></section>
   </div>
-  <dialog id="ql-sheet" class="ql-sheet" aria-label="Quick log"></dialog>
   <div id="ql-toast" class="ql-toast" role="status" aria-live="polite" hidden></div>
   <p class="muted home-note" id="people-note" hidden></p>
   <p class="muted home-note level-note" id="level-note" hidden></p>
@@ -80,14 +74,14 @@
   <script src="js/log-chores.js"></script>
   <script src="js/log-study.js"></script>
   <script src="js/log-personal.js"></script>
-  <script src="js/quick-log.js"></script>
-  <script src="js/today-items.js"></script>
-  <script src="js/quick-log-ui.js"></script>
   <script src="js/home-log.js"></script>
   <script src="js/home-deen.js"></script>
   <script src="js/home-health.js"></script>
   <script src="js/home-money.js"></script>
   <script src="js/home-people.js"></script>
+  <script src="js/home-chores.js"></script>
+  <script src="js/home-study.js"></script>
+  <script src="js/home-personal.js"></script>
   <script src="js/choice-form.js"></script>
   <script src="js/look-popup.js"></script>
   <script>loadHomeLayout();</script>
