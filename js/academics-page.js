@@ -6,19 +6,22 @@
 
 // ---- Study blocks ----
 
-function addBlock(courseId) {
-  saveEvents([...loadEvents(), { date: todayString(), activity: "study", course: courseId }]);
+// Saves what a writer (log-study.js) returns, then redraws. Nothing to change saves and redraws nothing.
+function commitStudy(change) {
+  const events = loadEvents();
+  const next = change(events);
+  if (next === events) return;
+  saveEvents(next);
   render();
+}
+
+function addBlock(courseId) {
+  commitStudy(events => logAddBlock(events, todayString(), courseId));
 }
 
 // Undo today's latest block for this course.
 function removeBlock(courseId) {
-  const events = loadEvents();
-  const today = todayString();
-  const last = events.findLast(e => isStudy(e) && e.course === courseId && e.date === today);
-  if (!last) return;
-  saveEvents(events.filter(e => e !== last));
-  render();
+  commitStudy(events => logRemoveBlock(events, todayString(), courseId));
 }
 
 // A day counts toward the streak once it meets the daily goal (4 blocks).

@@ -1,19 +1,22 @@
 // Renders chores.html: the Chores level, this week's bar and the list of quests.
 // A tick is saved as { date, activity: "chore", chore: "dishes" }, one event per time done.
 
-function addChore(choreId) {
-  saveEvents([...loadEvents(), { date: todayString(), activity: "chore", chore: choreId }]);
+// Saves what a writer (log-chores.js) returns, then redraws. Nothing to change saves and redraws nothing.
+function commitChores(change) {
+  const events = loadEvents();
+  const next = change(events);
+  if (next === events) return;
+  saveEvents(next);
   render();
 }
 
-// Undo this week's latest tick of a chore. findLast searches from the end of the array.
+function addChore(choreId) {
+  commitChores(events => logAddChore(events, todayString(), choreId));
+}
+
+// Undo this week's latest tick of a chore.
 function removeChore(choreId) {
-  const events = loadEvents();
-  const week = weekStart(todayString());
-  const last = events.findLast(e => isChore(e, choreId) && e.date >= week);
-  if (!last) return;
-  saveEvents(events.filter(e => e !== last));
-  render();
+  commitChores(events => logRemoveChore(events, todayString(), choreId));
 }
 
 // Today as a short weekday, e.g. "Fri", to compare with the hints in CHORES.

@@ -55,32 +55,25 @@ function qlToggleAdhkar(time) {
 }
 
 // Chores: one event per time done, like addChore / removeChore in chores-page.js.
-const qlAddChore = choreId => qlCommit(events =>
-  [...events, { id: qlId(), date: todayString(), activity: "chore", chore: choreId }]);
+const qlAddChore = choreId => qlCommit(events => logAddChore(events, todayString(), choreId));
 
 function qlRemoveChore(choreId) {
-  return qlCommit(events => {
-    const last = qlLastThisWeek(events, e => isChore(e, choreId));
-    return last ? qlWithout(events, last) : events;
-  });
+  return qlCommit(events => logRemoveChore(events, todayString(), choreId));
 }
 
 // Academics: one event per 30-minute block, like addBlock / removeBlock in academics-page.js.
-const qlAddStudy = courseId => qlCommit(events =>
-  [...events, { id: qlId(), date: todayString(), activity: "study", course: courseId }]);
+const qlAddStudy = courseId => qlCommit(events => logAddBlock(events, todayString(), courseId));
 
 function qlRemoveStudy() {
   return qlCommit(events => {
     const last = events.findLast(e => isStudy(e) && e.date === todayString());
-    return last ? qlWithout(events, last) : events;
+    return last ? logRemoveBlock(events, todayString(), last.course) : events;
   });
 }
 
 // Academics: tick or untick a deadline, like toggleDeadline in deadline-list.js.
 function qlToggleDeadline(id) {
-  return qlCommit(events => events.some(e => isDeadlineTick(e) && e.deadline === id)
-    ? events.filter(e => !(isDeadlineTick(e) && e.deadline === id))
-    : [...events, { id: qlId(), date: todayString(), activity: "deadline", deadline: id }]);
+  return qlCommit(events => logToggleDeadline(events, id));
 }
 
 // Health: today's single diet event with its water changed by delta glasses, like saveDiet({ water }) in health-page.js.
@@ -105,11 +98,7 @@ function qlRemoveSession() {
 
 // Personal: journalled today, like toggleJournal in personal-page.js.
 function qlSetJournal(on) {
-  const today = todayString();
-  return qlCommit(events => {
-    const rest = events.filter(e => !(e.activity === "journal" && e.date === today));
-    return on ? [...rest, { id: qlId(), date: today, activity: "journal" }] : rest;
-  });
+  return qlCommit(events => logToggleJournal(events, todayString(), on));
 }
 
 // Money: a spend today; it also ends that day's no-spend. Same writer as the Money page (log-money.js).

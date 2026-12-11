@@ -26,23 +26,6 @@ function pageLabel(book, page) {
   return page >= book.pages ? `Finished · ${book.pages} pages` : `p. ${page} / ${book.pages}`;
 }
 
-// The page a book is on now (today's event included).
-function currentPage(events, bookId) {
-  return pageBefore(events, bookId, shiftDate(todayString(), 1));
-}
-
-function isFinished(events, book) {
-  return currentPage(events, book.id) >= book.pages;
-}
-
-// The book to show at the top: the last one read that isn't finished, else the
-// newest unfinished one. findLast searches from the end of the array.
-function currentBook(events) {
-  const open = books(events).filter(b => !isFinished(events, b));
-  const lastRead = events.findLast(e => isRead(e) && open.some(b => b.id === e.book));
-  return open.find(b => b.id === lastRead?.book) ?? open.at(-1) ?? null;
-}
-
 // ---- Today: journal and reading ----
 
 // The day the journal tick shows: today or yesterday. A reload goes back to today.
@@ -53,21 +36,20 @@ function showJournalDay(date) {
   render();
 }
 
-function toggleJournal(checked) {
-  const events = loadEvents().filter(e => !(e.activity === "journal" && e.date === journalDate));
-  saveEvents(checked ? [...events, { date: journalDate, activity: "journal", ...backfillFields(journalDate) }] : events);
+// Saves what a writer (log-personal.js) returns, then redraws. Unchanged events are not saved.
+function commitPersonal(change) {
+  const events = loadEvents();
+  const next = change(events);
+  if (next !== events) saveEvents(next);
   render();
 }
 
-// Replaces today's page for this book. Typing the page it was on before today
-// removes today's entry instead (0 pages read).
+function toggleJournal(checked) {
+  commitPersonal(events => logToggleJournal(events, journalDate, checked));
+}
+
 function savePage(book, page) {
-  const today = todayString();
-  const events = loadEvents();
-  const rest = events.filter(e => !(isRead(e) && e.book === book.id && e.date === today));
-  const changed = page !== pageBefore(events, book.id, today);
-  saveEvents(changed ? [...rest, { date: today, activity: "read", book: book.id, page }] : rest);
-  render();
+  commitPersonal(events => logSavePage(events, todayString(), book.id, page));
 }
 
 // Pages read on each day, as a Map of date → pages.
@@ -144,16 +126,6 @@ function drawToday(events) {
 
 // ---- This week: time alone and friends ----
 
-// Undo this week's latest one of this activity.
-function removeLatest(activity) {
-  const events = loadEvents();
-  const week = weekStart(todayString());
-  const last = events.findLast(e => e.activity === activity && e.date >= week);
-  if (!last) return;
-  saveEvents(events.filter(e => e !== last));
-  render();
-}
-
 // "2 to go · 4 days left", "1 to go · last day", or "Target met · +1 bonus".
 function weekHint(count, perWeek, today) {
   const left = perWeek - count;
@@ -186,7 +158,9 @@ function weekDots(events, activity, today) {
 }
 
 function weeklyCounter(events, label, activity, count, rule, today) {
-  const onStep = delta => (delta > 0 ? addEvent({ date: today, activity }) : removeLatest(activity));
+  const onStep = delta => commitPersonal(all => (delta > 0
+    ? logAddWeekly(all, today, activity)
+    : logRemoveLatest(all, todayString(), activity)));
   const stepper = makeStepper(label, count, Infinity, onStep, { step: 1, target: rule.perWeek, unit: label });
   const block = document.createElement("div");
   block.className = "personal-counter";

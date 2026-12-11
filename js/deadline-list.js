@@ -5,11 +5,7 @@
 
 // Tick: add an event dated today. Untick: remove every tick for that deadline.
 function toggleDeadline(id) {
-  const events = loadEvents();
-  const isTicked = events.some(e => isDeadlineTick(e) && e.deadline === id);
-  saveEvents(isTicked
-    ? events.filter(e => !(isDeadlineTick(e) && e.deadline === id))
-    : [...events, { date: todayString(), activity: "deadline", deadline: id }]);
+  saveEvents(logToggleDeadline(loadEvents(), id));
   render();
 }
 
