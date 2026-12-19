@@ -81,3 +81,24 @@ Plan: `docs/round-2-brief.md`. One line per item: code, date, what changed, what
 | Stage 2: Health | 2026-12-09 | `js/log-health.js`; sleep dial on Health page and Home; Health card (meals, workout, water, creatine) (1c943f3–7e60351). | |
 | Stage 3: Money, People | 2026-12-10 | `js/log-money.js`, `js/log-people.js`; Home cards: budget bar, spend form, no-spend, savings; contacts, dates, calls home (268b355–3c40e5f). sw v22. | Home spends have no × yet. |
 | Stage 4: Chores, Study, Personal | 2026-12-10 | `js/log-chores.js`, `log-study.js`, `log-personal.js`; Home cards that fold on phone; Quick log, Now strip and Today list removed; Classic on desktop: ring card centred above the log (3ddf893–3ca6b93). sw v23. | Book finished today drops off Home; bi-weekly chore done last week can't be unticked from Home. |
+
+## Current status (2026-12-18)
+
+
+All branches built (Deen, Chores, Health, Academics + Planner + Study, Money, Personal, People, Rewards, Sync).
+History: `docs/progress.md`; plan: `docs/plan-next.md` (phases A–F; A–E done). main = round-4, sw v24; Phase E
+Home scenes merged 2026-12-11 (spec `docs/superpowers/specs/2026-12-11-home-scenes-design.md`; setting `cityScene`).
+Branch `round-3-city` is local, not pushed. Ring + web stays on Home; phone tabs are Home, Deen, Planner, Health,
+More (decided, don't reopen). Tests: `for t in tests/*.test.js; do node $t; done`.
+Lane files hold each one's details and open items. Open per lane:
+
+| Lane | Open |
+|---|---|
+| Deen | 2027 masjid .ics → `PRAYER_TIMES`; Ramadan date when sighted |
+| Academics | Planner back to the old layout + breaks/chores/MSA rows, Home link (14e75e6, 646c7e4, 5ded60b, 2a4f60e). ASTRO 101 final (waiting on accommodation) as a `DEADLINES` exam row `hp: 10`; Winter 2027 in January |
+| UI / Appearance | Round 2 done (palettes, animations, layouts, centrepieces, Gemini city incl. 3D on phones, level-up build, 3D Orrery). Orrery phone labels fixed (74f8461). Palettes rebuilt in OKLCH on one token schema, 23 dark + 9 light + Classic, gate `node tools/contrast-check.js` (f66c205–e77b1c3). HUD Level climb overflow fixed (b37b056). Open: light-mode check of Orrery; OLED on a real phone; phone build fixes (22bab3b); DECIDE H5/X2 (radar web on Home?). Details in `ui.md` |
+| PWA | Built (fa78751, b97ac0c): Spire icon, "Life", offline via `sw.js`. New/renamed files → `LOCAL_FILES` in `sw.js`, bump `CACHE_VERSION`. Open: real iPhone + Mac install test |
+| Others | polish only if asked |
+
+Not yet tested: Study page `#tab` deep links into his private guides artifact; settings sync across two devices; account-switch Replace/Cancel prompt (f18d1ec) with two real emails.
+
