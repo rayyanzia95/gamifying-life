@@ -29,10 +29,22 @@
       if (r.width < 43.5 || r.height < 43.5) out.push(`small ${t} ${r.width.toFixed()}x${r.height.toFixed()}`);
       if (r.left < app.left - 1 || r.right > app.right + 1) out.push(`off side ${t}`);
       if (!page && (r.top < app.top - 1 || r.bottom > app.bottom + 1)) out.push(`off ${t}`);
-      const f = el.querySelector(".face"); if (f && (f.scrollWidth > f.clientWidth + 1 || f.scrollHeight > f.clientHeight + 6)) out.push(`clipped ${t}`);
+      const f = el.querySelector(".face"); if (f && f.scrollHeight > f.clientHeight + 6) out.push(`clipped ${t}`);
       for (const b of el.querySelectorAll("b, small")) if (el.matches(".lantern") && b.scrollWidth > el.clientWidth + 1) out.push(`wide ${t}`);
       const over = el.closest(".over");
       if (!el.disabled && !($(".over") && !over && !el.closest(".pages")) && r.top > (page && !over && !el.closest("header, .pages") ? Math.max(app.top, $(".page > header").getBoundingClientRect().bottom) : app.top) && r.bottom < (page && !el.closest(".pages") ? bottom : app.bottom)) { const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (hit && !el.contains(hit) && !hit.contains(el)) out.push(`covered ${t} by ${hit.className?.baseVal ?? hit.className}`); }
+    }
+    for (const tile of $$(".piece")) { // words over a tile's slanted sides, and answers with no tile to be seen
+      const land = tile.querySelector(".land").getBoundingClientRect(), k = land.width / 100, name = tile.querySelector("b").textContent;
+      for (const el of tile.querySelectorAll("b, small")) {
+        const q = document.createRange(), week = el.querySelector(".week"); q.selectNodeContents(el); if (week && getComputedStyle(week).position === "absolute") q.setEndBefore(week); // only read aloud there
+        for (const line of q.getClientRects()) {
+          const half = y => (49 - Math.abs((y - land.top) / k - 43.3) * 24 / 42.3) * k, mid = (line.top + line.bottom) / 2, reach = line.height * 0.28, room = Math.min(half(mid - reach), half(mid + reach)), over = Math.max(line.right, 2 * (land.left + land.width / 2) - line.left) - land.left - land.width / 2 - room;
+          if (over > 0.5) out.push(`pokes out ${name}: ${el.textContent.slice(0, 24)} by ${over.toFixed(1)}`);
+        }
+      }
+      const text = tile.querySelector("b").firstChild; for (const word of name.matchAll(/\S+/g)) { const q = document.createRange(); q.setStart(text, word.index); q.setEnd(text, word.index + word[0].length); if (new Set([...q.getClientRects()].map(r => Math.round(r.top))).size > 1) out.push(`split word ${word[0]}`); }
+      if (tile.closest(".ask") && tile.getAttribute("aria-pressed") !== "true" && getComputedStyle(tile.querySelector(".top")).fill === getComputedStyle(tile.closest(".ask")).backgroundColor) out.push(`can't be seen: ${name}`);
     }
     const texts = $$(".mobile :is(b, small, .hours span:not(.sr)), .string :is(b, small), .knob span, .night p, .answers > *, .ask h2").map(e => { const q = document.createRange(); q.selectNodeContents(e); return [e.textContent, q.getBoundingClientRect(), e.closest("button, a") ?? e]; });
     texts.forEach(([a, x, p], i) => texts.slice(i + 1).forEach(([b, y, s]) => { if (p !== s && Math.min(x.right, y.right) - Math.max(x.left, y.left) > -2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3) out.push(`text ${a} on ${b}`); }));
