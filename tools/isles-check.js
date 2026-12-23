@@ -1,0 +1,80 @@
+// Browser checks for islands.html (layout, contrast, taps). In its console: (0,eval)(await (await fetch("/tools/isles-check.js")).text());
+// then await T.behave(), await T.all(), await T.allFlat(). Each returns only what is wrong.
+(() => {
+  const nap = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const real = window.__real ??= { load: loadEvents, save: saveEvents, settings: loadSettings, today: todayString, clock: Isles.clock };
+  let store = structuredClone(real.load()), look = "lantern", motion = null;
+  window.T = {
+    on() { loadEvents = () => store; saveEvents = e => { store = withIds(e); }; loadSettings = () => ({ ...real.settings(), look, ...(motion ? { motion } : {}) }); },
+    set(o) { if (o.look) look = o.look; if (o.motion !== undefined) motion = o.motion; if (o.events) store = structuredClone(o.events); if (o.day) todayString = () => o.day; if (o.at !== undefined) Isles.clock = () => o.at; render(); },
+    get store() { return store; }, real, nap,
+  };
+  T.on();
+  T.WORDS = { long: [["person", "Aunt Shaheena"], ["person", "Muhammad Abdurrahman"], ["person", "Amina"], ["person", "Zain"], ["person", "Uncle Farooq"], ["person", "Hassan"]].map(([activity, name], i) => ({ id: "p" + i, date: "2026-10-01", activity, name, group: "family", rhythm: "weekly" })) };
+  const SCREENS = [["home"], ["deen"], ["deen", "week"], ["health"], ["health", "week"], ["health", "lunch"], ["academics"], ["academics", "week"], ["money"], ["money", "spending"], ["money", "food"], ["people"], ["people", "week"], ["chores"], ["chores", "week"], ["personal"], ["planner"], ["planner", "week"], ["planner", "next"], ["more"], ["deen", "isha"]];
+  T.go = async (to, extra) => {
+    if (location.hash === "#" + to) $(`.pages a[href="#${to}"]`)?.click(); else location.hash = to;
+    await nap(30); if (location.hash === "#" + to) dispatchEvent(new Event("hashchange"));
+    if (!extra) return;
+    if (extra === "week" && to !== "planner") $("[data-week]").click(); else if (to === "planner") $(`[data-view="${extra}"]`).click();
+    else if (extra === "food") { $('[data-log="spending"]').click(); $('[data-pick="food"]').click(); }
+    else if (extra === "isha") { const at = Isles.clock; Isles.clock = () => 1400; render(); if (!Isles.isFull(Isles.prayerThing(store, Isles.FARDS[4], todayString(), 1400))) $('[data-log="isha"]').click(); $('[data-log="isha"]').click(); Isles.clock = at; }
+    else $(`[data-log="${extra}"]`).click();
+  };
+  T.looks = () => {
+    const out = [], app = $("#app").getBoundingClientRect(), page = $(".page"), bottom = $(".pages").getBoundingClientRect().top;
+    for (const el of $$("#ui :is(button, a, input)")) {
+      const r = el.getBoundingClientRect(), t = (el.getAttribute("aria-label") ?? el.textContent).trim().slice(0, 22);
+      if (!r.width) continue;
+      if (r.width < 43.5 || r.height < 43.5) out.push(`small ${t} ${r.width.toFixed()}x${r.height.toFixed()}`);
+      if (r.left < app.left - 1 || r.right > app.right + 1) out.push(`off side ${t}`);
+      if (!page && (r.top < app.top - 1 || r.bottom > app.bottom + 1)) out.push(`off ${t}`);
+      const f = el.querySelector(".face"); if (f && (f.scrollWidth > f.clientWidth + 1 || f.scrollHeight > f.clientHeight + 6)) out.push(`clipped ${t}`);
+      for (const b of el.querySelectorAll("b, small")) if (el.matches(".lantern") && b.scrollWidth > el.clientWidth + 1) out.push(`wide ${t}`);
+      const over = el.closest(".over");
+      if (!el.disabled && !($(".over") && !over && !el.closest(".pages")) && r.top > (page && !over && !el.closest("header, .pages") ? Math.max(app.top, $(".page > header").getBoundingClientRect().bottom) : app.top) && r.bottom < (page && !el.closest(".pages") ? bottom : app.bottom)) { const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (hit && !el.contains(hit) && !hit.contains(el)) out.push(`covered ${t} by ${hit.className?.baseVal ?? hit.className}`); }
+    }
+    const texts = $$(".mobile :is(b, small, .hours span:not(.sr)), .string :is(b, small), .knob span, .night p, .answers > *, .ask h2").map(e => { const q = document.createRange(); q.selectNodeContents(e); return [e.textContent, q.getBoundingClientRect(), e.closest("button, a") ?? e]; });
+    texts.forEach(([a, x, p], i) => texts.slice(i + 1).forEach(([b, y, s]) => { if (p !== s && Math.min(x.right, y.right) - Math.max(x.left, y.left) > -2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3) out.push(`text ${a} on ${b}`); }));
+    if (page && page.scrollWidth > page.clientWidth + 1) out.push("page scrolls sideways");
+    const low = $(".low:not(.over)")?.getBoundingClientRect(), high = $(".high")?.getBoundingClientRect();
+    if (low && high) { const gap = low.top + (look === "lantern" ? 40 : 0) - high.bottom; if (gap < 0 && low.right > high.left && low.left < high.right) out.push(`header meets controls ${(-gap).toFixed()}`); }
+    return out;
+  };
+  const each = async (check, looksToo = ["lantern", "tile"]) => { const o = {}; for (const l of looksToo) { T.set({ look: l }); for (const [to, extra] of SCREENS) { try { await T.go(to, extra); } catch (e) { o[[l, to, extra].join(" ")] = [String(e)]; continue; } await nap(40); const x = check(); if (x.length) o[[l, to, extra].filter(Boolean).join(" ")] = x; } } await T.go("home"); return o; };
+  T.all = async () => { $("#say").classList.remove("on"); const kept = structuredClone(store), o = await each(T.looks); for (const l of ["lantern", "tile"]) { T.set({ look: l }); await T.go("home"); for (const p of [0, 1, 2, 3, 4]) { $(`.hours [data-part="${p}"]`).click(); await nap(40); const x = T.looks(); if (x.length) o[`${l} home ${p}`] = x; } } T.set({ events: kept }); return [`${innerWidth}x${innerHeight}`, o]; };
+  T.flat = () => { // text on solid backgrounds that is hard to read
+    const cv = T.cv ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true }), P = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
+    const L = c => { const f = c.map(v => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; }, out = new Set(), night = P(getComputedStyle($(".pages")).backgroundColor);
+    for (const e of $$("#ui *")) {
+      const t = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).map(n => n.textContent.trim()).join(" "); if (!t || e.closest(".sr, .high, .hours, svg")) continue;
+      let bg = null; const tile = e.closest(".piece"); if (tile) bg = P(getComputedStyle(tile.querySelector(".fill") ?? tile.querySelector(".top")).fill); else if (e.closest(".cordline") && look === "lantern") bg = P("#28556a"); else { let n = e; while (n && n.id !== "ui") { const c = P(getComputedStyle(n).backgroundColor); if (c[3] > 250) { bg = c; break; } n = n.parentElement; } bg ??= night; }
+      const a = L(P(getComputedStyle(e).color).slice(0, 3)), b = L(bg.slice(0, 3)), k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); if (k < 4.5) out.add(`${t.slice(0, 18)} ${k.toFixed(2)}`);
+    }
+    return [...out];
+  };
+  T.allFlat = async () => { const o = {}, kept = structuredClone(store); for (const at of [470, 830, 940, 1060, 1300]) { T.set({ at }); for (const [k, v] of Object.entries(await each(T.flat))) o[`${at} ${k}`] = v; } T.set({ events: kept }); return o; };
+  T.behave = async () => {
+    const bad = [], day = "2026-11-18"; todayString = () => day; Isles.clock = () => 941; T.set({ events: T.WORDS.long.concat([{ id: "g", date: "2026-10-01", activity: "savings-goal", name: "Laptop <i>", cents: 90000 }, { id: "bk", date: "2026-10-02", activity: "book", id: "bk", title: "Dune & co", pages: 400 }]) });
+    for (const l of ["lantern", "tile"]) {
+      T.set({ look: l }); const start = structuredClone(store), ok = (w, t) => { if (!t) bad.push(`${l}: ${w}`); }, tap = s => { const e = $(s); if (!e) return bad.push(`${l}: missing ${s}`); e.click(); }, has = f => store.some(f), n = f => store.filter(f).length, said = () => $("#say").textContent;
+      const fill = v => { const f = $("#ui form"); f.elements.value.value = v; f.requestSubmit(); };
+      await T.go("home");
+      tap('[data-log="asr"]'); ok("asr saved", has(e => e.prayer === "asr" && e.set === "fard" && e.date === day)); ok("asr words " + said(), /^Asr prayed, \d+ XP\./.test(said())); tap("[data-masjid]"); ok("masjid", has(e => e.prayer === "asr" && e.masjid));
+      tap('[data-log="asr"]'); ok("extras open", $(".ask")); tap('[data-pick="onTime"]'); ok("stays open", $(".ask")); ok("on time", has(e => e.prayer === "asr" && e.onTime)); tap('[data-pick="sunnah-before"]'); ok("sunnah", has(e => e.prayer === "asr" && e.set === "sunnah-before")); tap("[data-clear]"); ok("unticked", !has(e => e.prayer === "asr" && e.set === "fard") && !$(".ask")); tap("[data-undo]"); ok("undo", has(e => e.prayer === "asr" && e.set === "fard"));
+      tap('[data-log="water"]'); ok("water", store.find(e => e.activity === "diet")?.water === 1); tap("[data-undo]"); ok("water undo", !store.find(e => e.activity === "diet")?.water);
+      tap('[data-part="3"]'); ok("sky", document.documentElement.dataset.sky === "maghrib"); ok("maghrib waits", $('[data-log="maghrib"]').disabled);
+      tap('[data-log="dinner"]'); tap('[data-pick="junk"]'); ok("dinner", store.find(e => e.activity === "diet")?.dinner === "junk" && !$(".ask")); tap('[data-log="dinner"]'); tap("[data-clear]"); ok("not eaten", !store.find(e => e.activity === "diet")?.dinner);
+      await T.go("health"); const bed = $('[data-knob="bed"]').getAttribute("aria-valuetext"); $('[data-knob="bed"]').dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); ok("knob moves", $('[data-knob="bed"]').getAttribute("aria-valuetext") !== bed); await nap(1100); ok("sleep saved", has(e => e.activity === "sleep" && e.date === day)); ok("no question left", !$("[data-sleep]"));
+      await T.go("money"); tap('[data-log="spending"]'); tap('[data-pick="food"]'); fill("abc"); ok("bad amount told", $(".wrong").textContent.includes("8.50") && !has(e => e.activity === "spend")); fill("8.50"); ok("spend", store.find(e => e.activity === "spend")?.cents === 850 && store.find(e => e.activity === "spend")?.category === "food"); tap('[data-log="spending"]'); tap('[data-pick="none"]'); ok("no-spend", has(e => e.activity === "no-spend")); tap('[data-log="saving"]'); ok("goal escaped", !$("#ui h2 i") && $("#ui h2").textContent.includes("Laptop <i>")); fill("20"); ok("deposit", has(e => e.activity === "deposit" && e.cents === 2000));
+      await T.go("people"); tap('[data-log="person-Amina"]'); tap('[data-pick="call"]'); ok("call", has(e => e.activity === "contact" && e.name === "Amina" && e.kind === "call")); ok("said " + said(), said().startsWith("You called Amina")); tap("[data-close]"); ok("closed", !$(".ask"));
+      await T.go("personal"); tap('[data-log="read"]'); fill("500"); ok("page limit", $(".wrong").textContent.includes("400")); fill("30"); ok("page", has(e => e.activity === "read" && e.page === 30)); tap('[data-log="journal"]'); ok("journal", has(e => e.activity === "journal")); tap('[data-log="friends"]'); ok("friends", n(e => e.activity === "friends") === 1);
+      await T.go("chores"); const c = $("[data-log]").dataset.log; tap(`[data-log="${c}"]`); ok("chore", has(e => e.activity === "chore"));
+      await T.go("academics"); tap('[data-log="study-phys"]'); ok("study", has(e => e.activity === "study" && e.course === "phys"));
+      await T.go("planner"); const b = $('.cordline .study [data-log], .cordline button.study'); b.click(); ok("block", has(e => e.block === b.dataset.log)); tap('.cordline [data-log="asr"]'); ok("asks over the planner", $(".over")); tap("[data-close]"); tap('[data-view="next"]'); const d = $(".due"); d.click(); ok("due", has(e => e.activity === "deadline" && `due-${e.deadline}` === d.dataset.log)); tap("[data-undo]"); ok("due undo", !has(e => e.activity === "deadline")); tap('[data-view="week"]'); tap('[data-day="2026-11-19"]'); ok("another day", $(".page h1").textContent === "Thursday"); ok("future not tickable", !$(".cordline button:not(.exam, .due)")); tap('[data-move="-1"]'); ok("step back", $(".page h1").textContent === "Today");
+      await T.go("more"); tap('.branches a[href="#money"]'); await nap(60); ok("money open", $(".high h1")?.textContent === "Money" && $(".pages [aria-current]").textContent === "More"); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await nap(60); ok("escape", location.hash === "#home");
+      T.set({ events: start });
+    }
+    return bad;
+  };
+})();

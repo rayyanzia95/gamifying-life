@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-own-fonts>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#20345a">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Life">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Gamifying Life</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..700&family=Reem+Kufi:wght@400..700&display=swap">
+  <link rel="stylesheet" href="css/isles.css">
+  <script src="js/theme.js"></script>
+  <script src="js/settings.js"></script>
+  <script>if (!onIslands()) location.replace("index.html");</script>
+</head>
+<body>
+  <main id="app"><div id="world"></div><div id="ui"></div><button type="button" id="stray" hidden>Centre view</button><div id="say"></div></main>
+  <script src="js/config.js"></script>
+  <script src="js/config-academics.js"></script>
+  <script src="js/prayer-times.js"></script>
+  <script src="js/scoring.js"></script>
+  <script src="js/score-chores.js"></script>
+  <script src="js/score-health.js"></script>
+  <script src="js/score-academics.js"></script>
+  <script src="js/score-money.js"></script>
+  <script src="js/score-personal.js"></script>
+  <script src="js/score-people.js"></script>
+  <script src="js/score-levels.js"></script>
+  <script src="js/storage.js"></script>
+  <script>applyImportedDeadlines(loadEvents());</script>
+  <script src="js/sun.js"></script>
+  <script src="js/prayer-calc.js"></script>
+  <script src="js/streak.js"></script>
+  <script src="js/dua.js"></script>
+  <script src="js/quran.js"></script>
+  <script src="js/log-deen.js"></script>
+  <script src="js/log-health.js"></script>
+  <script src="js/log-money.js"></script>
+  <script src="js/log-people.js"></script>
+  <script src="js/sleep-dial.js"></script>
+  <script src="js/log-chores.js"></script>
+  <script src="js/log-study.js"></script>
+  <script src="js/log-personal.js"></script>
+  <script src="js/schedule.js"></script>
+  <script src="js/isles/things.js"></script>
+  <script src="js/isles/draw.js"></script>
+  <script src="js/isles/views.js"></script>
+  <script src="js/isles/app.js"></script>
+  <!-- The 3D islands load after the page can already be used. -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+    integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"
+    integrity="sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf" crossorigin="anonymous"></script>
+  <script defer src="js/study-world/plan.js"></script>
+  <script defer src="js/study-world/shapes.js"></script>
+  <script defer src="js/city/utils.js"></script>
+  <script defer src="js/city/buildings/deen.js"></script>
+  <script defer src="js/city/buildings/health.js"></script>
+  <script defer src="js/city/buildings/academics.js"></script>
+  <script defer src="js/city/buildings/money.js"></script>
+  <script defer src="js/city/buildings/people.js"></script>
+  <script defer src="js/city/buildings/chores.js"></script>
+  <script defer src="js/city/buildings/personal.js"></script>
+  <script defer src="js/isles/land.js"></script>
+  <script defer src="js/isles/engine.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"
+    integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+  <script defer src="js/sync-merge.js"></script>
+  <script defer src="js/sync.js"></script>
+  <script defer src="js/pwa.js"></script>
+</body>
+</html>

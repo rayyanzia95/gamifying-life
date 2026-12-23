@@ -48,6 +48,6 @@ document.addEventListener("DOMContentLoaded", showPage);
 setTimeout(showPage, 2000); // safety net: never leave the page blank
 
 document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("theme-toggle").addEventListener("click", toggleTheme);
+  document.getElementById("theme-toggle")?.addEventListener("click", toggleTheme);
   updateButton();
 });
