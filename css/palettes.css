@@ -73,6 +73,48 @@
   --c-chores: #a1acbb;
 }
 
+/* Kashi · the app's own look: Lahore's glazed tilework on night cobalt. Branch colours are its pigments. */
+:is(:root, *)[data-palette="kashi"] {
+  color-scheme: dark;
+  --bg: #0c1a3a;
+  --surface: #12234a;
+  --surface-2: #1a2f5e;
+  --border: #30477c;
+  --text: #eef2f8;
+  --text-2: #aebcd6;
+  --text-3: #8898b8;
+  --accent: #7fa9ff;
+  --on-accent: #08142f;
+  --c-deen: #35c2b6;
+  --c-health: #86bf62;
+  --c-academics: #7fadff;
+  --c-money: #e3b144;
+  --c-people: #ef8b77;
+  --c-personal: #b796ea;
+  --c-chores: #c3cfdf;
+}
+
+/* Kashi, by day: the same glazes on lime plaster, a cool white. */
+:is(:root, *)[data-palette="kashi-day"] {
+  color-scheme: light;
+  --bg: #eff3f7;
+  --surface: #ffffff;
+  --surface-2: #e2e9f1;
+  --border: #c0ccdd;
+  --text: #13233f;
+  --text-2: #475873;
+  --text-3: #5d6d86;
+  --accent: #2a55b8;
+  --on-accent: #ffffff;
+  --c-deen: #0b7f78;
+  --c-health: #47782a;
+  --c-academics: #2a5fc0;
+  --c-money: #8a6300;
+  --c-people: #b04a37;
+  --c-personal: #7547ad;
+  --c-chores: #5b6b7d;
+}
+
 /* Cyan / teal · Standard · cool · hue 200, accent 182 · branches L 0.740 */
 :is(:root, *)[data-palette="teal"] {
   color-scheme: dark;
@@ -267,6 +309,11 @@
 :root {
   --font-body: system-ui, sans-serif;
   --font-head: var(--font-body);
+}
+
+[data-type="kufi"] {
+  --font-body: "Readex Pro", system-ui, sans-serif;
+  --font-head: "Reem Kufi", "Readex Pro", system-ui, sans-serif;
 }
 
 [data-type="mono"] {

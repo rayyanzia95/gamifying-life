@@ -27,6 +27,8 @@ const GENERAL_CHOICES = {
 // (applyAppearance below) and css/styles.css restyles everything from that.
 // "default" picks the default when it isn't the first option; "soon" = listed but not built yet.
 const PALETTES = [
+  { value: "kashi", label: "Kashi", mode: "dark", group: "cool" }, // the app's own look since the 2026-12 redesign
+  { value: "kashi-day", label: "Kashi, by day", mode: "light" },
   { value: "classic", label: "Classic", mode: "both" },
   { value: "amber", label: "Amber terminal", mode: "dark", group: "warm" },
   { value: "r2-ember", label: "Ember forge", mode: "dark", group: "warm" },
@@ -82,8 +84,8 @@ const RETIRED_LEVEL_UPS = { glow: "ring", toast: "ring", ringburst: "ring", lock
 // Palettes shown as preview cards (values from PALETTES); the rest sit in the "More palettes" fold.
 // Dark: Classic, then the first of warm/cool/loud/muted, a second warm, and Branch colours (the default).
 const FEATURED_PALETTES = {
-  dark: ["classic", "amber", "r2-ember", "ice", "neon", "r2-moss", "multi"],
-  light: ["classic", "paper", "parch"],
+  dark: ["kashi", "classic", "amber", "r2-ember", "ice", "neon", "r2-moss", "multi"],
+  light: ["kashi-day", "classic", "paper", "parch"],
 };
 
 const palettesFor = mode => PALETTES.filter(p => p.mode === mode || p.mode === "both");
@@ -94,13 +96,13 @@ const ON_OFF = [{ value: "off", label: "Off" }, { value: "on", label: "On" }];
 const OFF_SUBTLE_FULL = [{ value: "off", label: "Off" }, { value: "subtle", label: "Subtle" }, { value: "on", label: "Full" }];
 const FX_CHOICES = {
   fxBoot: { label: "Boot scan when a page opens", options: ON_OFF, default: "off" },
-  fxDecode: { label: "Level numbers decode up", options: ON_OFF, default: "on" },
-  fxSweep: { label: "Scanning sweep on the Home ring", options: OFF_SUBTLE_FULL, default: "subtle" },
+  fxDecode: { label: "Level numbers decode up", options: ON_OFF, default: "off" },
+  fxSweep: { label: "Scanning sweep on the Home ring", options: OFF_SUBTLE_FULL, default: "off" },
   fxBrackets: { label: "HUD corner brackets on cards", options: ON_OFF, default: "off" },
-  fxHolo: { label: "Holographic shimmer on level chips", options: OFF_SUBTLE_FULL, default: "subtle" },
+  fxHolo: { label: "Holographic shimmer on level chips", options: OFF_SUBTLE_FULL, default: "off" },
   fxGlitch: { label: "Glitch when you tick", options: ON_OFF, default: "off" },
-  fxCore: { label: "Pulsing core on Home", options: OFF_SUBTLE_FULL, default: "subtle" },
-  fxBurst: { label: "Level-up line burst", options: ON_OFF, default: "on" },
+  fxCore: { label: "Pulsing core on Home", options: OFF_SUBTLE_FULL, default: "off" },
+  fxBurst: { label: "Level-up line burst", options: ON_OFF, default: "off" },
   fxCursor: { label: "Typing-cursor page titles", options: ON_OFF, default: "off" },
 };
 
@@ -109,7 +111,7 @@ const FX_CHOICES = {
 const ANIM_CHOICES = {
   animTick: { label: "Tick draws itself, bar springs forward", options: ON_OFF, default: "on" },
   animCount: { label: "XP numbers count up when a page opens", options: ON_OFF, default: "off" },
-  animCascade: { label: "Cards rise in one after another", options: ON_OFF, default: "on" },
+  animCascade: { label: "Cards rise in one after another", options: ON_OFF, default: "off" },
   animWipe: { label: "Scan wipe when a page opens", options: ON_OFF, default: "off" },
   animStreak: { label: "Streak flame flares and flickers", options: ON_OFF, default: "on" },
   animDay: { label: "Day complete: the seven rings close and glow", options: ON_OFF, default: "on" },
@@ -162,8 +164,8 @@ function branchHue(settings, id) {
 // ---- end branch colours ----
 
 const APPEARANCE_CHOICES = {
-  paletteDark: { label: "Colours in dark mode", options: palettesFor("dark"), default: "multi", featured: FEATURED_PALETTES.dark },
-  paletteLight: { label: "Colours in light mode", options: palettesFor("light"), featured: FEATURED_PALETTES.light },
+  paletteDark: { label: "Colours in dark mode", options: palettesFor("dark"), default: "kashi", featured: FEATURED_PALETTES.dark },
+  paletteLight: { label: "Colours in light mode", options: palettesFor("light"), default: "kashi-day", featured: FEATURED_PALETTES.light },
   black: {
     label: "Black level (dark mode)",
     options: [
@@ -183,7 +185,7 @@ const APPEARANCE_CHOICES = {
   ...BRANCH_COLOUR_CHOICES,
   glow: {
     label: "Glow strength",
-    default: "1",
+    default: "0",
     options: [
       { value: "0", label: "None" },
       { value: "1", label: "Soft" },
@@ -194,8 +196,9 @@ const APPEARANCE_CHOICES = {
   ...EFFECT_CHOICES,
   type: {
     label: "Type",
-    default: "serif",
+    default: "kufi",
     options: [
+      { value: "kufi", label: "Kufi" },
       { value: "system", label: "System" },
       { value: "mono", label: "Mono" },
       { value: "grotesque", label: "Grotesque" },
@@ -205,7 +208,7 @@ const APPEARANCE_CHOICES = {
   },
   bars: {
     label: "Progress bars",
-    default: "seg",
+    default: "cont",
     options: [
       { value: "cont", label: "Continuous" },
       { value: "seg", label: "Segmented" },
@@ -414,6 +417,7 @@ function goToStartPage() {
 
 // Web fonts per type choice. Only the chosen one is fetched, so unused fonts cost nothing.
 const TYPE_FONTS = {
+  kufi: "Reem+Kufi:wght@400..700&family=Readex+Pro:wght@300..600",
   mono: "JetBrains+Mono:wght@400;700",
   grotesque: "Bricolage+Grotesque:wght@500;700&family=Schibsted+Grotesk:wght@400;600",
   rounded: "M+PLUS+Rounded+1c:wght@500;800&family=Nunito:wght@500;700",
