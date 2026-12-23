@@ -1,0 +1,184 @@
+// The new looks' screens: Home (this part of the day), a branch's island, a question, the Planner and More. Each is a function of
+// one model object, so nothing here saves or remembers. js/isles/app.js builds the model, puts the HTML on the page and handles taps.
+// model: { look, events, today, now, part, tab, branch, week, view, dayAt, asking, night, levels, aside }.
+// Buttons say what they do in data attributes (data-log, data-pick, data-part...); links are plain #hashes, so Back works.
+const IslesViews = (() => {
+  const { FARDS } = Isles, { icon, esc, BRANCH_ICON } = IslesDraw;
+  const nameOf = id => BRANCHES.find(b => b.id === id).name;
+  const pageOf = id => BRANCHES.find(b => b.id === id).page;
+  const clock = m => clock12(m).slice(0, -3); // "3:42", where am or pm is plain from the place
+  const level = thing => Math.min(1, thing.done / thing.of);
+  const mark = thing => (Isles.isFull(thing) ? "check" : thing.icon);
+  const RATINGS = [["healthy", "Healthy", 1], ["okay", "Okay", 0.7], ["junk", "Junk", 0.42]];
+  const NEW_BOOK = ["personal.html", "Pick a book to read"];
+
+  function thingAttrs(thing) {
+    const says = `${thing.name}${thing.note ? `, ${thing.note}` : ""}`;
+    return `data-log="${esc(thing.id)}" ${thing.closed ? 'disabled aria-disabled="true"' : thing.sheet ? `aria-haspopup="dialog" aria-label="${esc(`${says}${Isles.isFull(thing) ? ", done" : ""}`)}"` : `aria-pressed="${Isles.isFull(thing)}"`}`;
+  }
+  const draw = (kit, thing, css = "") => place => kit.object({ attrs: thingAttrs(thing), branch: thing.branch, level: level(thing), icon: mark(thing), name: thing.name, note: thing.note, shine: thing.shine, gold: thing.gold, css }, place);
+
+  // ---- Home: the day as the sun's path ----
+
+  // The five prayers stand at 18, 54, 90, 126 and 162 degrees of a half circle; units are half its width.
+  function sunPath(kit, model) {
+    const rise = kit.tile ? 1 : 0.4, f = n => n.toFixed(4), on = a => [-Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180) * rise];
+    const curve = (a, b) => `M${f(on(a)[0])} ${f(-on(a)[1])}A1 ${rise} 0 0 1 ${f(on(b)[0])} ${f(-on(b)[1])}`, sun = 180 * Isles.dayNow(model.today, model.now).along, [x, y] = on(sun);
+    const hours = FARDS.map((p, i) => {
+      const [px, py] = on(i * 36 + 18), prayed = Isles.isFull(Isles.prayerThing(model.events, p, model.today, model.now));
+      return `<li style="--x: ${f(px)}; --y: ${f(py)}"><button type="button" data-part="${i}" class="${prayed ? "prayed" : ""}" ${i === model.part ? 'aria-current="time"' : ""}><span>${p.name}</span>${kit.bead}<span class="sr">${prayed ? ", prayed" : ""}</span></button></li>`;
+    });
+    return `<svg class="path" viewBox="-1 ${-rise} 2 ${rise}" style="--ry: ${rise}" aria-hidden="true"><path d="${curve(18, 162)}"/>${sun > 18 ? `<path class="gone" d="${curve(18, Math.min(sun, 162))}"/>` : ""}<circle cx="${f(x)}" cy="${f(-y)}" r="${kit.tile ? 0.05 : 0.042}"/></svg><ol class="hours" aria-label="Today’s prayers">${hours.join("")}</ol>`;
+  }
+  const FOUR = [[0, 0], [-0.75, 0.433], [0.75, 0.433], [0, 0.866]], FIVE = [[0, 0.433], [-0.75, 0], [0.75, 0], [-0.75, 0.866], [0.75, 0.866]];
+  function partOfDay(kit, model) {
+    const list = Isles.partOfDay(model.part, model.events, model.today, model.now);
+    if (kit.tile) return `<div class="fan" style="--tall: 1.95">${sunPath(kit, model)}${list.map((t, i) => draw(kit, t, i ? "" : "first")(kit.spot((list.length > 4 ? FIVE : FOUR)[i]))).join("")}</div>`;
+    const gap = list.length > 4 ? 0.37 : 0.43; // the lanterns hang from the path itself
+    return `<div class="mobile ${list.length > 4 ? "five" : ""}">${sunPath(kit, model)}${list.map((t, i) => { const x = (i - (list.length - 1) / 2) * gap, y = 0.4 * Math.sqrt(1 - x * x); return draw(kit, t)(`--x: ${x.toFixed(3)}; --y: ${y.toFixed(3)}; --late: ${(i * -0.9).toFixed(1)}s; `); }).join("")}</div>`;
+  }
+
+  // ---- An island: everything in one branch ----
+
+  const AROUND = [[-0.75, 0.433], [0.75, 0.433], [0, 0.866], [-0.75, 1.299], [0.75, 1.299], [0, 1.732], [-1.5, 0.866], [1.5, 0.866]];
+  function island(kit, model) {
+    const list = Isles.thingsOn(model.branch, model.events, model.today, model.now), tiles = list.map(t => draw(kit, t));
+    const missing = model.branch === "people" && !list.length ? ["people.html", "Add the people you want to keep up with"] : model.branch === "personal" && !currentBook(model.events) ? NEW_BOOK : model.branch === "money" && !currentGoal(model.events) ? ["money.html", "Set a savings goal"] : null;
+    const extra = missing ? `<a class="quiet" href="${missing[0]}">${missing[1]}</a>` : "", sleep = model.branch === "health" ? sleepCord(kit, model.night) : "";
+    if (!kit.tile) return (model.branch === "deen" ? [tiles.slice(0, 5), tiles.slice(5)] : kit.rows(tiles)).filter(r => r.length).map(kit.string).join("") + `<div class="${extra ? "ask" : ""}">${extra}</div>${sleep}`;
+    const home = place => `<a class="piece home" href="#home" style="${place}">${kit.blank}<span class="face">${icon("back", 26)}<b>All islands</b></span></a>`;
+    const spots = tiles.length === 1 ? [[0, 0], [0, 0.866]] : [[0, 0], ...AROUND];
+    return kit.honeycomb([home, ...tiles], spots, "around") + (extra ? `<div class="ask">${extra}</div>` : "") + sleep;
+  }
+
+  // Bed and up, slid along a cord that hangs across the night.
+  const span = m => `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}`;
+  const dip = x => 6 + 4 * 16 * x * (1 - x);
+  function sleepCord(kit, night) {
+    const across = m => (m - night.from) / (night.to - night.from), a = across(night.bed), b = across(night.up);
+    const line = Array.from({ length: 25 }, (_, i) => { const x = a + (b - a) * i / 24; return `${(x * 100).toFixed(2)} ${dip(x).toFixed(2)}`; }).join("L");
+    const knob = (key, name, m) => `<button type="button" class="knob" role="slider" data-knob="${key}" aria-label="${name}" aria-valuemin="0" aria-valuemax="${night.to - night.from}" aria-valuenow="${m - night.from}" aria-valuetext="${clock12(m)}" style="left: ${(across(m) * 100).toFixed(2)}%; top: ${dip(across(m)).toFixed(1)}px">${kit.bead}<span>${name} ${clock(m)}</span></button>`;
+    const words = night.logged ? `<b>${span(night.up - night.bed)}</b> last night` : `Slept <b>${span(night.up - night.bed)}</b>? <button type="button" class="keep" data-sleep>Save it</button>`;
+    return `<div class="night ${night.logged ? "" : "guess"}" data-land="health"><p>${words}</p><div class="cordbox"><svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 6Q50 38 100 6"/><path class="asleep" d="M${line}"/></svg>${knob("bed", "Bed", night.bed)}${knob("up", "Up", night.up)}</div></div>`;
+  }
+
+  // ---- This week, one line per thing ----
+
+  const weekDays = date => Array.from({ length: 7 }, (_, i) => shiftDate(weekStart(date), i));
+  function weekRows(model) {
+    const list = Isles.thingsOn(model.branch, model.events, model.today, model.now).filter(t => !t.deadline);
+    return model.branch === "health" ? [...list, { name: "Sleep", on: (events, date) => Boolean(sleepOn(events, date)?.bed) }] : list;
+  }
+  const weekCount = model => weekRows(model).reduce((n, t) => n + weekDays(model.today).filter(d => d <= model.today && t.on(model.events, d)).length, 0);
+  function weekTable(kit, model) {
+    const days = weekDays(model.today), cell = (t, d) => { const did = d <= model.today && t.on(model.events, d); return `<td class="${d > model.today ? "ahead" : did ? "on" : ""}">${kit.bead}<span class="sr">${d > model.today ? "to come" : did ? "done" : "not done"}</span></td>`; };
+    const head = days.map(d => { const name = dayLabel(d, { weekday: "long" }); return `<th scope="col" ${d === model.today ? 'aria-current="date"' : ""}>${name[0]}<span class="sr">${name.slice(1)}</span></th>`; }).join("");
+    return `<table class="weeks" data-land="${model.branch}"><caption class="sr">${nameOf(model.branch)} this week</caption><thead><tr><td></td>${head}</tr></thead><tbody>${weekRows(model).map(t => `<tr><th scope="row">${esc(t.name)}</th>${days.map(d => cell(t, d)).join("")}</tr>`).join("")}</tbody></table><div class="ask after"><a class="quiet" href="${pageOf(model.branch)}">${nameOf(model.branch)} in full</a></div>`;
+  }
+
+  // ---- A question: how a meal was, what to add to a prayer, how much was spent ----
+
+  // question(asking) → { title, picks: [{ id, name, icon?, branch, level?, shine?, note? }], field?, done, clear? }.
+  function question(model) {
+    const { kind, thing } = model.asking, { branch } = thing;
+    if (kind === "meal") return { title: `How was ${thing.name.toLowerCase()}?`, picks: RATINGS.map(([id, name, shine]) => ({ id, name, shine, branch, level: 1 })), done: "Never mind", clear: thing.rating && "I haven’t eaten yet" };
+    if (kind === "prayer") return { title: `${thing.name}, prayed`, picks: Isles.prayerExtras(model.events, thing.prayer.id, thing.date).map(e => ({ ...e, level: level(e), icon: mark(e) })), done: "Done", clear: `Untick ${thing.name}` };
+    if (kind === "person") {
+      const did = kind => model.events.some(e => isContact(e) && e.date === model.today && e.name === thing.name && e.kind === kind);
+      return { title: `Talked to ${thing.name}?`, picks: personKinds(thing.person).map(k => ({ id: k.id, name: k.name, branch, icon: did(k.id) ? "check" : { call: "family", text: "friend", visit: "visit" }[k.id], level: did(k.id) ? 1 : 0 })), done: "Done" };
+    }
+    if (kind === "spend") {
+      const none = model.events.some(isNoSpendOn(model.today));
+      return { title: "What was it for?", picks: [...MONEY.categories.map(c => ({ id: c.id, name: c.name, branch, icon: c.id })), { id: "none", name: "Nothing today", branch, icon: none ? "check" : "none", level: none ? 1 : 0 }], done: "Never mind" };
+    }
+    if (kind === "amount") return { title: `How much for ${model.asking.category.name.toLowerCase()}?`, picks: [], field: { before: "$", mode: "decimal", label: "Dollars", hint: "8.50" }, done: "Never mind" };
+    if (kind === "deposit") return { title: `How much for ${currentGoal(model.events)?.name ?? "savings"}?`, picks: [], field: { before: "$", mode: "decimal", label: "Dollars", hint: "20" }, done: "Never mind" };
+    return { title: `What page of ${thing.book.title}?`, picks: [], field: { before: "", mode: "numeric", label: "Page", hint: String(currentPage(model.events, thing.book.id)) }, done: "Never mind" };
+  }
+  function ask(kit, model) {
+    const { title, picks, field, done, clear } = question(model);
+    const pick = p => place => kit.object({ attrs: `data-pick="${esc(p.id)}" ${p.level === undefined || model.asking.kind === "meal" ? "" : `aria-pressed="${p.level >= 1}"`}`, branch: p.branch, level: p.level ?? 0, icon: p.icon, name: p.name, note: p.note, shine: p.shine, css: model.asking.kind === "meal" ? "rate" : "" }, place);
+    const form = field ? `<form class="field" data-form>${field.before ? `<span>${field.before}</span>` : ""}<input name="value" inputmode="${field.mode}" autocomplete="off" aria-label="${field.label}" placeholder="${esc(field.hint)}" enterkeyhint="done"><button type="submit">Save</button></form><p class="wrong" role="alert"></p>` : "";
+    return `<div class="ask" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${form}${picks.length ? kit.choices(picks.map(pick)) : ""}<div class="answers"><button type="button" class="quiet" data-close>${done}</button>${clear ? `<button type="button" class="quiet" data-clear>${esc(clear)}</button>` : ""}</div></div>`;
+  }
+
+  // ---- The Planner: the same cord, hung down through the day ----
+
+  const isPast = (row, model) => model.dayAt < model.today || (model.dayAt === model.today && row.at <= model.now);
+  function dayView(kit, model) {
+    const rows = Isles.dayRows(model.events, model.dayAt, model.now), out = [];
+    rows.forEach((r, i) => {
+      const before = rows[i - 1], gap = before ? Math.min(44, Math.max(0, (Math.min(r.at, MINUTES_PER_DAY) - (before.to ?? before.at + 20)) * 0.3)) : 0;
+      if (model.dayAt === model.today && r.at > model.now && (!before || before.at <= model.now)) out.push(`<li class="nowline" aria-current="time"><time>${clock(model.now)}</time><i></i><span>Now</span></li>`);
+      const land = r.thing?.branch ?? r.branch, lit = r.thing ? level(r.thing) : 0, shape = r.thing ? kit.small(land, lit, r.thing.icon) : '<span class="knot"></span>';
+      const line = [r.to ? `until ${clock(r.to)}` : "", r.note === "masjid" ? "at the masjid" : r.note].filter(Boolean).join(", ");
+      const inside = `<time>${r.at < MINUTES_PER_DAY ? clock(r.at) : ""}</time>${shape}<span class="what"><b>${esc(r.name)}</b>${line ? `<small>${esc(line)}</small>` : ""}</span>`, css = `${lit >= 1 ? "lit" : lit ? "part" : ""} ${r.kind}`;
+      out.push(`<li ${r.part !== undefined ? `data-hour="${r.part}"` : ""} style="margin-top: ${gap.toFixed(0)}px">${r.thing && !r.thing.closed ? `<button type="button" class="row ${css}" data-land="${land}" ${thingAttrs({ ...r.thing, name: r.name, note: line })}>${inside}</button>` : `<div class="row ${css}" data-land="${land}">${inside}</div>`}</li>`);
+    });
+    if (model.dayAt === model.today && rows.every(r => r.at <= model.now)) out.push(`<li class="nowline" aria-current="time"><time>${clock(model.now)}</time><i></i><span>Now</span></li>`);
+    return `<ol class="cordline">${out.join("")}</ol>`;
+  }
+  const dueRow = (kit, thing) => `<li><button type="button" class="row due ${Isles.isFull(thing) ? "lit" : ""} ${thing.exam ? "exam" : ""}" data-land="academics" ${thingAttrs(thing)}>${kit.small("academics", level(thing), thing.icon)}<span class="what"><b>${esc(thing.name)}</b><small>${esc(ACADEMICS.courses.find(c => c.id === thing.deadline.course)?.name ?? "")}, ${esc(thing.note)}</small></span></button></li>`;
+  const dueDays = (kit, model, groups) => groups.map(({ date, things }) => {
+    const days = daysBetween(model.today, date), name = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days > 1 && days < 7 ? dayLabel(date, { weekday: "long" }) : dayLabel(date, { month: "long", day: "numeric" });
+    return `<section><h2>${name}<span>${Math.abs(days) < 7 && days >= 0 ? dayLabel(date, { month: "short", day: "numeric" }) : dayLabel(date, { weekday: "long" })}</span></h2><ul>${things.map(t => dueRow(kit, t)).join("")}</ul></section>`;
+  }).join("");
+  function comingUp(kit, model) {
+    const { open, next } = Isles.comingUp(model.events, model.today);
+    const later = next.length ? dueDays(kit, model, next) : '<p class="empty">Nothing to hand in for the next three weeks.</p>';
+    return `<div class="next">${later}${open.length ? `<h2 class="part">Still open from before</h2>${dueDays(kit, model, open.slice().reverse())}` : ""}</div>`;
+  }
+  function weekView(kit, model) {
+    const days = weekDays(model.dayAt), ticked = tickedDeadlines(model.events), due = deadlinesBetween(days[0], shiftDate(days[0], 7)).filter(d => !ticked.has(deadlineId(d)));
+    const bead = r => { const lit = r.thing && Isles.isFull(r.thing), land = r.thing?.branch ?? r.branch; return !r.thing ? "<i></i>" : `<span class="${lit ? "on lit" : ""} ${r.kind === "exam" ? "exam" : ""}" data-land="${land}">${r.kind === "exam" ? (kit.tile ? icon(r.thing.icon, 20) : kit.small(land, lit ? 1 : 0, r.thing.icon)) : kit.bead}</span>`; };
+    const list = Isles.comingUp(model.events, days[0], 7).next.filter(g => g.things.some(t => due.includes(t.deadline)));
+    return `<ol class="garland">${days.map(d => { const rows = Isles.dayRows(model.events, d, model.now), done = rows.filter(r => r.thing && Isles.isFull(r.thing)).length; return `<li><button type="button" data-day="${d}" ${d === model.today ? 'aria-current="date"' : ""} aria-label="${dayLabel(d, { weekday: "long", month: "long", day: "numeric" })}, ${done} done"><b>${dayLabel(d, { weekday: "narrow" })}</b><small>${Number(d.slice(8))}</small><span class="hangs">${rows.map(bead).join("")}</span></button></li>`; }).join("")}</ol>${due.length ? `<h2 class="part">To hand in that week</h2>${dueDays(kit, model, list)}` : ""}`;
+  }
+  function planner(kit, model) {
+    const rows = Isles.dayRows(model.events, model.dayAt, model.now).filter(r => r.thing), done = rows.filter(r => Isles.isFull(r.thing)).length, week = weekDays(model.dayAt), long = { month: "long", day: "numeric" };
+    const [title, line] = model.view === "day" ? [model.dayAt === model.today ? "Today" : dayLabel(model.dayAt, { weekday: "long" }), `${dayLabel(model.dayAt, model.dayAt === model.today ? { weekday: "long", ...long } : long)}, ${done} of ${rows.length} done`]
+      : model.view === "week" ? [week.includes(model.today) ? "This week" : "Week", `${dayLabel(week[0], long)} to ${dayLabel(week[6], long)}`] : ["Coming up", "The next three weeks"];
+    const by = model.view === "week" ? 7 : 1, step = (n, name) => `<button type="button" data-move="${n}" aria-label="${name}">${icon("back", 24)}</button>`;
+    const steps = model.view === "next" ? "" : `<div class="step">${step(-by, by > 1 ? "Week before" : "Day before")}${step(by, by > 1 ? "Week after" : "Day after")}</div>`;
+    const views = [["day", "Day"], ["week", "Week"], ["next", "Coming up"]].map(([v, name]) => `<button type="button" data-view="${v}" aria-pressed="${v === model.view}">${name}</button>`).join("");
+    const body = model.view === "day" ? dayView(kit, model) : model.view === "week" ? weekView(kit, model) : comingUp(kit, model);
+    return `<div class="page planner at-${model.view}"><header><h1>${title}</h1><p>${line}</p>${steps}<div class="views" role="group" aria-label="View">${views}</div></header><div class="body">${body}${model.view === "day" && model.aside ? `<aside><h2 class="part">Coming up</h2>${comingUp(kit, model)}</aside>` : ""}</div></div>`;
+  }
+
+  // ---- More: every branch at a glance, then the other pages ----
+
+  const FLOWER = { deen: [0, 0.866], health: [0, 1.732], academics: [0.75, 1.299], money: [0.75, 0.433], people: [0, 0], chores: [-0.75, 0.433], personal: [-0.75, 1.299] };
+  const LINKS = [["review.html", "Weekly review", "How last week went, and a note to yourself"], ["study.html", "Study guides", "By exam and course"], ["rewards.html", "Rewards", "What your levels have earned"], ["settings.html", "Settings", "Look, sync and backup"]];
+  function more(kit, model) {
+    const one = ({ id, name }) => place => { const { level, into, cost } = model.levels[id], share = into / cost; return kit.object({ tag: "a", attrs: `href="#${id}" aria-label="${name}, level ${level}, ${Math.round(share * 100)}% of the way to level ${level + 1}"`, branch: id, level: Math.min(0.97, share), icon: BRANCH_ICON[id], name, note: `Level ${level}`, css: "share" }, place); };
+    const order = Object.keys(FLOWER).map(id => BRANCHES.find(b => b.id === id)), all = order.map(one);
+    const branches = kit.tile ? kit.honeycomb(all, Object.values(FLOWER), "flower", 2.72) : kit.string(all.slice(0, 4)) + kit.string(all.slice(4));
+    return `<div class="page overall"><header><h1>Level ${model.levels.overall.level}</h1><p>The fuller a ${kit.tile ? "tile" : "lantern"}, the closer its next level</p></header><div class="branches">${branches}</div><ul class="links">${LINKS.map(([href, name, line]) => `<li><a href="${href}"><b>${name}</b><small>${line}</small></a></li>`).join("")}</ul></div>`;
+  }
+
+  // ---- A whole screen ----
+
+  const TABS = [["home", "Home"], ["deen", "Deen"], ["planner", "Planner"], ["health", "Health"], ["more", "More"]];
+  function tabs(model) {
+    const here = model.branch ? (["deen", "health"].includes(model.branch) ? model.branch : "more") : model.tab;
+    return `<nav class="pages" aria-label="Pages">${TABS.map(([id, name]) => `<a href="#${id}" ${id === here ? 'aria-current="page"' : ""}>${name}</a>`).join("")}</nav>`;
+  }
+  function whenPrayer(model) {
+    const { times, part, before } = Isles.dayNow(model.today, model.now), at = times[model.part];
+    if (model.part !== part) return `${model.part < part ? "was at" : "at"} ${clock12(at)}`;
+    return before ? `at ${clock12(at)}` : part < 4 ? `until ${FARDS[part + 1].name} at ${clock(times[part + 1])}` : `since ${clock12(at)}`;
+  }
+  function header(kit, model) {
+    const { branch, levels } = model, own = levels[branch];
+    const [title, line] = !branch ? [FARDS[model.part].name, whenPrayer(model)] : [nameOf(branch), model.week ? `${weekCount(model)} ${kit.tile ? "done" : "lit"} so far this week` : `Level ${own.level}, ${Math.ceil(own.cost - own.into)} XP to level ${own.level + 1}`];
+    const all = levels.overall.level, side = branch ? `<button type="button" class="swap" data-week>${model.week ? "Today" : "This week"}</button>` : `<a class="level" href="#more" aria-label="Level ${all}, all branches">${kit.tile ? `${IslesDraw.HEX}<b>${all}</b>` : `Level ${all}`}</a>`;
+    return `<header class="high">${branch ? `<a class="back" href="#home" aria-label="All islands">${icon("back", 28)}</a>` : ""}<div class="now"><h1>${title}</h1><p>${line}</p></div>${side}</header>`;
+  }
+  function screen(model) {
+    const kit = IslesDraw.kit(model.look), page = model.tab === "planner" ? planner : model.tab === "more" ? more : null;
+    if (page && !model.branch) return page(kit, model) + (model.asking ? `<div class="low over">${ask(kit, model)}</div>` : "") + tabs(model);
+    return `${header(kit, model)}<div class="low">${model.asking ? ask(kit, model) : !model.branch ? partOfDay(kit, model) : model.week ? weekTable(kit, model) : island(kit, model)}</div>${tabs(model)}`;
+  }
+
+  return { screen, sleepCord };
+})();
