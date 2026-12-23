@@ -41,6 +41,13 @@ function drawHomeLog() {
 // Redraw the whole Home (centrepiece and log), the way a card tap does.
 const redrawHome = () => (typeof redrawPage === "function" ? redrawPage() : render());
 
+// After a tap: the cards answer at once. The rest of Home (rings, levels) follows through redrawPage, which first waits
+// for running animations to end, so on its own it would make a quick second tap feel stuck.
+function redrawAfterTap() {
+  drawHomeLog();
+  redrawHome();
+}
+
 // Save change(events) with an undo, then redraw and offer the toast. A writer that finds nothing to change
 // returns the same array (see log-*.js): that saves nothing visible, shows no toast and only refreshes the log.
 function homeCommit(change, label) {
@@ -51,8 +58,8 @@ function homeCommit(change, label) {
     return next;
   });
   if (!changed) return drawHomeLog();
-  redrawHome();
-  showUndo(label, undo, redrawHome);
+  redrawAfterTap();
+  showUndo(label, undo, redrawAfterTap);
 }
 
 // ---- Card shell ----
