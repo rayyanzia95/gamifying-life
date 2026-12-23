@@ -97,7 +97,8 @@ const IslesViews = (() => {
   }
   function ask(kit, model) {
     const { title, picks, field, done, clear } = question(model);
-    const pick = p => place => kit.object({ attrs: `data-pick="${esc(p.id)}" ${p.level === undefined || model.asking.kind === "meal" ? "" : `aria-pressed="${p.level >= 1}"`}`, branch: p.branch, level: p.level ?? 0, icon: p.icon, name: p.name, note: p.note, shine: p.shine, css: model.asking.kind === "meal" ? "rate" : "" }, place);
+    const meal = model.asking.kind === "meal", level = p => (meal && kit.tile ? 0 : p.level ?? 0); // a full tile is an empty place, so a meal's answers are drawn as tiles still to take
+    const pick = p => place => kit.object({ attrs: `data-pick="${esc(p.id)}" ${p.level === undefined || meal ? "" : `aria-pressed="${p.level >= 1}"`}`, branch: p.branch, level: level(p), icon: p.icon, name: p.name, note: p.note, shine: p.shine, css: meal ? "rate" : "" }, place);
     const form = field ? `<form class="field" data-form>${field.before ? `<span>${field.before}</span>` : ""}<input name="value" inputmode="${field.mode}" autocomplete="off" aria-label="${field.label}" placeholder="${esc(field.hint)}" enterkeyhint="done"><button type="submit">Save</button></form><p class="wrong" role="alert"></p>` : "";
     return `<div class="ask" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${form}${picks.length ? kit.choices(picks.map(pick)) : ""}<div class="answers"><button type="button" class="quiet" data-close>${done}</button>${clear ? `<button type="button" class="quiet" data-clear>${esc(clear)}</button>` : ""}</div></div>`;
   }
