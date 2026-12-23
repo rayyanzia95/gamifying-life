@@ -8,6 +8,9 @@
 const Isles = {};
 
 (() => {
+  // Minutes after midnight, now. Everything here takes the time as an argument; only js/isles/app.js asks for it.
+  const clock = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+
   const FARDS = PRAYERS.filter(p => !p.bonus);
   const PART_SIZE = 4;       // things beside the prayer in one part of the day
   const PEOPLE_SHOWN = 6, DAYS_AHEAD = 21;
@@ -17,6 +20,7 @@ const Isles = {};
 
   const isFull = thing => thing.done >= thing.of;
   const onceOf = (events, date, matches) => events.some(e => e.date === date && matches(e));
+  const ofWeek = (n, target) => (n > target ? `${n} this week` : `${n} of ${target} this week`);
   const curly = text => text.replace(/'/g, "’");
   const prayerTimes = date => FARDS.map(p => prayerOpensAt(p.id, date)); // minutes after midnight
   const courseIcon = id => (COURSE_ICONS.includes(id) ? id : "study");
@@ -78,7 +82,7 @@ const Isles = {};
     const sessions = events.filter(e => isExercise(e) && e.date >= week && e.date < shiftDate(week, 7)), today = sessions.some(e => e.date === date);
     return [
       ...meals,
-      { id: "workout", branch: "health", name: "Workout", icon: "workout", of: 1, done: today ? 1 : Math.min(sessions.length / EXERCISE.perWeek, 1), note: `${sessions.length} of ${EXERCISE.perWeek} this week`,
+      { id: "workout", branch: "health", name: "Workout", icon: "workout", of: 1, done: today ? 1 : Math.min(sessions.length / EXERCISE.perWeek, 1), note: ofWeek(sessions.length, EXERCISE.perWeek),
         step: list => (today ? logRemoveSession(list, date) : logAddSession(list, date)), on: (list, d) => onceOf(list, d, isExercise) },
       { id: "water", branch: "health", name: "Water", icon: "water", of: glasses, done: water, note: `${water} of ${glasses}`,
         step: list => logStepWater(list, date, water >= bonusUpTo ? -1 : 1), on: (list, d) => (dietOn(list, d)?.water ?? 0) >= glasses },
@@ -97,13 +101,14 @@ const Isles = {};
 
   // ---- Academics ----
 
+  const hour = ACADEMICS.blockMinutes / 60;
   const studyBlocks = date => scheduleFor(date).filter(b => b.kind === "study");
   function academics(events, date) {
     const planned = studyBlocks(date), ticked = tickedDeadlines(events);
     const courses = ACADEMICS.courses.map(({ id, name }) => {
       const blocks = planned.filter(b => b.course === id).reduce((sum, b) => sum + blockCount(b), 0), made = events.filter(e => isStudy(e) && e.course === id && e.date === date).length;
       return { id: `study-${id}`, branch: "academics", name, icon: courseIcon(id), planned: blocks > 0, of: blocks || 1, done: made,
-        note: blocks ? `${made} of ${blocks} half hours` : made ? `${made * ACADEMICS.blockMinutes} min` : "",
+        note: blocks ? `${made * hour} of ${blocks * hour} h` : made ? `${made * hour} h` : "",
         step: list => (blocks && made >= blocks ? logRemoveBlock(list, date, id) : logAddBlock(list, date, id)), on: (list, d) => onceOf(list, d, e => isStudy(e) && e.course === id) };
     });
     const due = deadlinesBetween(date, shiftDate(date, 1)).map(d => ({ ...dueThing(d, ticked), name: `${courseShort(d.course)} ${curly(d.title)}` }));
@@ -154,7 +159,7 @@ const Isles = {};
     const book = currentBook(events), week = weekStart(date), readToday = book && events.find(e => isRead(e) && e.book === book.id && e.date === date);
     const weekly = (id, name, icon) => {
       const n = events.filter(e => e.activity === id && e.date >= week && e.date <= date).length, target = PERSONAL[id].perWeek;
-      return { id, branch: "personal", name, icon, of: target, done: Math.min(n, target), note: `${n} of ${target} this week`, step: list => (n >= target ? logRemoveLatest(list, date, id) : logAddWeekly(list, date, id)), on: (list, d) => onceOf(list, d, e => e.activity === id) };
+      return { id, branch: "personal", name, icon, of: target, done: Math.min(n, target), note: ofWeek(n, target), step: list => (n >= target ? logRemoveLatest(list, date, id) : logAddWeekly(list, date, id)), on: (list, d) => onceOf(list, d, e => e.activity === id) };
     };
     return [
       { id: "journal", branch: "personal", name: "Journal", icon: "journal", of: 1, done: onceOf(events, date, e => e.activity === "journal") ? 1 : 0, note: "",
@@ -229,10 +234,11 @@ const Isles = {};
 
   // ---- Levels ----
 
+  // { overall, deen, ... }, each { level, into, cost, xp }.
   function levels(events) {
     const totals = xpByBranch(events);
-    return { overall: levelOf(totals, null), ...Object.fromEntries(BRANCHES.map(b => [b.id, levelOf(totals, b.id)])) };
+    return { overall: levelOf(totals, null), ...Object.fromEntries(BRANCHES.map(b => [b.id, { ...levelOf(totals, b.id), xp: totals[b.id] ?? 0 }])) };
   }
 
-  Object.assign(Isles, { FARDS, NO_TIME, isFull, prayerTimes, prayerThing, prayerExtras, thingsOn, partOfDay, dayNow, night, saveNight, dayRows, comingUp, timeOf, timeWords, levels });
+  Object.assign(Isles, { clock, FARDS, NO_TIME, isFull, prayerTimes, prayerThing, prayerExtras, thingsOn, partOfDay, dayNow, night, saveNight, dayRows, comingUp, timeOf, timeWords, levels });
 })();
