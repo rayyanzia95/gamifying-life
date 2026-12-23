@@ -33,7 +33,7 @@ const IslesViews = (() => {
   const FOUR = [[0, 0], [-0.75, 0.433], [0.75, 0.433], [0, 0.866]], FIVE = [[0, 0.433], [-0.75, 0], [0.75, 0], [-0.75, 0.866], [0.75, 0.866]];
   function partOfDay(kit, model) {
     const list = Isles.partOfDay(model.part, model.events, model.today, model.now);
-    if (kit.tile) return `<div class="fan" style="--tall: 1.95">${sunPath(kit, model)}${list.map((t, i) => draw(kit, t, i ? "" : "first")(kit.spot((list.length > 4 ? FIVE : FOUR)[i]))).join("")}</div>`;
+    if (kit.tile) return `<div class="fan ${list.length > 4 ? "five" : ""}" style="--tall: ${list.length > 4 ? 2.2 : 1.95}">${sunPath(kit, model)}${list.map((t, i) => draw(kit, t, i ? "" : "first")(kit.spot((list.length > 4 ? FIVE : FOUR)[i]))).join("")}</div>`;
     const gap = list.length > 4 ? 0.37 : 0.43; // the lanterns hang from the path itself
     return `<div class="mobile ${list.length > 4 ? "five" : ""}">${sunPath(kit, model)}${list.map((t, i) => { const x = (i - (list.length - 1) / 2) * gap, y = 0.4 * Math.sqrt(1 - x * x); return draw(kit, t)(`--x: ${x.toFixed(3)}; --y: ${y.toFixed(3)}; --late: ${(i * -0.9).toFixed(1)}s; `); }).join("")}</div>`;
   }

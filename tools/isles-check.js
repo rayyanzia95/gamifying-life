@@ -46,6 +46,7 @@
       const text = tile.querySelector("b").firstChild; for (const word of name.matchAll(/\S+/g)) { const q = document.createRange(); q.setStart(text, word.index); q.setEnd(text, word.index + word[0].length); if (new Set([...q.getClientRects()].map(r => Math.round(r.top))).size > 1) out.push(`split word ${word[0]}`); }
       if (tile.closest(".ask") && tile.getAttribute("aria-pressed") !== "true" && getComputedStyle(tile.querySelector(".top")).fill === getComputedStyle(tile.closest(".ask")).backgroundColor) out.push(`can't be seen: ${name}`);
     }
+    for (const b of $$(".hours button")) { const r = b.querySelector("svg").getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!$(".ask") && hit && !b.contains(hit) && !hit.contains(b)) out.push(`covered marker ${b.textContent}`); }
     const texts = $$(".mobile :is(b, small, .hours span:not(.sr)), .string :is(b, small), .knob span, .night p, .answers > *, .ask h2").map(e => { const q = document.createRange(); q.selectNodeContents(e); return [e.textContent, q.getBoundingClientRect(), e.closest("button, a") ?? e]; });
     texts.forEach(([a, x, p], i) => texts.slice(i + 1).forEach(([b, y, s]) => { if (p !== s && Math.min(x.right, y.right) - Math.max(x.left, y.left) > -2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3) out.push(`text ${a} on ${b}`); }));
     if (page && page.scrollWidth > page.clientWidth + 1) out.push("page scrolls sideways");
