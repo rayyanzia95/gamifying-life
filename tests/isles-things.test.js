@@ -121,6 +121,7 @@ ok("deadlines group by day, midnight ones last, and open old ones are kept apart
 ok("a person stays in place when ticked, and names survive as typed", () => {
   const people = ["Amina", "Bilal <b>"].map((name, i) => ({ date: `2026-10-0${i + 1}`, activity: "person", name, group: "family", rhythm: "weekly" }));
   const order = events => things("people", events).map(t => t.name);
+  assert.equal(Isles.thingsOn("people", [{ ...people[0], name: "Muhammad Abdurrahman" }], TODAY, 900)[0].label, "Muhammad A.");
   const before = order(people), after = order([...people, { date: TODAY, activity: "contact", name: before[0], group: "family", kind: "call" }]);
   assert.deepEqual(Array.from(after), Array.from(before));
 });

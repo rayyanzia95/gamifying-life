@@ -3,6 +3,7 @@
 //
 // A thing is { id, branch, name, icon, of, done, note, closed, step, on, sheet?, shine?, gold? }:
 //   done of `of` says how full it is; step(events) is what a tap saves; on(events, date) says whether a day had it (the week view);
+//   label is a shorter name for the button, when there is one;
 //   sheet names a question to ask instead of saving at once ("meal", "prayer", "spend"...); closed means its time hasn't come.
 // Needs config*.js, scoring + score-*.js, storage.js, sun.js, prayer-calc.js, quran.js, dua.js, log-*.js, schedule.js.
 const Isles = {};
@@ -21,6 +22,7 @@ const Isles = {};
   const isFull = thing => thing.done >= thing.of;
   const onceOf = (events, date, matches) => events.some(e => e.date === date && matches(e));
   const ofWeek = (n, target) => (n > target ? `${n} this week` : `${n} of ${target} this week`);
+  const shortName = name => name.split(" ").map((word, i) => (i > 0 && word.length > 9 ? `${word[0]}.` : word)).join(" "); // "Muhammad Abdurrahman" → "Muhammad A.", to fit a tile
   const curly = text => text.replace(/'/g, "’");
   const prayerTimes = date => FARDS.map(p => prayerOpensAt(p.id, date)); // minutes after midnight
   const courseIcon = id => (COURSE_ICONS.includes(id) ? id : "study");
@@ -135,7 +137,7 @@ const Isles = {};
     const said = e => isContact(e) && e.date === date;
     const contacts = list.map(person => {
       const today = events.filter(e => said(e) && e.name === person.name), last = lastContact(events, person.name), days = last && daysBetween(last.date, date);
-      return { id: `person-${person.name}`, branch: "people", name: person.name, icon: "family", person, due: isDue(person, before, date), of: 1, done: today.length ? 1 : 0, sheet: "person",
+      return { id: `person-${person.name}`, branch: "people", name: person.name, label: shortName(person.name), icon: "family", person, due: isDue(person, before, date), of: 1, done: today.length ? 1 : 0, sheet: "person",
         note: today.length ? KIND_VERBS[today.at(-1).kind] : last ? (days === 1 ? "yesterday" : `${days} days ago`) : "", on: (all, d) => all.some(e => isContact(e) && e.date === d && e.name === person.name) };
     });
     const wishes = upcomingDates(events, date).filter(d => d.days <= PEOPLE.wishWindowDays).slice(0, 2).map(d => {

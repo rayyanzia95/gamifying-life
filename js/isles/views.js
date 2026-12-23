@@ -16,7 +16,7 @@ const IslesViews = (() => {
     const says = `${thing.name}${thing.note ? `, ${thing.note}` : ""}`;
     return `data-log="${esc(thing.id)}" ${thing.closed ? 'disabled aria-disabled="true"' : thing.sheet ? `aria-haspopup="dialog" aria-label="${esc(`${says}${Isles.isFull(thing) ? ", done" : ""}`)}"` : `aria-pressed="${Isles.isFull(thing)}"`}`;
   }
-  const draw = (kit, thing, css = "") => place => kit.object({ attrs: thingAttrs(thing), branch: thing.branch, level: level(thing), icon: mark(thing), name: thing.name, note: thing.note, shine: thing.shine, gold: thing.gold, css }, place);
+  const draw = (kit, thing, css = "") => place => kit.object({ attrs: thingAttrs(thing), branch: thing.branch, level: level(thing), icon: mark(thing), name: thing.label ?? thing.name, full: thing.name, note: thing.note, shine: thing.shine, gold: thing.gold, css }, place);
 
   // ---- Home: the day as the sun's path ----
 

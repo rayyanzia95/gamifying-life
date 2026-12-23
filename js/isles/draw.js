@@ -75,11 +75,11 @@ const IslesDraw = (() => {
   function kit(look) {
     const tile = look === "tile", bead = tile ? HEX : MINI;
 
-    // One object. o: { attrs, branch, level 0..1, icon, name, note?, shine?, gold?, css?, tag? }; place: inline custom properties that say where it hangs.
+    // One object. o: { attrs, branch, level 0..1, icon, name, full? (when name is a short form), note?, shine?, gold?, css?, tag? }; place: inline custom properties that say where it hangs.
     function object(o, place = "") {
-      const { attrs = "", branch, level = 0, name, note = "", shine = 1, gold = false, css = "", tag = "button" } = o;
+      const { attrs = "", branch, level = 0, name, full = name, note = "", shine = 1, gold = false, css = "", tag = "button" } = o;
       const state = level >= 1 ? "lit" : level > 0 ? "part" : "", open = `<${tag} ${tag === "button" ? 'type="button" ' : ""}${attrs} data-land="${branch}"`;
-      const words = `<b ${name.split(" ").some(word => word.length > 9) ? 'class="long"' : ""}>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ""}`;
+      const words = `<b ${full.split(" ").some(word => word.length > 9) ? 'class="long"' : ""}>${esc(name)}</b>${note ? `<small>${esc(note).replace(" this week", '<span class="week"> this week</span>')}</small>` : ""}`;
       return tile
         ? `${open} class="piece ${state} ${css}" style="${place}--shine: ${shine};">${plot(level >= 1 ? 0 : level)}<span class="face">${o.icon ? icon(o.icon) : ""}${words}</span></${tag}>`
         : `${open} class="lantern ${state} ${gold ? "gold" : ""} ${css}" style="${place}--shine: ${shine};"><span class="hang">${paper(branch, level)}${o.icon ? icon(o.icon) : ""}</span>${words}</${tag}>`;
