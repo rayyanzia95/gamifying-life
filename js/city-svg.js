@@ -4,10 +4,7 @@
 // in js/city/ is only for wide screens) and the little building portrait on branch pages. Styles: css/layout-city.css.
 // Loads right after nav.js on every page; on a branch page it adds the portrait under the title.
 
-// First level of tiers 2 to 6. Lv 1-2 is tier 1, 3-4 tier 2, 5-6 tier 3, 7-9 tier 4, 10-14 tier 5, 15+ tier 6.
-// The overall level has no building of its own: it earns blueprints and names the town's stage (js/city/build/).
-const CITY_TIER_FROM = [3, 5, 7, 10, 15];
-const cityTier = level => 1 + CITY_TIER_FROM.filter(from => level >= from).length;
+// cityTier(level), a building's size by level, is in score-levels.js.
 
 // The land, hand-drawn and fixed (nothing is random, so the town never reshuffles): one character per cell, one row of
 // text per row of cells. "~" is the river in its canyon, 1-3 is how many rock levels the cell stands above it (3 = the

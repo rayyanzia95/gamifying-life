@@ -91,3 +91,9 @@ function moneyLogDays(events) {
 function noSpendDaysInMonth(events, month) {
   return new Set(events.filter(e => e.activity === "no-spend" && e.date.startsWith(month)).map(e => e.date)).size;
 }
+
+// ---- Building sizes (the city and the islands) ----
+// First level of tiers 2 to 6. Lv 1-2 is tier 1, 3-4 tier 2, 5-6 tier 3, 7-9 tier 4, 10-14 tier 5, 15+ tier 6.
+// The overall level has no building of its own: it earns blueprints and names the town's stage (js/city/build/).
+const CITY_TIER_FROM = [3, 5, 7, 10, 15];
+const cityTier = level => 1 + CITY_TIER_FROM.filter(from => level >= from).length;

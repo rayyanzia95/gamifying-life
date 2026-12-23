@@ -21,3 +21,20 @@ function logToggleDeadline(events, id, today = todayString()) {
     ? events.filter(e => !matches(e))
     : [...events, { date: today, activity: "deadline", deadline: id }];
 }
+
+// ---- The Planner's blocks (schedule.js) ----
+
+// Ids of every ticked block, study or not.
+function plannedTicks(events) {
+  return new Set(events.filter(e => (isStudy(e) || e.activity === "planned") && e.block).map(e => e.block));
+}
+
+// Tick or untick one planned block. Study logs one 30-minute event per block length, all with the block's id;
+// anything else (a chore, MSA) is only remembered and earns nothing.
+function logToggleBlock(events, date, block) {
+  if (plannedTicks(events).has(block.id)) return events.filter(e => e.block !== block.id);
+  const logged = block.kind === "study"
+    ? Array.from({ length: blockCount(block) }, () => ({ date, activity: "study", course: block.course, block: block.id }))
+    : [{ date, activity: "planned", block: block.id }];
+  return [...events, ...logged];
+}

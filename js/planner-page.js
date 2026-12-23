@@ -10,22 +10,8 @@
 
 let shownDate = todayString();
 
-// Ids of every ticked block, study or not.
-function plannedTicks(events) {
-  return new Set(events.filter(e => (isStudy(e) || e.activity === "planned") && e.block).map(e => e.block));
-}
-
 function toggleBlock(date, block) {
-  const events = loadEvents();
-  if (plannedTicks(events).has(block.id)) {
-    saveEvents(events.filter(e => e.block !== block.id));
-  } else {
-    const logged = block.kind === "study"
-      ? Array.from({ length: blockCount(block) },
-        () => ({ date, activity: "study", course: block.course, block: block.id }))
-      : [{ date, activity: "planned", block: block.id }];
-    saveEvents([...events, ...logged]);
-  }
+  saveEvents(logToggleBlock(loadEvents(), date, block)); // log-study.js
   render();
 }
 
