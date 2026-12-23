@@ -40,7 +40,9 @@ const IslesApp = (() => {
     const key = KEYS.find(k => el.dataset[k] !== undefined);
     return key ? `#ui [data-${key}="${CSS.escape(el.dataset[key])}"]` : el.hash ? `#ui a[href="${el.hash}"]` : null;
   }
+  let drawnAsking = null; // the question on screen, so a redraw from sync keeps what is typed in it
   function draw() {
+    const field = state.asking && state.asking === drawnAsking ? $("#ui .field input") : null, typing = field === document.activeElement;
     const focus = focusMark(), page = $(".page"), was = page && { css: page.className, top: page.scrollTop };
     model = buildModel();
     drawnAt = drawKey();
@@ -53,6 +55,11 @@ const IslesApp = (() => {
     if (was && $(".page")?.className === was.css) $(".page").scrollTop = was.top;
     if ($(".cordline")) paintDay();
     if (focus) $(focus)?.focus({ preventScroll: true });
+    drawnAsking = state.asking;
+    if (field) {
+      $("#ui .field input").value = field.value;
+      if (typing) $("#ui .field input").focus({ preventScroll: true });
+    }
     document.title = `${state.branch ? BRANCHES.find(b => b.id === state.branch).name : state.tab === "planner" ? "Planner" : state.tab === "more" ? "All branches" : FARDS[model.part].name} · Gamifying Life`;
     $('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--behind").trim();
     world?.setSky(sky, true);
@@ -374,6 +381,6 @@ const IslesApp = (() => {
 
 function render() {
   applyAppearance(); // sync may have brought another look
+  if (!onIslands()) return location.replace(classicPage(location.hash));
   IslesApp.refresh();
 }
-  if (!onIslands()) return location.replace(classicPage(location.hash));
