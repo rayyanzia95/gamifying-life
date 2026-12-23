@@ -30,7 +30,7 @@ svg { display: block; }
 #world { position: absolute; inset: 0; isolation: isolate; }
 #world canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.7s; }
 #world.ready canvas { opacity: 1; }
-#world.lost::after { content: "This browser can’t draw the islands. Everything can still be ticked."; position: absolute; inset: 24% 24px auto; color: var(--sky-ink); }
+#world.lost::after { z-index: 2; content: "This browser can’t draw the islands. Everything can still be ticked."; position: absolute; inset: 24% 24px auto; color: var(--sky-ink); }
 .sw-labels { position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
 .sw-label { position: absolute; left: 0; top: 0; padding: 20px 12px 4px; min-width: 44px; min-height: 44px; white-space: nowrap; color: var(--sky-ink); pointer-events: auto; text-shadow: 0 0 2px rgb(var(--sky-halo) / 0.9), 0 0 6px rgb(var(--sky-halo) / 0.85), 0 0 14px rgb(var(--sky-halo) / 0.7), 0 0 22px rgb(var(--sky-halo) / 0.5); }
 .sw-label b { display: block; font-size: 0.9375rem; font-weight: 600; }
@@ -182,7 +182,7 @@ h1 { line-height: 1; text-wrap: balance; }
 .hangs { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; margin-top: 8px; padding: 14px 0 8px; } .hangs::before { content: ""; position: absolute; left: calc(50% - 1px); top: 0; bottom: 8px; width: 2px; background: var(--cord, var(--hair)); } .hangs > * { position: relative; } .hangs i { width: 8px; height: 8px; margin: 3px 0; border-radius: 50%; background: var(--cord, var(--soft)); }
 .hangs .hex { width: 22px; } .hangs polygon { fill: var(--sheet); stroke: var(--tick); stroke-width: 10; } .hangs .on polygon { fill: var(--tick); } .hangs .mini .cap { stroke: var(--cord); } .hangs .exam { display: grid; place-items: center; width: 38px; height: 38px; color: #1b2a2c; background: var(--gold, #f2c674); border-radius: 50%; } [data-look="lantern"] .hangs .exam { background: none; width: auto; height: auto; } .hangs .exam .on-cord { width: 40px; }
 [data-look="tile"] .hangs .exam { border-radius: 0; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); width: 44px; }
-.branches { padding: 22px 8px 6px; } .branches .fan { margin: 0 auto; } .links { padding: 10px 20px 30px; } .links li + li { border-top: 1px solid var(--page-line); } .links a { display: block; width: 100%; min-height: 64px; text-align: left; } .links b { display: block; font-size: 1.1875rem; font-weight: 600; } .links small { font-size: 1rem; color: var(--page-soft); }
+.branches { padding: 22px 8px 6px; } .branches .fan { margin: 0 auto; } .links { padding: 10px 20px 30px; } .links li + li { border-top: 1px solid var(--page-line); } .links a { display: block; width: 100%; min-height: 64px; padding: 10px 0; text-align: left; } .links b { display: block; font-size: 1.1875rem; font-weight: 600; } .links small { font-size: 1rem; color: var(--page-soft); }
 
 @media (max-width: 350px) {
   .lantern b { font-size: 0.875rem; } .fan .face b { font-size: 0.8125rem; } .night { padding-inline: 22px; } .hours button { font-size: 0.875rem; min-width: 48px; } #app h1 { font-size: 2.375rem; } .mobile.five { --spread: 1.17; } .mobile.five .lantern { width: calc(var(--u) * 0.41); } .mobile.five .lantern b { font-size: 0.8125rem; letter-spacing: -0.01em; } .mobile.five .lantern small { font-size: 0.8125rem; } .flower .face { inset-inline: 5%; } .string { --l: 56px; } .swap { font-size: 1rem; }
