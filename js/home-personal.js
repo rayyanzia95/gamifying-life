@@ -74,8 +74,8 @@ function drawHomePersonal(events) {
   const today = todayString();
   const journalled = events.some(e => e.activity === "journal" && e.date === today);
   const card = homeCard("personal", "Personal", `${homePagesToday(events, today)} / ${PERSONAL.reading.dayPages} pages`, { foldOnPhone: true });
-  card.append(tickRow("Journalled today", journalled, () => homeCommit(
-    events => logToggleJournal(events, todayString(), !journalled), `Journal ${journalled ? "unticked" : "ticked"}`), { key: "journal" }),
+  card.append(withDots(tickRow("Journalled today", journalled, () => homeCommit(
+    events => logToggleJournal(events, todayString(), !journalled), `Journal ${journalled ? "unticked" : "ticked"}`), { key: "journal" }), journalDots(events)),
   homeBookBlock(events, today),
   homeWeeklyRow("Time alone", "alone", PERSONAL.alone, events, today),
   homeWeeklyRow("Friends", "friends", PERSONAL.friends, events, today));

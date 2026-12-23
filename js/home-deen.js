@@ -175,7 +175,8 @@ function quranRow(events) {
     if (next < 0 || next > QURAN.total) return;
     homeCommit(all => logSetTodayAmount(all, "quran", next), `Juz ${next}`);
   };
-  return stepperRow("Quran", value, `${value} / ${QURAN.dailyTarget}`, onStep, juzLabel(nextJuz(events)), { max: QURAN.total, key: "quran" });
+  const place = juzLabel(nextJuz(events)).replace(", 2nd half", "½"); // short, so the dots fit beside it on a phone
+  return withDots(stepperRow("Quran", value, `${value} / ${QURAN.dailyTarget}`, onStep, place, { max: QURAN.total, key: "quran" }), quranDots(events));
 }
 
 // "Ramadan completed" for the week from Eid, at the top while it shows.

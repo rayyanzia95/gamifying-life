@@ -24,6 +24,7 @@
 .hl-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 44px; padding: 2px 0; border-top: 1px solid var(--line); font-size: 0.9375rem; }
 .hl-card > .hl-head + .hl-row { border-top: 0; }
 .hl-t { flex: none; width: 46px; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hl-t:empty { display: none; } /* the prayer times live on the tiles now, so rows start at the edge */
 .hl-label { min-width: 0; }
 .hl-note { font-size: 0.8125rem; }
 .hl-row.later { opacity: 0.55; }

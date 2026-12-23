@@ -30,7 +30,7 @@ function homeWorkoutRow(events, today) {
   const onStep = delta => homeCommit(
     all => (delta > 0 ? logAddSession(all, todayString()) : logRemoveSession(all, todayString())),
     delta > 0 ? "Workout logged" : "Workout removed");
-  return stepperRow("Workout", sessions, `${sessions} of ${EXERCISE.perWeek}`, onStep, "this week", { key: "workout" });
+  return withDots(stepperRow("Workout", sessions, `${sessions} of ${EXERCISE.perWeek}`, onStep, "", { key: "workout" }), workoutDots(events));
 }
 
 function homeWaterRow(day) {

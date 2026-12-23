@@ -43,7 +43,10 @@ function drawHomeStudy(events) {
     card.append(homeText("muted hl-note", "No courses set up yet."));
   }
   const due = deadlinesBetween(today, shiftDate(today, 1));
-  card.append(...ACADEMICS.courses.map(course => homeCourseRow(course, events, today)),
+  const week = document.createElement("div");
+  week.className = "hl-row";
+  week.append(homeText("hl-t", ""), homeText("hl-label", "This week"), studyDots(events));
+  card.append(week, ...ACADEMICS.courses.map(course => homeCourseRow(course, events, today)),
     ...due.map(deadline => homeDeadlineRow(deadline, events)),
     ...homeExamsSoon(events, today).map(exam => homeExamRow(exam, today)));
   if (due.length === 0 && ACADEMICS.courses.length > 0) card.append(homeText("muted hl-foot", "Nothing due today."));

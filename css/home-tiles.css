@@ -57,3 +57,20 @@
 .hl-drink-n { font-size: 2.5rem; font-weight: 600; line-height: 1; color: var(--text); }
 .hl-drink-buttons { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .hl-drink-buttons .hl-step-btn { width: 44px; height: 44px; }
+
+/* Seven dots a week (js/home-dots.js). */
+.hl-dots { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 0 4px; }
+.hl-dots i { box-sizing: border-box; position: relative; width: 13px; height: 13px; border: 1.5px solid var(--border); border-radius: 50%; }
+.hl-dots .is-done { background: var(--c); border-color: var(--c); }
+.hl-dots .is-some { border-color: var(--c); }
+.hl-dots .is-paused { border: 1.5px dashed var(--c); }
+.hl-dots .is-later { opacity: 0.5; }
+.hl-dots .now { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--gold); }
+@container (max-width: 400px) { /* so "Quran Juz 12½" with its dots and stepper stays on one line */
+  .hl-row:has(.hl-dots) { column-gap: 6px; }
+  .hl-row:has(.hl-dots) .hl-step-value { min-width: 38px; }
+  .hl-dots { gap: 2px; padding: 0; }
+  .hl-dots i { width: 11px; height: 11px; }
+  .hl-dots .now { margin: 0 2px; box-shadow: 0 0 0 1px var(--surface), 0 0 0 2.5px var(--gold); }
+}
+.hl-dots .joined::before { content: ""; position: absolute; right: 100%; top: 50%; width: 9px; height: 2px; margin-top: -1px; background: var(--c); }
