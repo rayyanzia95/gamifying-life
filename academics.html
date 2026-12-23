@@ -14,6 +14,7 @@
   <title>Gamifying Life</title>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/academics.css">
+  <link rel="stylesheet" href="css/study-world.css">
   <link rel="stylesheet" href="css/palettes.css">
   <link rel="stylesheet" href="css/palettes-dark.css">
   <link rel="stylesheet" href="css/appearance.css">
@@ -47,6 +48,22 @@
     </div>
   </section>
   <section class="card" id="study"></section>
+  <section class="card" id="study-world" aria-labelledby="sw-title">
+    <div class="sw-top">
+      <button type="button" data-part="home">Overview</button>
+      <button type="button" data-part="recent" aria-pressed="false">Last 7 days</button>
+      <button type="button" data-part="full">Explore</button>
+    </div>
+    <div class="sw-stage" data-part="stage"></div>
+    <div class="sw-foot">
+      <div class="sw-line">
+        <h2 id="sw-title">Study world</h2>
+        <p data-part="summary"></p>
+        <span class="sw-terms" data-part="terms"><button type="button" data-part="older" aria-label="Term before">‹</button><span data-part="term"></span><button type="button" data-part="newer" aria-label="Term after">›</button></span>
+      </div>
+      <div class="sw-bar"><button type="button" data-part="play">Replay</button><input type="range" min="0" value="0" data-part="when" aria-label="Day of the term"><span data-part="date"></span></div>
+    </div>
+  </section>
   <a class="branch-link" href="planner.html">Planner: today's study plan</a>
   <a class="branch-link" href="study.html">Study guides: crash courses, cheat sheets, labs →</a>
   <section class="card" id="this-week"></section>
@@ -81,6 +98,8 @@
   <script src="js/bosses.js"></script>
   <script src="js/log-study.js"></script>
   <script src="js/deadline-list.js"></script>
+  <script src="js/study-world/plan.js"></script>
+  <script src="js/study-world.js"></script>
   <script src="js/academics-page.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"
     integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>

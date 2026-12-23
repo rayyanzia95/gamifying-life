@@ -1,0 +1,52 @@
+/* The Study world card (js/study-world.js). The scene has its own two skies; the bar under it uses the palette. */
+#study-world { position: relative; padding: 0; overflow: hidden; }
+.sw-stage { position: relative; height: clamp(360px, 52vw, 540px); overflow: hidden; background: #1d1746; --sw-ink: #f1eefb; --sw-shade: 12 8 34; }
+.sw-stage[data-sky="day"] { background: #8cc4f0; --sw-ink: #1f2f4a; --sw-shade: 255 255 255; }
+.sw-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s; cursor: grab; }
+.is-ready .sw-stage canvas { opacity: 1; }
+.sw-stage canvas:active { cursor: grabbing; }
+.sw-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; font-family: system-ui, sans-serif; }
+.sw-label { position: absolute; left: 0; top: 0; padding: 4px 8px 0; background: none; border: 0; font: inherit; font-size: 0.8125rem; line-height: 1.3; text-align: center; white-space: nowrap; color: var(--sw-ink); cursor: pointer; pointer-events: auto; text-shadow: 0 1px 8px rgb(var(--sw-shade) / 0.9), 0 0 2px rgb(var(--sw-shade) / 0.9); }
+.sw-label b { display: block; font-size: 0.9375rem; font-weight: 650; }
+.sw-label span { display: block; font-variant-numeric: tabular-nums; }
+.sw-label .sw-due { color: #ffd48a; }
+[data-sky="day"] .sw-label .sw-due { color: #6f4700; }
+.sw-label::after { content: ""; display: block; width: 1px; height: 24px; margin: 4px auto 0; background: linear-gradient(var(--sw-ink), transparent); }
+.sw-label:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
+.sw-tip { position: absolute; left: 0; top: 0; padding: 6px 11px; border-radius: 8px; font: 0.8125rem/1.3 system-ui, sans-serif; white-space: nowrap; color: #f1eefb; background: rgb(24 20 48 / 0.92); pointer-events: none; }
+.sw-tip[hidden] { display: none; }
+.sw-fallback { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--sw-ink); }
+.no-3d .sw-stage { height: 180px; }
+.no-3d :is(.sw-top, .sw-bar) { display: none; }
+
+.sw-top { position: absolute; z-index: 2; left: 12px; right: 12px; top: 12px; display: flex; justify-content: flex-end; gap: 8px; pointer-events: none; }
+.sw-top button { min-height: 44px; padding: 4px 16px; font: 0.9375rem system-ui, sans-serif; color: #f1eefb; background: rgb(24 20 48 / 0.86); border: 1px solid rgb(200 190 255 / 0.22); border-radius: 999px; cursor: pointer; pointer-events: auto; }
+.sw-top button[aria-pressed="true"] { color: #221b3f; background: #f1eefb; }
+.sw-top [data-part="home"] { display: none; }
+.is-full .sw-top [data-part="home"] { display: block; }
+
+.sw-foot { padding: 12px 16px 14px; font-family: system-ui, sans-serif; }
+.sw-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.sw-line h2 { margin: 0; font-size: 1.0625rem; }
+.sw-line p { flex: 1 1 260px; margin: 0; color: var(--muted); font-size: 0.9375rem; }
+.sw-terms { display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; }
+.sw-terms[hidden] { display: none; }
+.sw-terms button { width: 44px; height: 44px; font: inherit; color: var(--text); background: none; border: 0; border-radius: 50%; cursor: pointer; }
+.sw-terms button:disabled { opacity: 0.35; cursor: default; }
+.sw-bar { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.sw-bar button { flex: none; min-width: 84px; min-height: 44px; padding: 4px 16px; font: inherit; color: var(--text); background: color-mix(in srgb, var(--academics) 22%, var(--surface)); border: 1px solid var(--academics); border-radius: calc(8px * var(--round)); cursor: pointer; }
+.sw-bar input { flex: 1; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--academics); }
+.sw-bar span { flex: none; min-width: 52px; text-align: right; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+
+/* Full screen */
+.sw-locked { overflow: hidden; }
+#study-world.is-full { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; margin: 0; border: 0; border-radius: 0; background: var(--surface); }
+.is-full .sw-stage { flex: 1; height: auto; min-height: 0; }
+.is-full .sw-foot { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+.is-full .sw-top { top: max(12px, env(safe-area-inset-top)); }
+
+@media (max-width: 759px) {
+  .sw-stage { height: 400px; }
+  .sw-label b { font-size: 0.8125rem; }
+  .sw-label span:not(.sw-due) { display: none; }
+}

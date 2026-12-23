@@ -142,6 +142,7 @@ function render() {
     `${core + extra} / ${goal} XP · study today + deadlines this week`;
 
   drawStudy(events);
+  drawStudyWorld(events); // study-world.js
   drawThisWeek(events);
 }
 
