@@ -1,0 +1,29 @@
+/* The day tile (js/day-tile.js). Clay and grout come from the palette, glaze from each branch's colour. */
+.day-tile {
+  display: block; width: 100%; height: auto;
+  --field: #15337f; --field-deep: #0f2662; --clay: #33466f; --grout: #dfe6f0; /* the wall's own cobalt, bare clay and white lines */
+}
+.dt-ground { fill: var(--field); }
+.day-tile polygon { stroke: var(--grout); stroke-width: 1.1; stroke-linejoin: round; }
+.dt-rim { fill: var(--field); }
+.dt-corner { fill: var(--field-deep); }
+.dt-corner-star { fill: #2a55b8; }
+.dt-clay { fill: color-mix(in oklab, var(--clay) calc(88% + var(--tone) * 12%), #0c1a3a); }
+.day-tile .dt-glaze { fill: color-mix(in oklab, var(--c) calc(93% + var(--tone) * 7%), #063a6b); stroke: none; }
+.day-tile .dt-shine { stroke: none; }
+.dt-glint { fill: var(--field-deep); }
+.dt-glint.on { fill: #f2c14e; }
+.dt-star { fill: var(--field-deep); transition: fill 0.6s; }
+.all-five .dt-star { fill: #fff6da; }
+.is-simple polygon { stroke-width: 2; }
+/* In light rooms the wall is the same wall: only unlogged clay and the lines change, so the branch colours stay glazes. */
+.light-ground .day-tile { --field: #2a55b8; --field-deep: #1e4397; --clay: #b9c6dc; --grout: #ffffff; }
+.light-ground .day-tile .dt-clay { fill: color-mix(in oklab, var(--clay) calc(88% + var(--tone) * 12%), #ffffff); }
+
+/* The piece just logged: the glaze runs in from the middle, then the light crosses it once. */
+.fresh .dt-glaze { animation: dt-glaze 480ms cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: 0 0; }
+.fresh .dt-shine { animation: dt-shine 700ms 120ms ease-out both; }
+@keyframes dt-glaze { from { opacity: 0; transform: scale(0.45); } }
+@keyframes dt-shine { 0% { opacity: 0; } 40% { opacity: 1; filter: brightness(1.9); } 100% { opacity: 1; } }
+[data-motion="none"] .fresh :is(.dt-glaze, .dt-shine) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fresh :is(.dt-glaze, .dt-shine) { animation: none; } }
