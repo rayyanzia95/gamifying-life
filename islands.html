@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="css/isles.css">
   <script src="js/theme.js"></script>
   <script src="js/settings.js"></script>
-  <script>if (!onIslands()) location.replace("index.html");</script>
+  <script>if (!onIslands()) location.replace(classicPage(location.hash));</script>
 </head>
 <body>
   <main id="app"><div id="world"></div><div id="ui"></div><button type="button" id="stray" hidden>Centre view</button><div id="say"></div></main>

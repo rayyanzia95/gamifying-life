@@ -3,7 +3,7 @@
 // with a "← Settings" link back to the list. Appearance is its own page, so its tab is a link; the others are panels on
 // settings.html chosen by the URL hash (so settings.html#sync, used by the sync banner, still works).
 const SETTINGS_TABS = [
-  { id: "general", label: "General", hint: "Start page, Deen view" },
+  { id: "general", label: "General", hint: "Look, start page" },
   { id: "appearance", label: "Appearance", hint: "Colours, type, layout", href: "appearance.html" },
   { id: "sync", label: "Sync", hint: "Your other devices" },
   { id: "backup", label: "Backup", hint: "Download your events" },

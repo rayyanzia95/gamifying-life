@@ -376,3 +376,4 @@ function render() {
   applyAppearance(); // sync may have brought another look
   IslesApp.refresh();
 }
+  if (!onIslands()) return location.replace(classicPage(location.hash));

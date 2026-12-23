@@ -99,6 +99,16 @@ function setupNav() {
   document.body.prepend(nav, backdrop);
   document.body.append(tabs);
   document.querySelector(".corner")?.prepend(button);
+
+  // Settings → Look can change where these links go, so they are pointed again after every save.
+  window.addEventListener("events-saved", () => {
+    const fresh = document.createElement("div");
+    for (const [bar, html] of [[nav, navItems()], [tabs, tabItems()]]) {
+      fresh.innerHTML = html;
+      const links = fresh.querySelectorAll("a");
+      bar.querySelectorAll("a").forEach((a, i) => a.setAttribute("href", links[i].getAttribute("href")));
+    }
+  });
 }
 
 setupNav();

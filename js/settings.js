@@ -424,6 +424,12 @@ function pageInLook(page) {
   return `islands.html#${page === "index.html" ? "home" : page.replace(".html", "")}`;
 }
 
+// The way back: the classic page for a place on islands.html ("#deen" → "deen.html"), for when the look is Classic.
+function classicPage(hash) {
+  const page = `${hash.slice(1)}.html`;
+  return ISLANDS_PAGES.includes(page) ? page : "index.html";
+}
+
 // Called from Home's <head>: jump to your chosen start page when the app opens, or to Home in the chosen look.
 function goToStartPage() {
   const page = pageInLook(firstPageThisVisit ? loadSettings().startPage : "index.html");

@@ -9,7 +9,7 @@ const ok = (name, fn) => { fn(); console.log("ok -", name); };
 function settingsWith(saved) {
   const ctx = { localStorage: { getItem: () => JSON.stringify(saved) } };
   vm.createContext(ctx);
-  vm.runInContext(load("js/config.js") + logic + "\nthis.api={loadSettings,EXPERIMENTAL_LAYOUTS,branchHue};", ctx);
+  vm.runInContext(load("js/config.js") + logic + "\nthis.api={loadSettings,EXPERIMENTAL_LAYOUTS,branchHue,pageInLook,classicPage};", ctx);
   return ctx.api;
 }
 
@@ -26,6 +26,16 @@ ok("a saved home scene is honoured", () => assert.equal(settingsWith({ cityScene
 ok("an unknown home scene falls back to the default", () => assert.equal(settingsWith({ cityScene: "nope" }).loadSettings().cityScene, "citystars"));
 ok("a retired palette still maps", () => assert.equal(settingsWith({ paletteDark: "candle" }).loadSettings().paletteDark, "amber"));
 ok("parked layouts are listed", () => assert.deepEqual([...settingsWith({}).EXPERIMENTAL_LAYOUTS], ["orrery", "wheel", "codex"]));
+
+ok("a page lives on the islands in Lanterns and Tiles, and stays itself in Classic", () => {
+  assert.equal(settingsWith({ look: "tile" }).pageInLook("deen.html"), "islands.html#deen");
+  assert.equal(settingsWith({}).pageInLook("review.html"), "review.html");
+  assert.equal(settingsWith({ look: "classic" }).pageInLook("deen.html"), "deen.html");
+});
+ok("an islands link has a classic page, or Home", () => {
+  const { classicPage } = settingsWith({});
+  assert.deepEqual(["#deen", "#planner", "#home", "#more", ""].map(classicPage), ["deen.html", "planner.html", "index.html", "index.html", "index.html"]);
+});
 
 ok("branch colours default to the palette's own", () => {
   const api = settingsWith({}), s = api.loadSettings();
