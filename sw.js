@@ -12,7 +12,7 @@
 //
 // To retire old files from the cache after deleting/renaming something, bump CACHE_VERSION.
 
-const CACHE_VERSION = "v31";
+const CACHE_VERSION = "v32";
 const CACHE = `gamifying-life-${CACHE_VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -51,6 +51,8 @@ const LOCAL_FILES = [
   "css/health.css",
   "css/home.css",
   "css/home-log.css",
+  "css/kashi.css",
+  "css/day-tile.css",
   "css/home-tiles.css",
   "css/city-build.css",
   "css/layout-city.css",
@@ -95,6 +97,7 @@ const LOCAL_FILES = [
   "js/dial.js",
   "js/dua-view.js",
   "js/dua.js",
+  "js/day-tile.js",
   "js/fx.js",
   "js/health-page.js",
   "js/history.js",
