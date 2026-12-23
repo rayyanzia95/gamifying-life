@@ -1,6 +1,6 @@
-// Home's Health card: the sleep dial, three meals, workouts this week, water and creatine. It writes through the
+// Home's Health card: the sleep dial, the water glass (home-glass.js), three meals, workouts this week and creatine. It writes through the
 // same pure writers as the Health page (log-health.js), so both show the same data.
-// Needs home-log.js (card + row helpers), log-health.js, sleep-dial.js, score-health.js, config.js.
+// Needs home-glass.js, home-log.js (card + row helpers), log-health.js, sleep-dial.js, score-health.js, config.js.
 
 // Meals rated today, as { logged, total } for the card's count.
 function mealsLogged(events, today) {
@@ -36,7 +36,7 @@ function homeWorkoutRow(events, today) {
 function homeWaterRow(day) {
   const glasses = day?.water ?? 0;
   const onStep = delta => homeCommit(events => logStepWater(events, todayString(), delta), `Water ${delta > 0 ? "+" : "-"}1`);
-  return stepperRow("Water", glasses, `${glasses} / ${DIET.water.glasses}`, onStep, "glasses", { key: "water" });
+  return glassBlock(glasses, onStep);
 }
 
 function homeCreatineRow(day) {
@@ -53,8 +53,8 @@ function drawHomeHealth(events) {
   const card = homeCard("health", "Health", `${logged} / ${total} meals`);
   const block = document.createElement("div");
   drawSleepBlock(events, block, homeCommit);
-  card.append(block, ...DIET.meals.map(meal => homeMealRow(meal, day?.[meal.id])),
-    homeWorkoutRow(events, today), homeWaterRow(day), homeCreatineRow(day));
+  card.append(block, homeWaterRow(day), ...DIET.meals.map(meal => homeMealRow(meal, day?.[meal.id])),
+    homeWorkoutRow(events, today), homeCreatineRow(day));
   return card;
 }
 

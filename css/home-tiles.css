@@ -49,3 +49,11 @@
 .hl-chips .hl-pill, .hl-extras .hl-pill { position: relative; min-height: 36px; }
 .hl-chips .hl-pill::after, .hl-extras .hl-pill::after { content: ""; position: absolute; inset: -4px 0; } /* a 44px tap target */
 .hl-chips .hl-pills, .hl-extras .hl-pills { gap: 8px; }
+
+/* The water glass (js/home-glass.js). */
+.hl-drink { display: flex; align-items: center; gap: 20px; padding: 14px 0; border-top: 1px solid var(--line); }
+.hl-glass { flex: none; width: 126px; height: 165px; cursor: pointer; touch-action: manipulation; }
+.hl-drink-count { margin: 0; font-size: 1.25rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hl-drink-n { font-size: 2.5rem; font-weight: 600; line-height: 1; color: var(--text); }
+.hl-drink-buttons { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.hl-drink-buttons .hl-step-btn { width: 44px; height: 44px; }
