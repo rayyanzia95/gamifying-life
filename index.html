@@ -32,6 +32,12 @@
     <button class="icon-button" id="theme-toggle" type="button"></button>
   </div>
   <header class="home-head"><h1>Today</h1><span class="home-date" id="home-date"></span><a class="planner-link" href="planner.html">Planner →</a><a class="planner-link" href="review.html">Review →</a><a class="planner-link" href="rewards.html">Rewards →</a><a class="planner-link" id="city-peek" href="index.html?view=city">City →</a><button type="button" class="planner-link" id="look-open">Appearance</button></header>
+  <form class="say" id="say-form" autocomplete="off">
+    <label class="say-label" for="say">What did you do?</label>
+    <input id="say" type="text" enterkeyhint="done" autocapitalize="off" placeholder="prayed asr, 2 glasses of water…" aria-describedby="say-heard">
+    <kbd aria-hidden="true">/</kbd>
+    <div class="say-heard" id="say-heard" aria-live="polite"></div>
+  </form>
   <div class="home-grid">
     <section class="card home-centre" id="home-card"></section>
     <section class="hl-area" id="home-log" aria-label="Log today"></section>
@@ -87,6 +93,7 @@
   <script src="js/home-chores.js"></script>
   <script src="js/home-study.js"></script>
   <script src="js/home-personal.js"></script>
+  <script src="js/home-say.js"></script>
   <script src="js/choice-form.js"></script>
   <script src="js/look-popup.js"></script>
   <script>loadHomeLayout();</script>

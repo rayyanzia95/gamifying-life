@@ -175,10 +175,10 @@
   /* Scene on the left (sticky, as tall as the screen under the header), the log a right rail that scrolls on its own. */
   html[data-layout="city"][data-layout] .home-grid { grid-template-columns: minmax(0, 1fr) clamp(360px, 30vw, 420px); gap: 16px; align-items: start; }
   html[data-layout="city"][data-layout] .home-grid > .home-centre {
-    grid-column: 1; order: 0; position: sticky; top: 12px; height: calc(100vh - var(--city-head, 96px));
+    grid-column: 1; order: 0; position: sticky; top: 12px; height: calc(100vh - var(--city-head, 184px));
   }
   html[data-layout="city"][data-layout] .home-grid > #home-log {
-    grid-column: 2; order: 0; position: sticky; top: 12px; max-height: calc(100vh - var(--city-head, 96px)); overflow-y: auto;
+    grid-column: 2; order: 0; position: sticky; top: 12px; max-height: calc(100vh - var(--city-head, 184px)); overflow-y: auto;
     scrollbar-width: thin; overscroll-behavior: contain;
   }
   .city, .city-main, .city-wrap { display: block; height: 100%; }

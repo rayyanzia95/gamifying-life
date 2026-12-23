@@ -74,3 +74,26 @@
   .hl-dots .now { margin: 0 2px; box-shadow: 0 0 0 1px var(--surface), 0 0 0 2.5px var(--gold); }
 }
 .hl-dots .joined::before { content: ""; position: absolute; right: 100%; top: 50%; width: 9px; height: 2px; margin-top: -1px; background: var(--c); }
+
+/* The type box (js/home-say.js). The .hl-area button styles don't reach here, so the shared pills get what they need. */
+.say { position: relative; margin: 0 0 14px; font-family: system-ui, sans-serif; }
+.say-label { display: block; margin-bottom: 6px; font-size: 0.875rem; color: var(--muted); }
+.say input {
+  box-sizing: border-box; width: 100%; min-height: 52px; padding: 8px 48px 8px 16px; font: inherit; font-size: 1rem; /* 16px, or iPhones zoom in */
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: calc(12px * var(--round));
+}
+.say input::placeholder { color: var(--muted); opacity: 1; }
+.say input:focus { outline: 2px solid var(--gold); outline-offset: 0; }
+.say kbd { position: absolute; right: 14px; top: 40px; min-width: 24px; padding: 1px 6px; font: inherit; font-size: 0.8125rem; text-align: center; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; }
+.say input:focus + kbd { visibility: hidden; }
+@media (hover: none) { .say kbd { display: none; } }
+.say-heard { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.say-heard:not(:empty) { margin-top: 10px; }
+.say-heard button { min-height: 44px; font: inherit; font-size: 0.875rem; color: var(--text); cursor: pointer; }
+.say-heard .hl-pill { color: var(--muted); }
+.say-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; box-sizing: border-box; padding: 4px 13px; font-size: 0.9375rem; border: 1px solid var(--c); border-radius: 999px; background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
+.say-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.say-chip.no { border: 1px dashed var(--border); background: none; color: var(--muted); }
+.say-chip.no::before { content: none; }
+.say-log { --c: var(--gold); font-weight: 600; }
+@media (max-width: 759px) { .say-heard:has(> .hl-pill) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .say-heard > .hl-pill { flex: none; } }
