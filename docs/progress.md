@@ -102,3 +102,17 @@ Lane files hold each one's details and open items. Open per lane:
 
 Not yet tested: Study page `#tab` deep links into his private guides artifact; settings sync across two devices; account-switch Replace/Cancel prompt (f18d1ec) with two real emails.
 
+## Borrowed elements (2026-12-23)
+
+Spec: `docs/superpowers/specs/2026-12-22-borrowed-elements-design.md`. One commit each, all on main.
+
+| Item | Commit | What changed | Open |
+| --- | --- | --- | --- |
+| Prayer tiles | fcd46ab | Five fard tiles on Home, extras under the open one, chips for Tahajjud, adhkar, dua | Try on a real phone |
+| Water glass | 6d77aad | Pours, sloshes, sleeps when still | |
+| Instant taps | bd64864 | A tap redraws the cards at once; rings follow | |
+| Chore dust | c1676cf | Finished chores blow away into a Done fold | |
+| Seven dots | 7f9e06d | Week dots for Quran, workouts, study, journal; dashed = paused | |
+| Type box | b055269 | "What did you do?" on Home; patterns, not AI; one undo | Words it should also know |
+| Day sky | 7763717 | Planner day as a sky, prayer clashes under it | |
+| Study world | see log | 3D islands per course, terms by date, replay, full screen | Speed on a real phone |
