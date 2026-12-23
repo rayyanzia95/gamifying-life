@@ -1,6 +1,7 @@
 // Shared navigation: a sidebar on wide screens; on phones a bottom tab bar whose More opens the same list as a
 // drawer. Built from BRANCHES, on every page.
-// Needs config.js, scoring.js and storage.js loaded before it (for the names, colours and levels).
+// Needs config.js, scoring.js, storage.js (for the names, colours and levels) and settings.js (pageInLook: with the Lanterns or
+// Tiles look, Home, the Planner and the branches open on islands.html).
 
 // Pages with no row of their own highlight the row they are reached from: Study guides from Academics,
 // Rewards from Home (under the overall level), Appearance from Settings (it is one of its tabs).
@@ -38,7 +39,7 @@ function navItems() {
   ];
   // Each row has both a colour dot and a drawn icon; Appearance → Icons decides which one shows (styles.css).
   return items.map(item => `
-    <a href="${item.page}" class="${item.extra ? "nav-extra" : ""}${item.page === (item.extra ? file : here) ? " on" : ""}"${item.page === (item.extra ? file : here) ? ' aria-current="page"' : ""}>
+    <a href="${pageInLook(item.page)}" class="${item.extra ? "nav-extra" : ""}${item.page === (item.extra ? file : here) ? " on" : ""}"${item.page === (item.extra ? file : here) ? ' aria-current="page"' : ""}>
       <span class="nav-dot" style="background: var(--${item.colour})"></span>${item.icon ? `<span class="nav-icon" style="color: var(--${item.colour})">${iconSvg(item.icon)}</span>` : ""}${item.name}
       ${item.level && showLevels ? `<span class="nav-level">${item.level}</span>` : ""}
     </a>`).join("");
@@ -49,7 +50,7 @@ function tabItems() {
   const here = NAV_PARENT[currentFile()] ?? currentFile();
   const onTab = NAV_TABS.some(tab => tab.page === here);
   const tabs = NAV_TABS.map(tab => `
-    <a href="${tab.page}"${tab.page === here ? ' class="on" aria-current="page"' : ""} style="--tab: var(--${tab.colour})">
+    <a href="${pageInLook(tab.page)}"${tab.page === here ? ' class="on" aria-current="page"' : ""} style="--tab: var(--${tab.colour})">
       ${iconSvg(tab.icon)}<span>${tab.name}</span>
     </a>`).join("");
   return `${tabs}

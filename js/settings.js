@@ -6,6 +6,15 @@ const OPENED_KEY = "gamifying-life-opened";
 
 // Settings about where the app opens.
 const GENERAL_CHOICES = {
+  // Lanterns and Tiles are one page (islands.html, js/isles/): seven islands with the day's things over them. Classic is the pages from before.
+  look: {
+    label: "Look",
+    options: [
+      { value: "lantern", label: "Lanterns" },
+      { value: "tile", label: "Tiles" },
+      { value: "classic", label: "Classic pages" },
+    ],
+  },
   startPage: {
     label: "Open the app on",
     options: [
@@ -407,10 +416,18 @@ function isFirstPageThisVisit() {
 
 const firstPageThisVisit = isFirstPageThisVisit();
 
-// Called from Home's <head>: jump to your chosen start page when the app opens.
+// Where a page lives in the chosen look: with Lanterns or Tiles, Home, the Planner and the branches are places on islands.html.
+const onIslands = () => loadSettings().look !== "classic";
+const ISLANDS_PAGES = ["index.html", "planner.html", ...BRANCH_IDS.map(id => `${id}.html`)];
+function pageInLook(page) {
+  if (!onIslands() || !ISLANDS_PAGES.includes(page)) return page;
+  return `islands.html#${page === "index.html" ? "home" : page.replace(".html", "")}`;
+}
+
+// Called from Home's <head>: jump to your chosen start page when the app opens, or to Home in the chosen look.
 function goToStartPage() {
-  const page = loadSettings().startPage;
-  if (firstPageThisVisit && page !== "index.html") location.replace(page);
+  const page = pageInLook(firstPageThisVisit ? loadSettings().startPage : "index.html");
+  if (page !== "index.html") location.replace(page);
 }
 
 // ---- Appearance: settings → data-* attributes on <html> ----
@@ -425,6 +442,7 @@ const TYPE_FONTS = {
 };
 
 function loadTypeFont(type) {
+  if (document.documentElement.hasAttribute("data-own-fonts")) return; // islands.html brings the two its looks need
   const old = document.getElementById("type-font");
   if (!TYPE_FONTS[type]) return old?.remove();
   const href = `https://fonts.googleapis.com/css2?family=${TYPE_FONTS[type]}&display=swap`;
@@ -442,6 +460,7 @@ function applyAppearance() {
   const dark = currentTheme() === "dark";
   const root = document.documentElement;
   Object.assign(root.dataset, {
+    look: s.look,
     palette: dark ? s.paletteDark : s.paletteLight,
     black: dark ? s.black : "palette",
     accent: s.accent === "custom" ? `custom-${dark ? "dark" : "light"}` : "palette",
