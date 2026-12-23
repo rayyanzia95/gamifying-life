@@ -1,6 +1,6 @@
-// Home's Deen column: today's prayers, adhkar, dua and Quran as tickable rows, in time order. Today only.
-// deenRows() is pure (events, today, now in, row descriptions out); drawHomeDeen() turns them into rows.
-// Needs home-log.js (card + row helpers), log-deen.js (the writers), dua.js, quran.js, prayer-calc.js, config.js.
+// Home's Deen column: today's prayers as five tiles (home-tiles.js), chips for Tahajjud, adhkar and personal dua, then
+// the dua and Quran steppers. Today only. deenRows() is pure (events, today, now in, row descriptions out).
+// Needs home-tiles.js, home-log.js (card + row helpers), log-deen.js (the writers), dua.js, quran.js, prayer-calc.js, config.js.
 // It does not load deen.js: the labels and the "opens at" rule are written here again in small form.
 
 const homeClock = minutes => clock12(minutes).replace(" ", "");
@@ -125,27 +125,36 @@ function tahajjudPills(events, row, today) {
   ];
 }
 
-// Pills show once the prayer's main set is ticked, as on the Deen page.
-function prayerPills(events, row, today) {
-  if (!row.done) return [];
-  if (row.main.type === "fard") return fardPills(events, row, today);
-  return row.main.type === "tahajjud" ? tahajjudPills(events, row, today) : [];
-}
-
 // ---- Drawing ----
 
-function prayerRowEls(events, row, today, now) {
-  const note = row.next ? `· in ${durationLabel(row.inMinutes)}` : row.note;
-  const tick = tickRow(row.label, row.done, () => homeTogglePrayer(row, row.main.id),
-    { time: row.time, note, dim: row.dim, closed: row.closed, next: Boolean(row.next), key: row.id });
-  const pills = prayerPills(events, row, today);
-  return pills.length ? [tick, subPills(pills, pill => pill.tap())] : [tick];
+// ---- Chips: Tahajjud, adhkar and personal dua, each followed by its own extras once ticked ----
+
+function tahajjudChips(events, row, today) {
+  const extras = row.done ? tahajjudPills(events, row, today).map(pill => ({ ...pill, label: `Tahajjud ${pill.label}` })) : [];
+  return [{ key: `tick-${row.id}`, label: row.label, on: row.done, tap: () => homeTogglePrayer(row, row.main.id) }, ...extras];
 }
 
-function adhkarRowEl(row) {
-  const toggle = () => homeCommit(events => logToggleToday(events, e => isAdhkar(e, row.adhkarTime), { activity: "adhkar", time: row.adhkarTime }),
-    `${row.label} ${row.done ? "unticked" : "ticked"}`);
-  return tickRow(row.label, row.done, toggle, { time: row.time, dim: row.dim, key: row.id });
+const adhkarChip = row => ({
+  key: `tick-${row.id}`, label: row.label, on: row.done,
+  tap: () => homeCommit(events => logToggleToday(events, e => isAdhkar(e, row.adhkarTime), { activity: "adhkar", time: row.adhkarTime }),
+    `${row.label} ${row.done ? "unticked" : "ticked"}`),
+});
+
+function personalDuaChips(events) {
+  const personal = todayEvent(events, isPersonalDua);
+  const chip = { key: "tick-personal-dua", label: "Personal dua", on: Boolean(personal), tap: () => homeCommit(
+    all => logToggleToday(all, isPersonalDua, { activity: "dua" }), `Own dua ${personal ? "unticked" : "ticked"}`) };
+  const long = { key: "dua-long", label: "Dua 10+ min", on: Boolean(personal?.long),
+    tap: () => homeCommit(logTogglePersonalLong, `Dua 10+ min ${personal.long ? "unticked" : "ticked"}`) };
+  return personal ? [chip, long] : [chip];
+}
+
+function deenChips(events, rows, today) {
+  const chips = rows.filter(row => !isFardRow(row)).flatMap(row => (row.kind === "adhkar" ? [adhkarChip(row)] : tahajjudChips(events, row, today)));
+  const holder = document.createElement("div");
+  holder.className = "hl-chips";
+  holder.append(pillGroup([...chips, ...personalDuaChips(events)], chip => chip.tap()));
+  return holder;
 }
 
 // 0..fards ticked today, as on the Deen page; the writer can't clamp, so the range is checked here.
@@ -169,15 +178,6 @@ function quranRow(events) {
   return stepperRow("Quran", value, `${value} / ${QURAN.dailyTarget}`, onStep, juzLabel(nextJuz(events)), { max: QURAN.total, key: "quran" });
 }
 
-function personalDuaRow(events) {
-  const personal = todayEvent(events, isPersonalDua);
-  const long = personal && pillGroup([{ key: "dua-long", label: "10+ min", on: Boolean(personal.long) }],
-    () => homeCommit(logTogglePersonalLong, `Dua 10+ min ${personal.long ? "unticked" : "ticked"}`));
-  return tickRow("Personal dua", Boolean(personal), () => homeCommit(
-    all => logToggleToday(all, isPersonalDua, { activity: "dua" }), `Own dua ${personal ? "unticked" : "ticked"}`),
-  { right: long || null, key: "personal-dua" });
-}
-
 // "Ramadan completed" for the week from Eid, at the top while it shows.
 function ramadanRow(events) {
   const done = ramadanDone(events);
@@ -189,10 +189,7 @@ function drawHomeDeen(events) {
   const rows = deenRows(events, today, now);
   const card = homeCard("deen", "Deen", deenCount(rows));
   if (ramadanButtonOpen(today)) card.append(ramadanRow(events));
-  for (const row of rows) {
-    card.append(...(row.kind === "prayer" ? prayerRowEls(events, row, today, now) : [adhkarRowEl(row)]));
-  }
-  card.append(afterPrayerDuaRow(events), quranRow(events), personalDuaRow(events));
+  card.append(...prayerTiles(events, rows, today, now), deenChips(events, rows, today), afterPrayerDuaRow(events), quranRow(events));
   return card;
 }
 

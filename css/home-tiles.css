@@ -1,0 +1,51 @@
+/* Home's prayer tiles and the chips under them (js/home-tiles.js, js/home-deen.js). An empty tile uses the palette's own
+   colours; a filled one is the sky at that prayer, the same in light and dark, dark enough for white text (4.5:1). */
+.hl-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+
+.hl-area .hl-tile {
+  position: relative; overflow: hidden; min-height: 124px; padding: 8px 3px 9px; display: flex; flex-direction: column; align-items: center;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: calc(12px * var(--round)); text-align: center;
+}
+.hl-tile > * { position: relative; }
+.hl-tile-time { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hl-tile svg { width: 100%; height: 52px; margin: 4px 0 2px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+.hl-tile-name { font-size: 0.8125rem; font-weight: 600; }
+
+.hl-area .hl-tile.is-closed { cursor: default; }
+.hl-tile.is-closed .hl-tile-name { color: var(--muted); font-weight: 500; }
+.hl-area .hl-tile.is-now { border: 2px solid var(--gold); padding: 7px 2px 8px; }
+
+/* The wait for the next prayer. */
+.hl-tile-wait { position: absolute !important; left: 8px; right: 8px; bottom: 7px; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.hl-tile-wait i { display: block; height: 100%; background: var(--muted); transform-origin: 0 50%; }
+
+/* Filled */
+.hl-tile-sky { position: absolute !important; inset: -1px; background: var(--sky); visibility: hidden; }
+.hl-tile[data-prayer="fajr"] { --sky: linear-gradient(#1c2653, #54478a 70%, #84507a); }
+.hl-tile[data-prayer="dhuhr"] { --sky: linear-gradient(#1b568a, #2a70a5); }
+.hl-tile[data-prayer="asr"] { --sky: linear-gradient(#2a5f8c, #7d5a2c 80%, #8f5b1c); }
+.hl-tile[data-prayer="maghrib"] { --sky: linear-gradient(#3b2a63, #8a3a60 65%, #a84538); }
+.hl-tile[data-prayer="isha"] { --sky: linear-gradient(#0c1130, #28305f); }
+.hl-area .hl-tile.is-done { border-color: transparent; color: #fff; }
+.hl-tile.is-done .hl-tile-sky { visibility: visible; }
+.hl-tile.is-done .hl-tile-time { color: #fff; }
+.hl-tile.is-done svg { stroke: #fff; }
+.hl-tile-dots { display: flex; gap: 3px; margin-top: 5px; }
+.hl-tile-dots i { width: 6px; height: 6px; border: 1px solid rgb(255 255 255 / 0.8); border-radius: 50%; }
+.hl-tile-dots i.on { background: #fff; }
+
+.hl-tile.is-filling .hl-tile-sky { animation: tile-fill 750ms cubic-bezier(0.16, 1, 0.3, 1) var(--since, 0ms) both; }
+@keyframes tile-fill { from { transform: translateY(100%); } }
+[data-motion="none"] .hl-tile.is-filling .hl-tile-sky { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hl-tile.is-filling .hl-tile-sky { animation: none; } }
+
+/* The open tile's extras; --at is the tile's place, 0 to 4. */
+.hl-extras { position: relative; margin-top: 9px; padding: 10px 12px 12px; background: var(--surface-2); border-radius: calc(12px * var(--round)); }
+.hl-extras::before { content: ""; position: absolute; top: -6px; left: calc(var(--at) * 20% + 10% - 6px); width: 12px; height: 12px; background: var(--surface-2); transform: rotate(45deg); }
+.hl-extras-title { display: block; margin-bottom: 8px; font-size: 0.8125rem; color: var(--muted); }
+
+/* Tahajjud, adhkar, personal dua. */
+.hl-chips { padding: 12px 0; }
+.hl-chips .hl-pill, .hl-extras .hl-pill { position: relative; min-height: 36px; }
+.hl-chips .hl-pill::after, .hl-extras .hl-pill::after { content: ""; position: absolute; inset: -4px 0; } /* a 44px tap target */
+.hl-chips .hl-pills, .hl-extras .hl-pills { gap: 8px; }
