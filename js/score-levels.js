@@ -31,11 +31,24 @@ function levelUpsToday(events) {
     .map(({ branch, level }) => ({ branch, level }));
 }
 
-// The day each overall level from 2 up was reached, in order. Exact: a day's level is
+// The day each overall level from 2 up was reached, in order. Slow, and asked for on every draw, so everything before
+// the last logged day is remembered until one of those days changes; only the last day is worked out again.
+let levelDatesBefore = { key: null, dates: [] };
+function overallLevelDates(events) {
+  const last = events.reduce((latest, e) => (e.date > latest ? e.date : latest), "");
+  if (!last) return [];
+  const before = events.filter(e => e.date < last);
+  const key = todayString() + JSON.stringify(before);
+  if (key !== levelDatesBefore.key) levelDatesBefore = { key, dates: findLevelDates(before) };
+  const reached = levelOf(xpByBranch(events), null).level - 1;
+  return Array.from({ length: reached }, (_, i) => levelDatesBefore.dates[i] ?? last);
+}
+
+// The same from nothing. Exact: a day's level is
 // scoring only the events up to that day. Scoring is slow, so one cheap pass first guesses
 // each level's day (running per-event XP, no weekly bonuses); the guess is kept only if the
 // exact level is reached that day and not the day before. Otherwise a binary search finds it.
-function overallLevelDates(events) {
+function findLevelDates(events) {
   const days = [...new Set(events.map(e => e.date))].sort();
   if (days.length === 0) return [];
   const levels = new Map();

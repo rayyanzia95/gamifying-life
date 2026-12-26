@@ -106,3 +106,13 @@ ok("overall XP of the days so far never drops (the search depends on it)", () =>
     }
   }
 });
+
+ok("a change on the last day is seen, and so is a change before it", () => {
+  const day = (date, n) => Array.from({ length: n }, (_, i) => ({ date, activity: "quran", amount: 2, id: `${date}${i}` }));
+  const first = day("2026-01-01", 1), later = day("2026-01-05", 40);
+  const before = A.overallLevelDates(first).length;
+  const all = [...A.overallLevelDates([...first, ...later])];
+  assert.ok(all.length > before && all.at(-1) === "2026-01-05");
+  assert.strictEqual(A.overallLevelDates(first).length, before);
+  assert.ok([...A.overallLevelDates([...day("2026-01-02", 40), ...later])].includes("2026-01-02"));
+});
