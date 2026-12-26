@@ -11,7 +11,9 @@ const IslesApp = (() => {
   const BRANCH_IDS = new Set(BRANCHES.map(b => b.id)), TABS = ["home", "planner", "more"];
 
   const state = { tab: "home", branch: null, part: null, week: false, view: "day", dayAt: null, asking: null, night: null }; // part and dayAt: null is now
-  let model = null, world = null, lamp = null, undo = null, drawnAt = "";
+  let model = null, world = null, lamp = null, undo = null, drawnAt = "", just = null, backTo = "#home"; // just: the id of what was ticked, for the one drawing after it
+
+  const SKY = IslesSky.create({ calm: isCalm });
 
   // ---- Drawing ----
 
@@ -29,7 +31,13 @@ const IslesApp = (() => {
   function buildModel() {
     const events = loadEvents(), today = todayString(), now = Isles.clock(), time = Isles.dayNow(today, now);
     state.night = nightOn(events, today);
-    return { ...state, look: look(), events, today, now, part: state.part ?? time.part, dayAt: state.dayAt ?? today, levels: Isles.levels(events), aside: isWide() && !isShort() };
+    const all = { ...state, look: look(), events, today, now, part: state.part ?? time.part, dayAt: state.dayAt ?? today, levels: Isles.levels(events), aside: isWide() && !isShort(), just, backTo };
+    if (all.look === "lantern" && (state.branch || state.tab === "more")) all.sky = Places.sky(events, today, now);
+    if (all.sky && state.branch) {
+      all.place = Places.of(state.branch, events, today, now);
+      all.place.turned = just === "read" && Scenes.hills(all.place.share) > Scenes.hills(model.place.share);
+    }
+    return all;
   }
   const drawKey = () => { const now = Isles.clock(); return [todayString(), Isles.dayNow(todayString(), now).part, state.tab === "planner" ? now : Math.floor(now / 15)].join(); };
 
@@ -41,17 +49,20 @@ const IslesApp = (() => {
     return key ? `#ui [data-${key}="${CSS.escape(el.dataset[key])}"]` : el.hash ? `#ui a[href="${el.hash}"]` : null;
   }
   let drawnAsking = null; // the question on screen, so a redraw from sync keeps what is typed in it
-  function draw() {
+  function draw(arrive) {
     const field = state.asking && state.asking === drawnAsking ? $("#ui .field input") : null, typing = field === document.activeElement;
     const focus = focusMark(), page = $(".page"), was = page && { css: page.className, top: page.scrollTop };
     model = buildModel();
     drawnAt = drawKey();
     const sky = FARDS[state.branch || state.tab !== "home" ? Isles.dayNow(model.today, model.now).part : model.part].id;
-    Object.assign(root.dataset, { sky, look: model.look, view: state.branch ? "island" : state.tab, side: String(isWide() && (model.look === "tile" || isShort())) });
+    Object.assign(root.dataset, { sky, look: model.look, view: state.branch ? (model.place ? "place" : "island") : state.tab, side: String(isWide() && (model.look === "tile" || isShort())) });
     const ui = $("#ui");
     ui.style.setProperty("--clock", `${-(performance.now() / 1000 % 10)}s`); // the lanterns go on swaying from where they were
     ui.innerHTML = IslesViews.screen(model);
-    $("#world").inert = state.tab !== "home" && !state.branch;
+    $("#world").inert = Boolean($(".page"));
+    world?.cover(Boolean(model.sky));
+    if (model.sky) SKY.show({ days: model.sky.shown, levels: model.levels }, arrive === true);
+    if (model.sky && !state.branch) greetDay();
     if (was && $(".page")?.className === was.css) $(".page").scrollTop = was.top;
     if ($(".cordline")) paintDay();
     if (focus) $(focus)?.focus({ preventScroll: true });
@@ -64,6 +75,22 @@ const IslesApp = (() => {
     $('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--behind").trim();
     world?.setSky(sky, true);
     measure();
+  }
+
+  // The first look at the sky on a new day: yesterday has become a star.
+  const DAYS_KEY = "gamifying-life-sky-days";
+  function greetDay() {
+    const { days } = model.sky;
+    try {
+      const seen = localStorage.getItem(DAYS_KEY);
+      if (seen === String(days)) return;
+      localStorage.setItem(DAYS_KEY, days);
+      if (seen === null || days < Number(seen)) return;
+    } catch {
+      return; // private browsing can block storage: then no greeting
+    }
+    SKY.newDay();
+    say(days === 1 ? "Your first day is a star now." : `Your last day is a star now. That makes ${days}.`);
   }
 
   // Behind the Planner is the day's own sky: each prayer's colour sits at that prayer's row.
@@ -99,9 +126,10 @@ const IslesApp = (() => {
 
   function route() {
     const to = location.hash.slice(1), branch = BRANCH_IDS.has(to) ? to : null;
+    if (branch !== state.branch || !branch) backTo = !branch ? backTo : look() === "lantern" && state.tab === "more" && !state.branch ? "#more" : "#home";
     Object.assign(state, { branch, tab: branch || !TABS.includes(to) ? "home" : to, part: null, week: false, view: "day", dayAt: null, asking: null, night: null });
     hush();
-    draw();
+    draw(true);
     aim();
     if ($(".planner")) toNow();
   }
@@ -156,13 +184,15 @@ const IslesApp = (() => {
   }
 
   // Save one change. words(gain) says what happened; from is what was tapped, for the light that flies off it.
-  function save(step, { branch, up, words, from, prayer }) {
+  function save(step, { branch, up, words, from, prayer, id = null }) {
     const events = loadEvents();
     if (step(events) === events) return draw();
     if (up) send(from, branch);
     const before = model.levels;
     undo = commitWithUndo(step);
+    just = up ? id : null;
     draw();
+    just = null;
     const gain = model.levels[branch].xp - before[branch].xp, risen = settle(before);
     say(`${words}${gain > 0 ? `, ${gain} XP` : ""}. ${risen}`.trim(), { prayer, undo: true });
   }
@@ -171,17 +201,17 @@ const IslesApp = (() => {
     const thing = things().get(id);
     if (!thing || thing.closed) return;
     if (thing.sheet) return open(thing.sheet, thing);
-    save(thing.step, { branch: thing.branch, up: !isDoneMore(thing), words: `${thing.name} ${stepWord(thing)}`, from, prayer: thing.prayer });
+    save(thing.step, { branch: thing.branch, up: !isDoneMore(thing), words: thing.pileFrom ? `The ${thing.name} pile starts ${thing.pileFrom}. Added to your island` : `${thing.name} ${stepWord(thing)}`, from, prayer: thing.prayer, id });
     if (!isDoneMore(thing) && !isCalm()) $(`#ui [data-log="${CSS.escape(id)}"] .hang`)?.animate([{ rotate: "0deg" }, { rotate: "7deg" }, { rotate: "-5deg" }, { rotate: "3deg" }, { rotate: "0deg" }], { duration: 1100, easing: "ease-out" });
   }
-  // Water goes on past its goal; everything else that is full is taken back by a tap.
-  const isDoneMore = thing => (thing.id === "water" ? thing.done >= DIET.water.bonusUpTo : Isles.isFull(thing));
+  // Water and a pile of books go on past their goal; everything else that is full is taken back by a tap.
+  const isDoneMore = thing => (thing.id === "water" ? thing.done >= DIET.water.bonusUpTo : !thing.id.startsWith("pile-") && Isles.isFull(thing));
   const stepWord = thing => (isDoneMore(thing) ? "taken back" : thing.prayer ? "prayed" : thing.of > 1 ? "added" : "done");
   function things() { // everything that can be tapped on this screen, by id
     const { events, today, now, dayAt } = model;
     const list = state.tab === "planner"
       ? [...Isles.dayRows(events, dayAt, now).map(r => r.thing && { ...r.thing, name: r.name }), ...Object.values(Isles.comingUp(events, today)).flat().flatMap(g => g.things), ...Isles.comingUp(events, weekStart(dayAt), 7).next.flatMap(g => g.things)]
-      : state.branch ? Isles.thingsOn(state.branch, events, today, now) : Isles.partOfDay(model.part, events, today, now);
+      : state.branch ? [...(model.place ? Places.taps(state.branch, events, today, now) : []), ...Isles.thingsOn(state.branch, events, today, now)] : Isles.partOfDay(model.part, events, today, now);
     return new Map(list.filter(Boolean).map(t => [t.id, t]));
   }
 
@@ -234,11 +264,11 @@ const IslesApp = (() => {
     if (kind === "page") {
       const page = Number(text), { book } = thing;
       if (!Number.isInteger(page) || !text.trim() || page < 1 || page > book.pages) return wrong(`Type a page from 1 to ${book.pages}`);
-      return answer(list => logSavePage(list, date, book.id, page), { branch: "personal", up: true, words: `Page ${page}`, from: form });
+      return answer(list => logSavePage(list, date, book.id, page), { branch: "personal", up: true, words: `Page ${page}`, from: form, id: "read" });
     }
     const cents = parseCents(text);
     if (cents === null) return wrong("Type an amount, like 8.50");
-    if (kind === "deposit") return answer(list => logAddDeposit(list, date, cents), { branch: "money", up: true, words: `${dollars(cents)} saved`, from: form });
+    if (kind === "deposit") return answer(list => logAddDeposit(list, date, cents), { branch: "money", up: true, words: `${dollars(cents)} saved`, from: form, id: "saving" });
     answer(list => logAddSpend(list, date, cents, category.id, ""), { branch: "money", up: true, words: `${dollars(cents)}, ${category.name.toLowerCase()}`, from: form });
   }
 
@@ -317,6 +347,9 @@ const IslesApp = (() => {
     const tab = event.target.closest(".pages a");
     if (tab && tab.hash === (location.hash || "#home")) return route(); // the tab you are on starts it over
     if (event.target.closest("#stray")) return aim();
+    const star = event.target.closest("[data-fly]"), drawn = event.target.closest(".stage [data-tap]");
+    if (star && !event.metaKey && !event.ctrlKey) { event.preventDefault(); return SKY.fly(star.dataset.fly, () => { location.hash = star.dataset.fly; }); }
+    if (drawn) return tick(drawn.dataset.tap, drawn); // a pile of books in the picture; its button is the name under it
     const button = event.target.closest("#ui button, #say button"), action = button && !button.disabled && Object.keys(ACTIONS).find(name => button.dataset[name] !== undefined);
     if (action) ACTIONS[action](button.dataset[action], button);
   });
@@ -330,7 +363,7 @@ const IslesApp = (() => {
       sliding = setTimeout(saveNight, 900);
     } else if (event.key === "Escape") {
       if (state.asking) close();
-      else if (state.branch) location.hash = "home";
+      else if (state.branch) location.hash = backTo;
     }
   });
 
@@ -353,6 +386,7 @@ const IslesApp = (() => {
       world = IslandWorld.create(stage, { phone: matches("(hover: none), (max-width: 859px)"), calm: isCalm(), onLost: lost, onPick: id => { location.hash = id; }, onMoved: () => { $("#stray").hidden = false; } });
       world.setLayout("tall");
       world.show(IslesLand.plans(model.levels), false);
+      world.cover(Boolean(model.sky));
       world.setSky(root.dataset.sky, false);
       lamp = IslesLand.lamps(world);
       lightLamps();

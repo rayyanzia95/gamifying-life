@@ -105,5 +105,5 @@ const IslesDraw = (() => {
     return { look, tile, bead, blank: plot(0), object, small, string, rows, spot, honeycomb, choices };
   }
 
-  return { kit, icon, esc, HEX, BRANCH_ICON };
+  return { kit, icon, esc, paper, HEX, BRANCH_ICON };
 })();

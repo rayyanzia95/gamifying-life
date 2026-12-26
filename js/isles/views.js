@@ -1,6 +1,7 @@
 // The new looks' screens: Home (this part of the day), a branch's island, a question, the Planner and More. Each is a function of
 // one model object, so nothing here saves or remembers. js/isles/app.js builds the model, puts the HTML on the page and handles taps.
-// model: { look, events, today, now, part, tab, branch, week, view, dayAt, asking, night, levels, aside }.
+// model: { look, events, today, now, part, tab, branch, week, view, dayAt, asking, night, levels, aside }, and for the Lanterns look's own pages
+// (js/isles/view-places.js) also { sky, place, just, backTo }.
 // Buttons say what they do in data attributes (data-log, data-pick, data-part...); links are plain #hashes, so Back works.
 const IslesViews = (() => {
   const { FARDS } = Isles, { icon, esc, BRANCH_ICON } = IslesDraw;
@@ -38,14 +39,14 @@ const IslesViews = (() => {
     return `<div class="mobile ${list.length > 4 ? "five" : ""}">${sunPath(kit, model)}${list.map((t, i) => { const x = (i - (list.length - 1) / 2) * gap, y = 0.4 * Math.sqrt(1 - x * x); return draw(kit, t)(`--x: ${x.toFixed(3)}; --y: ${y.toFixed(3)}; --late: ${(i * -0.9).toFixed(1)}s; `); }).join("")}</div>`;
   }
 
-  // ---- An island: everything in one branch ----
+  // ---- An island: everything in one branch (Tiles; in Lanterns a branch is a place) ----
 
   const AROUND = [[-0.75, 0.433], [0.75, 0.433], [0, 0.866], [-0.75, 1.299], [0.75, 1.299], [0, 1.732], [-1.5, 0.866], [1.5, 0.866]];
+  // What has to be set up before a branch is whole: [page, words].
+  const missing = ({ branch, events }) => (branch === "people" && !peopleList(events).length ? ["people.html", "Add the people you want to keep up with"] : branch === "personal" && !currentBook(events) ? NEW_BOOK : branch === "money" && !currentGoal(events) ? ["money.html", "Set a savings goal"] : null);
   function island(kit, model) {
     const list = Isles.thingsOn(model.branch, model.events, model.today, model.now), tiles = list.map(t => draw(kit, t));
-    const missing = model.branch === "people" && !list.length ? ["people.html", "Add the people you want to keep up with"] : model.branch === "personal" && !currentBook(model.events) ? NEW_BOOK : model.branch === "money" && !currentGoal(model.events) ? ["money.html", "Set a savings goal"] : null;
-    const extra = missing ? `<a class="quiet" href="${missing[0]}">${missing[1]}</a>` : "", sleep = model.branch === "health" ? sleepCord(kit, model.night) : "";
-    if (!kit.tile) return (model.branch === "deen" ? [tiles.slice(0, 5), tiles.slice(5)] : kit.rows(tiles)).filter(r => r.length).map(kit.string).join("") + `<div class="${extra ? "ask" : ""}">${extra}</div>${sleep}`;
+    const first = missing(model), extra = first ? `<a class="quiet" href="${first[0]}">${first[1]}</a>` : "", sleep = model.branch === "health" ? sleepCord(kit, model.night) : "";
     const home = place => `<a class="piece home" href="#home" style="${place}">${kit.blank}<span class="face">${icon("back", 26)}<b>All islands</b></span></a>`;
     const spots = tiles.length === 1 ? [[0, 0], [0, 0.866]] : [[0, 0], ...AROUND];
     return kit.honeycomb([home, ...tiles], spots, "around") + (extra ? `<div class="ask">${extra}</div>` : "") + sleep;
@@ -146,15 +147,15 @@ const IslesViews = (() => {
     return `<div class="page planner at-${model.view}"><header><h1>${title}</h1><p>${line}</p>${steps}<div class="views" role="group" aria-label="View">${views}</div></header><div class="body">${body}${model.view === "day" && model.aside ? `<aside><h2 class="part">Coming up</h2>${comingUp(kit, model)}</aside>` : ""}</div></div>`;
   }
 
-  // ---- More: every branch at a glance, then the other pages ----
+  // ---- More: every branch at a glance, then the other pages (Tiles; in Lanterns it is the sky) ----
 
   const FLOWER = { deen: [0, 0.866], health: [0, 1.732], academics: [0.75, 1.299], money: [0.75, 0.433], people: [0, 0], chores: [-0.75, 0.433], personal: [-0.75, 1.299] };
   const LINKS = [["review.html", "Weekly review", "How last week went, and a note to yourself"], ["study.html", "Study guides", "By exam and course"], ["rewards.html", "Rewards", "What your levels have earned"], ["settings.html", "Settings", "Look, sync and backup"]];
   function more(kit, model) {
     const one = ({ id, name }) => place => { const { level, into, cost } = model.levels[id], share = into / cost; return kit.object({ tag: "a", attrs: `href="#${id}" aria-label="${name}, level ${level}, ${Math.round(share * 100)}% of the way to level ${level + 1}"`, branch: id, level: Math.min(0.97, share), icon: BRANCH_ICON[id], name, note: `Level ${level}`, css: "share" }, place); };
     const order = Object.keys(FLOWER).map(id => BRANCHES.find(b => b.id === id)), all = order.map(one);
-    const branches = kit.tile ? kit.honeycomb(all, Object.values(FLOWER), "flower", 2.72) : kit.string(all.slice(0, 4)) + kit.string(all.slice(4));
-    return `<div class="page overall"><header><h1>Level ${model.levels.overall.level}</h1><p>The fuller a ${kit.tile ? "tile" : "lantern"}, the closer its next level</p></header><div class="branches">${branches}</div><ul class="links">${LINKS.map(([href, name, line]) => `<li><a href="${href}"><b>${name}</b><small>${line}</small></a></li>`).join("")}</ul></div>`;
+    const branches = kit.honeycomb(all, Object.values(FLOWER), "flower", 2.72);
+    return `<div class="page overall"><header><h1>Level ${model.levels.overall.level}</h1><p>The fuller a tile, the closer its next level</p></header><div class="branches">${branches}</div><ul class="links">${LINKS.map(([href, name, line]) => `<li><a href="${href}"><b>${name}</b><small>${line}</small></a></li>`).join("")}</ul></div>`;
   }
 
   // ---- A whole screen ----
@@ -171,13 +172,14 @@ const IslesViews = (() => {
   }
   function header(kit, model) {
     const { branch, levels } = model, own = levels[branch];
-    const [title, line] = !branch ? [FARDS[model.part].name, whenPrayer(model)] : [nameOf(branch), model.week ? `${weekCount(model)} ${kit.tile ? "done" : "lit"} so far this week` : `Level ${own.level}, ${Math.ceil(own.cost - own.into)} XP to level ${own.level + 1}`];
+    const [title, line] = !branch ? [FARDS[model.part].name, whenPrayer(model)] : [nameOf(branch), model.week ? `${weekCount(model)} done so far this week` : `Level ${own.level}, ${Math.ceil(own.cost - own.into)} XP to level ${own.level + 1}`];
     const all = levels.overall.level, side = branch ? `<button type="button" class="swap" data-week>${model.week ? "Today" : "This week"}</button>` : `<a class="level" href="#more" aria-label="Level ${all}, all branches">${kit.tile ? `${IslesDraw.HEX}<b>${all}</b>` : `Level ${all}`}</a>`;
     return `<header class="high">${branch ? `<a class="back" href="#home" aria-label="All islands">${icon("back", 28)}</a>` : ""}<div class="now"><h1>${title}</h1><p>${line}</p></div>${side}</header>`;
   }
   function screen(model) {
-    const kit = IslesDraw.kit(model.look), page = model.tab === "planner" ? planner : model.tab === "more" ? more : null;
-    if (page && !model.branch) return page(kit, model) + (model.asking ? `<div class="low over">${ask(kit, model)}</div>` : "") + tabs(model);
+    const kit = IslesDraw.kit(model.look), own = page => (k, m) => page(k, m, { draw, attrs: thingAttrs, week: weekTable, sleepCord, missing, LINKS }); // a page of the Lanterns look's own
+    const page = model.branch ? !kit.tile && own(PlaceViews.place) : model.tab === "planner" ? planner : model.tab === "more" ? (kit.tile ? more : own(PlaceViews.sky)) : null;
+    if (page) return page(kit, model) + (model.asking ? `<div class="low over">${ask(kit, model)}</div>` : "") + tabs(model);
     return `${header(kit, model)}<div class="low">${model.asking ? ask(kit, model) : !model.branch ? partOfDay(kit, model) : model.week ? weekTable(kit, model) : island(kit, model)}</div>${tabs(model)}`;
   }
 
