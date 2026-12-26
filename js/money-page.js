@@ -20,15 +20,10 @@ function showError(element, message) {
   element.hidden = !message;
 }
 
-// Removes one event equal to `event` (the copy the page was drawn from).
-// JSON.stringify turns both into text, so two separate copies can be compared.
+// Takes one event out (logRemoveEvent) and offers it back.
 function removeEvent(event) {
-  const key = JSON.stringify(event);
-  const index = loadEvents().findIndex(e => JSON.stringify(e) === key);
-  if (index === -1) return;
-  const undo = commitWithUndo(events => events.filter((_, i) => i !== index));
-  render();
-  showUndo("Removed", undo, render);
+  if (!loadEvents().some(e => JSON.stringify(e) === JSON.stringify(event))) return;
+  commitMoney("Removed", events => logRemoveEvent(events, event));
 }
 
 // A list row: text on the left, a small × that removes the event on the right.
@@ -293,18 +288,8 @@ function drawWeek(events, today) {
 
 // ---- Savings: goal and deposits ----
 
-// Editing a goal you haven't reached keeps its start date, so its deposits still count.
-// Once a goal is reached, saving starts a new one from today.
 function saveGoal(cents, name) {
-  const events = loadEvents();
-  const goal = currentGoal(events);
-  if (goal && !goal.reached) {
-    const index = events.findLastIndex(e => e.activity === "savings-goal" && e.date === goal.date);
-    saveEvents(events.map((e, i) => (i === index ? { ...e, name, cents } : e)));
-  } else {
-    saveEvents([...events, { date: todayString(), activity: "savings-goal", name, cents }]);
-  }
-  render();
+  commitMoney(null, events => logSaveGoal(events, cents, name));
 }
 
 function addDeposit(cents) {

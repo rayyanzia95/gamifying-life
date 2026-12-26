@@ -67,3 +67,18 @@ function logSetBudget(events, cents, today = todayString()) {
     ? events.map(e => (e === thisWeeks ? { ...e, cents } : e))
     : [...events, { date: today, activity: "budget", cents }];
 }
+
+// The savings goal. One you haven't reached keeps its start date when it is edited, so its deposits still count;
+// once it is reached, saving starts a new one from today.
+function logSaveGoal(events, cents, name, today = todayString()) {
+  const goal = currentGoal(events);
+  if (!goal || goal.reached) return [...events, { date: today, activity: "savings-goal", name, cents }];
+  const index = events.findLastIndex(e => e.activity === "savings-goal" && e.date === goal.date);
+  return events.map((e, i) => (i === index ? { ...e, name, cents } : e));
+}
+
+// Take one spend or deposit out: the first event equal to this copy of it. Already gone: unchanged.
+function logRemoveEvent(events, event) {
+  const key = JSON.stringify(event), index = events.findIndex(e => JSON.stringify(e) === key);
+  return index === -1 ? events : events.filter((_, i) => i !== index);
+}

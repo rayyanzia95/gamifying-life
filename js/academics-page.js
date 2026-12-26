@@ -24,15 +24,6 @@ function removeBlock(courseId) {
   commitStudy(events => logRemoveBlock(events, todayString(), courseId));
 }
 
-// A day counts toward the streak once it meets the daily goal (4 blocks).
-// Forgiving like Quran: one missed day pauses it, two in a row reset it.
-function studyStreak(events) {
-  const perDay = {};
-  for (const e of events.filter(isStudy)) perDay[e.date] = (perDay[e.date] || 0) + 1;
-  const goalDays = Object.keys(perDay).filter(date => perDay[date] >= ACADEMICS.blocksPerDay);
-  return restStreak("study", new Set(goalDays), events);
-}
-
 // "1 more for today's goal", or "Goal met · +2 bonus" once past it.
 function studyHint(count) {
   const left = ACADEMICS.blocksPerDay - count;

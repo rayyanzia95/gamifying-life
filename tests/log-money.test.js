@@ -13,7 +13,7 @@ const files = ["config.js", "config-academics.js", "prayer-times.js", "scoring.j
   "storage.js", "log-money.js"];
 vm.runInContext(files.map(f => load("js/" + f)).join("\n") +
   `\nfunction todayString() { return "${TODAY}"; }` +
-  "\nthis.api = { parseCents, MAX_SPEND_DOLLARS, logAddSpend, logEditSpend, logToggleNoSpend, logAddDeposit, logSetBudget };", ctx);
+  "\nthis.api = { parseCents, MAX_SPEND_DOLLARS, logAddSpend, logEditSpend, logToggleNoSpend, logAddDeposit, logSetBudget, logSaveGoal, logRemoveEvent, currentGoal };", ctx);
 const A = ctx.api;
 
 ok("parseCents reads dollars as cents", () => {
@@ -84,4 +84,18 @@ ok("no mutation", () => {
   A.logToggleNoSpend(events, TODAY); same_();
   A.logAddDeposit(events, TODAY, 100); same_();
   A.logSetBudget(events, 50); same_();
+});
+
+ok("editing a savings goal keeps its deposits, and a reached one makes way for a new one", () => {
+  const goal = { id: "g", date: "2026-12-01", activity: "savings-goal", name: "Shoes", cents: 5000 }, put = { date: YESTERDAY, activity: "deposit", cents: 3000 };
+  const edited = A.logSaveGoal([goal, put], 4000, "Boots");
+  same(edited, [{ ...goal, name: "Boots", cents: 4000 }, put]);
+  assert.equal(A.currentGoal(edited).saved, 3000);
+  same(A.logSaveGoal([{ ...goal, cents: 3000 }, put], 9000, "Laptop").at(-1), { date: TODAY, activity: "savings-goal", name: "Laptop", cents: 9000 });
+});
+
+ok("removing takes out one of two equal spends, and nothing that is already gone", () => {
+  const spend = { date: TODAY, activity: "spend", cents: 500, category: "food" }, events = [spend, { ...spend }];
+  assert.equal(A.logRemoveEvent(events, { ...spend }).length, 1);
+  assert.strictEqual(A.logRemoveEvent(events, { ...spend, cents: 1 }), events);
 });

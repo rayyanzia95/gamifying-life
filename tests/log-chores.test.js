@@ -13,7 +13,7 @@ const files = ["config.js", "config-academics.js", "prayer-times.js", "scoring.j
   "storage.js", "log-chores.js"];
 vm.runInContext(files.map(f => load("js/" + f)).join("\n") +
   `\nfunction todayString() { return "${TODAY}"; }` +
-  "\nthis.api = { logAddChore, logRemoveChore, choresThisWeek };", ctx);
+  "\nthis.api = { logAddChore, logRemoveChore, choresThisWeek, choreList, logSaveChore, logNewChore, logArchiveChore, logRestoreChore };", ctx);
 const A = ctx.api;
 
 const SUN = "2026-12-06", LAST_WEEK = "2026-12-04";
@@ -70,4 +70,16 @@ ok("a counted chore shows its count and target and is done at the target", () =>
 ok("a fortnightly chore done last week is covered, so it is done", () => {
   const row = A.choresThisWeek([tick("ironing", LAST_WEEK)], TODAY).find(r => r.chore.id === "ironing");
   same([row.done, row.count], [true, 0]);
+});
+
+ok("a chore is renamed in place, added, put away and brought back", () => {
+  ctx.window = { dispatchEvent() {} };
+  const dishes = A.choreList([]).find(c => c.id === "dishes"), names = events => A.choreList(events).map(c => c.name);
+  const renamed = A.logSaveChore([], dishes, { name: " Wash up ", xp: "12", times: "2", everyWeeks: "1", hint: "" });
+  same(A.choreList(renamed).find(c => c.id === "dishes"), { id: "dishes", name: "Wash up", xp: 12, times: 2 });
+  const added = A.logNewChore(renamed, { name: "Water plants" });
+  same(A.choreList(added).at(-1), { id: "water-plants", name: "Water plants", xp: 10 });
+  const away = A.logArchiveChore(added, "dishes");
+  assert.ok(!names(away).includes("Wash up"));
+  assert.ok(names(A.logRestoreChore(away, "dishes")).includes("Wash up"));
 });

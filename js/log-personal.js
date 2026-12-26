@@ -49,3 +49,25 @@ function logRemoveLatest(events, today, activity) {
   const last = events.findLast(e => e.activity === activity && e.date >= week);
   return last ? events.filter(e => e !== last) : events;
 }
+
+// ---- Books ----
+
+const MAX_PAGES = 5000; // anything bigger is a typo
+
+const logAddBook = (events, title, pages, date = todayString()) => [...events, { date, activity: "book", id: "b" + Date.now(), title, pages }];
+
+// Only a book with no pages logged can be removed, so no reading XP is ever lost. Otherwise unchanged.
+const canRemoveBook = (events, bookId) => !events.some(e => isRead(e) && e.book === bookId);
+const logRemoveBook = (events, bookId) => (canRemoveBook(events, bookId) ? events.filter(e => !(e.activity === "book" && e.id === bookId)) : events);
+
+// Pages read on each day, as a Map of date → pages.
+function pagesByDay(events) {
+  return events.filter(isRead).reduce((days, e) => days.set(e.date, (days.get(e.date) ?? 0) + pagesRead(e, events)), new Map());
+}
+
+// The quiet session tick: this week has one or it hasn't.
+const isSessionIn = week => e => e.activity === "session" && e.date >= week;
+function logToggleSession(events, today = todayString()) {
+  const inWeek = isSessionIn(weekStart(today));
+  return events.some(inWeek) ? events.filter(e => !inWeek(e)) : [...events, { date: today, activity: "session" }];
+}

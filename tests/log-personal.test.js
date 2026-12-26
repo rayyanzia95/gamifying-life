@@ -13,7 +13,7 @@ const files = ["config.js", "config-academics.js", "prayer-times.js", "scoring.j
   "storage.js", "log-personal.js"];
 vm.runInContext(files.map(f => load("js/" + f)).join("\n") +
   `\nfunction todayString() { return "${TODAY}"; }` +
-  "\nthis.api = { logToggleJournal, logSavePage, logAddWeekly, logRemoveLatest, currentBook, isFinished, currentPage };", ctx);
+  "\nthis.api = { logToggleJournal, logSavePage, logAddWeekly, logRemoveLatest, currentBook, isFinished, currentPage, logAddBook, logRemoveBook, logToggleSession, pagesByDay };", ctx);
 const A = ctx.api;
 
 const YESTERDAY = "2026-12-08", SUN = "2026-12-06", LAST_WEEK = "2026-12-04";
@@ -79,4 +79,18 @@ ok("writers do not mutate their input", () => {
   A.logToggleJournal(events, TODAY, true); A.logToggleJournal(events, TODAY, false); A.logSavePage(events, TODAY, "b1", 70);
   A.logSavePage(events, TODAY, "b1", 0); A.logAddWeekly(events, TODAY, "alone"); A.logRemoveLatest(events, TODAY, "alone"); A.currentBook(events);
   assert.strictEqual(JSON.stringify(events), before);
+});
+
+ok("a book can be removed until a page of it is logged", () => {
+  const [book] = A.logAddBook([], "Dune", 612), read = { date: TODAY, activity: "read", book: book.id, page: 30 };
+  same(A.logRemoveBook([book], book.id), []);
+  const started = [book, read];
+  assert.strictEqual(A.logRemoveBook(started, book.id), started);
+  assert.equal(A.pagesByDay([book, { ...read, date: "2026-12-08", page: 12 }, read]).get(TODAY), 18);
+});
+
+ok("one quiet session a week, on and off", () => {
+  const on = A.logToggleSession([]);
+  same(on, [{ date: TODAY, activity: "session" }]);
+  same(A.logToggleSession(on), []);
 });

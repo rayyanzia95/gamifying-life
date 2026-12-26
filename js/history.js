@@ -76,7 +76,7 @@ function drawHistory() {
 
 // Only on a branch's own page (not the Planner or Study guides, which borrow Academics' colour).
 function setupHistory() {
-  if (!BRANCHES.some(b => b.page === currentFile())) return;
+  if (typeof currentFile !== "function" || !BRANCHES.some(b => b.page === currentFile())) return;
   const card = Object.assign(document.createElement("section"), { className: "card history-card", id: "history" });
   card.setAttribute("aria-label", "History");
   card.style.setProperty("--hist", `var(--${document.documentElement.dataset.branch})`);

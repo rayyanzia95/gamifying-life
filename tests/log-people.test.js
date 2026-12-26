@@ -13,7 +13,7 @@ const files = ["config.js", "config-academics.js", "prayer-times.js", "scoring.j
   "storage.js", "log-people.js"];
 vm.runInContext(files.map(f => load("js/" + f)).join("\n") +
   `\nfunction todayString() { return "${TODAY}"; }` +
-  "\nthis.api = { logToggleContact, logToggleWished, personDue };", ctx);
+  "\nthis.api = { logToggleContact, logToggleWished, personDue, newNames, logAddPeople, logSetRhythm, logRemovePerson, logAddDate, logRemoveDate, isDateCalled };", ctx);
 const A = ctx.api;
 
 const mom = { id: "p1", date: "2026-10-01", activity: "person", name: "Mom", group: "lahore", rhythm: "weekly" };
@@ -64,4 +64,19 @@ ok("no mutation", () => {
   A.logToggleContact(events, "Mom", "text", TODAY);
   A.logToggleWished(events, { label: "x", on: "2026-12-12" });
   assert.strictEqual(JSON.stringify(events), before);
+});
+
+ok("people are added once each, change rhythm in place, and can be removed", () => {
+  const amina = { id: "a", date: TODAY, activity: "person", name: "Amina", group: "family", rhythm: "weekly" };
+  same(A.newNames(" Zain \n\nzain\nAMINA\nBilal", [amina]), ["Zain", "Bilal"]);
+  same(A.logAddPeople([], ["Zain"], "friends", "monthly"), [{ date: TODAY, activity: "person", name: "Zain", group: "friends", rhythm: "monthly" }]);
+  same(A.logSetRhythm([amina], amina, "monthly"), [{ ...amina, rhythm: "monthly" }]);
+  same(A.logRemovePerson([amina], amina), []);
+});
+
+ok("a date keeps only its month and day, and goes by its name", () => {
+  const events = A.logAddDate([], "Eid lunch", "other", "2027-03-10");
+  same(events, [{ date: TODAY, activity: "people-date", label: "Eid lunch", kind: "other", day: "03-10" }]);
+  assert.ok(events.some(A.isDateCalled(" eid LUNCH ")));
+  same(A.logRemoveDate(events, "Eid lunch"), []);
 });

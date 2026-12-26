@@ -5,9 +5,9 @@ const ok = (name, fn) => { fn(); console.log("ok -", name); };
 const ctx = { todayString: () => "2026-11-14", localStorage: { getItem: () => null, setItem() {} }, window: { dispatchEvent() {} }, Event: function () {} };
 vm.createContext(ctx);
 const storage = load("js/storage.js");
-const editor = load("js/chores-editor.js");
+const writers = load("js/log-chores.js");
 vm.runInContext(load("js/sync-merge.js") + load("js/config.js") + load("js/score-chores.js") + storage.slice(storage.indexOf("function configValue"), storage.indexOf("function dateString")) +
-  editor.slice(0, editor.indexOf("// ---- The editor on the page")) +
+  writers +
   "\nthis.api={mergeDuplicates,configValue,choreListAll,choreList,scoreChore,choreIdFor,choreFromFields,withChoresConfig,CHORES};", ctx);
 vm.runInContext("function weekStart(d){const t=new Date(d+'T12:00Z');t.setUTCDate(t.getUTCDate()-t.getUTCDay());return t.toISOString().slice(0,10)}function shiftDate(d,n){const t=new Date(d+'T12:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}function earlierMatches(events,e,from,m){return events.filter(x=>x!==e&&m(x)&&x.date>=from&&x.date<=e.date&&events.indexOf(x)<events.indexOf(e)).length}", ctx);
 const A = ctx.api;

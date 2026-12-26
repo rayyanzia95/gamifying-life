@@ -26,13 +26,6 @@ function saveSleep(changes) {
   commitHealth("Sleep saved", events => logSaveSleep(events, todayString(), changes));
 }
 
-// Bed and wake streak: a night counts once both times are logged.
-// Forgiving like Quran: one missed night pauses it, two in a row reset it.
-function sleepStreak(events) {
-  const nights = events.filter(e => isSleep(e) && minutesInBed(e) !== null).map(e => e.date);
-  return restStreak("sleep", new Set(nights), events);
-}
-
 // The three goals with ✓ or ✗. Only drawn once a bedtime is in.
 function sleepCheckList(night, events) {
   const checks = sleepChecks(night, events);
@@ -153,12 +146,6 @@ function todayDiet(events) {
 
 function saveDiet(changes) {
   commitHealth("Meal saved", events => logSaveDiet(events, dietDate, changes));
-}
-
-// A day counts once it reaches DIET.streakXp. Forgiving like sleep.
-function dietStreak(events) {
-  const days = events.filter(e => isDiet(e) && scoreDiet(e).core >= DIET.streakXp).map(e => e.date);
-  return restStreak("diet", new Set(days), events);
 }
 
 // Healthy / Okay / Junk buttons for one meal. Tapping the picked one again clears it.

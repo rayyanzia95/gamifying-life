@@ -80,11 +80,26 @@ function restStreak(id, doneDays, events, pausesPerWeek = Infinity) {
 }
 
 // Spend a rest day on yesterday for this streak, or undo the one spent today.
-function toggleRest(streakId) {
-  const events = loadEvents();
-  const today = todayString();
+function logToggleRest(events, streakId, today = todayString()) {
   const spent = events.find(e => isRest(e) && e.streak === streakId && e.date === today);
-  saveEvents(spent
+  return spent
     ? events.filter(e => e !== spent)
-    : [...events, { date: today, activity: "rest", streak: streakId, day: shiftDate(today, -1) }]);
+    : [...events, { date: today, activity: "rest", streak: streakId, day: shiftDate(today, -1) }];
 }
+const toggleRest = streakId => saveEvents(logToggleRest(loadEvents(), streakId));
+
+// ---- What counts as a day, for each streak (Quran's is in quran.js, Dua's in dua.js) ----
+
+const streakDates = events => new Set(events.map(e => e.date));
+
+// A night counts once both times are in, a day of eating once it reaches DIET.streakXp, a day of study at the daily goal.
+const sleepStreak = events => restStreak("sleep", streakDates(events.filter(e => isSleep(e) && minutesInBed(e) !== null)), events);
+const dietStreak = events => restStreak("diet", streakDates(events.filter(e => isDiet(e) && scoreDiet(e).core >= DIET.streakXp)), events);
+function studyStreak(events) {
+  const perDay = {};
+  for (const e of events.filter(isStudy)) perDay[e.date] = (perDay[e.date] || 0) + 1;
+  return restStreak("study", new Set(Object.keys(perDay).filter(date => perDay[date] >= ACADEMICS.blocksPerDay)), events);
+}
+const journalStreak = events => restStreak("journal", streakDates(events.filter(e => e.activity === "journal")), events);
+const readingStreak = events => restStreak("reading",
+  new Set([...pagesByDay(events)].filter(([, pages]) => pages >= PERSONAL.reading.dayPages).map(([date]) => date)), events);

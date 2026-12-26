@@ -3,8 +3,6 @@
 // This week, Books, and the quiet session tick at the bottom.
 // The event shapes are listed in scoring.js under "Personal".
 
-const MAX_PAGES = 5000; // anything bigger is a typo
-
 function heading(text, sub = "") {
   const h2 = document.createElement("h2");
   h2.textContent = text;
@@ -14,11 +12,6 @@ function heading(text, sub = "") {
 
 function mutedLine(text) {
   return Object.assign(document.createElement("p"), { className: "muted money-hint", textContent: text });
-}
-
-function addEvent(event) {
-  saveEvents([...loadEvents(), event]);
-  render();
 }
 
 // "Book one · p. 142 / 320"
@@ -50,12 +43,6 @@ function toggleJournal(checked) {
 
 function savePage(book, page) {
   commitPersonal(events => logSavePage(events, todayString(), book.id, page));
-}
-
-// Pages read on each day, as a Map of date → pages.
-function pagesByDay(events) {
-  return events.filter(isRead).reduce((days, e) =>
-    new Map(days).set(e.date, (days.get(e.date) ?? 0) + pagesRead(e, events)), new Map());
 }
 
 function pageForm(book, page) {
@@ -101,12 +88,11 @@ function drawToday(events) {
   const journalDays = new Set(events.filter(e => e.activity === "journal").map(e => e.date));
   const journalLabel = journalDate === today ? "Journalled today" : "Journalled";
   const journal = makeCheckbox(journalLabel, journalDays.has(journalDate), e => toggleJournal(e.target.checked));
-  journal.append(" ", streakBadge(restStreak("journal", journalDays, events)),
+  journal.append(" ", streakBadge(journalStreak(events)),
     lateTag(events.find(e => e.activity === "journal" && e.date === journalDate)));
   const journalNav = makeDayNav("Journal", journalDate, showJournalDay, "h3");
 
   const byDay = pagesByDay(events);
-  const readDays = new Set([...byDay].filter(([, pages]) => pages >= PERSONAL.reading.dayPages).map(([d]) => d));
   // A book finished today stays here until tomorrow, so a typo in the last page can be fixed.
   const readToday = book => events.some(e => isRead(e) && e.book === book.id && e.date === today);
   const open = books(events).filter(b => !isFinished(events, b) || readToday(b));
@@ -116,7 +102,7 @@ function drawToday(events) {
   const readingHead = document.createElement("h3");
   readingHead.className = "personal-sub";
   readingHead.append(`Reading · ${pagesToday} / ${PERSONAL.reading.dayPages} pages today `,
-    streakBadge(restStreak("reading", readDays, events)));
+    streakBadge(readingStreak(events)));
 
   document.getElementById("today").replaceChildren(
     heading("Today"), journalNav, journal, readingHead,
@@ -180,13 +166,11 @@ function drawWeek(events, parts) {
 // ---- Books: add one, see the finished shelf ----
 
 function addBook(title, pages) {
-  addEvent({ date: todayString(), activity: "book", id: "b" + Date.now(), title, pages });
+  commitPersonal(events => logAddBook(events, title, pages));
 }
 
-// Only a book with no pages logged can be removed, so no reading XP is lost.
 function removeBook(book) {
-  saveEvents(loadEvents().filter(e => !(e.activity === "book" && e.id === book.id)));
-  render();
+  commitPersonal(events => logRemoveBook(events, book.id));
 }
 
 function bookForm() {
@@ -226,7 +210,7 @@ function bookRow(events, book) {
   text.append(Object.assign(document.createElement("b"), { className: "book-title", textContent: book.title }),
     " ", Object.assign(document.createElement("span"), { className: "muted", textContent: pageLabel(book, page) }));
   row.append(text);
-  if (page === 0 && !events.some(e => isRead(e) && e.book === book.id)) {
+  if (page === 0 && canRemoveBook(events, book.id)) {
     const remove = Object.assign(document.createElement("button"), {
       className: "money-remove", type: "button", textContent: "×",
     });
@@ -252,18 +236,10 @@ function drawBooks(events) {
 
 // ---- Quiet session tick ----
 
-function toggleSession(checked) {
-  const week = weekStart(todayString());
-  const events = loadEvents().filter(e => !(e.activity === "session" && e.date >= week));
-  saveEvents(checked ? [...events, { date: todayString(), activity: "session" }] : events);
-  render();
-}
-
 function drawQuiet(events) {
-  const week = weekStart(todayString());
-  const done = events.some(e => e.activity === "session" && e.date >= week);
+  const done = events.some(isSessionIn(weekStart(todayString())));
   document.getElementById("quiet").replaceChildren(
-    makeCheckbox("Session this week", done, e => toggleSession(e.target.checked)));
+    makeCheckbox("Session this week", done, () => commitPersonal(logToggleSession)));
 }
 
 // ---- Top card: current book + this week's counts ----

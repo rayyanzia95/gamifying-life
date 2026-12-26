@@ -31,3 +31,32 @@ function logToggleWished(events, upcoming, today = todayString()) {
 
 // The rule behind the quiet "due" tag: their rhythm has passed since the last contact (isDue).
 const personDue = (events, person, today) => isDue(person, events, today);
+
+// ---- The people and the dates themselves ----
+
+const MAX_NAME_LENGTH = 40;
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+// Names to add from a box with one name per line: trimmed, no blanks, no repeats, none already listed.
+function newNames(text, existing) {
+  const lines = text.split("\n").map(l => l.trim().slice(0, MAX_NAME_LENGTH)).filter(Boolean);
+  return lines.filter((n, i) => !existing.some(p => sameName(p.name, n)) &&
+    lines.findIndex(m => sameName(m, n)) === i);
+}
+
+const logAddPeople = (events, names, group, rhythm, date = todayString()) =>
+  [...events, ...names.map(name => ({ date, activity: "person", name, group, rhythm }))];
+
+// Editing replaces the event but keeps its id (and date), so the change syncs as one person.
+const logSetRhythm = (events, person, rhythm) => events.map(e => (e.id === person.id ? { ...e, rhythm } : e));
+
+// Removing hides them; their past calls and texts keep their XP.
+const logRemovePerson = (events, person) => events.filter(e => e.id !== person.id);
+
+const isDateCalled = label => e => e.activity === "people-date" && sameName(e.label, label);
+
+// day is "2026-12-04" from a date picker; only the month and day are kept, so it comes round every year.
+const logAddDate = (events, label, kind, day, date = todayString()) =>
+  [...events, { date, activity: "people-date", label, kind, day: day.slice(5) }];
+
+const logRemoveDate = (events, label) => events.filter(e => !(e.activity === "people-date" && e.label === label));

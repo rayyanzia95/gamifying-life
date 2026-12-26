@@ -1,6 +1,6 @@
 // People setup (people.html): add several people at once with a contact rhythm,
 // change a rhythm, or remove someone. Person events: see score-people.js.
-// Needs people-page.js helpers (button, errorLine, showError, removeButton, sameName, render).
+// Needs people-page.js helpers (button, errorLine, showError, removeButton, render) and the writers in log-people.js.
 
 let setupOpen = false;
 
@@ -12,13 +12,6 @@ function selectOf(options, value, label) {
   return select;
 }
 
-// Names to add from a box with one name per line: trimmed, no blanks, no repeats, none already listed.
-function newNames(text, existing) {
-  const lines = text.split("\n").map(l => l.trim().slice(0, MAX_NAME_LENGTH)).filter(Boolean);
-  return lines.filter((n, i) => !existing.some(p => sameName(p.name, n)) &&
-    lines.findIndex(m => sameName(m, n)) === i);
-}
-
 function saveSetup(message, change) {
   const undo = commitWithUndo(change);
   showUndo(message, undo, render);
@@ -28,20 +21,16 @@ function saveSetup(message, change) {
 function addPeople(text, group, rhythm, error) {
   const names = newNames(text, peopleList(loadEvents()));
   if (names.length === 0) return showError(error, "Type at least one new name");
-  const date = todayString();
   saveSetup(names.length === 1 ? `Added ${names[0]}` : `Added ${names.length} people`,
-    events => [...events, ...names.map(name => ({ date, activity: "person", name, group, rhythm }))]);
+    events => logAddPeople(events, names, group, rhythm));
 }
 
-// Edit = replace the event, keeping its id (and date), so the change syncs as one person.
 function setRhythm(person, rhythm) {
-  saveSetup(`Rhythm set for ${person.name}`, events =>
-    events.map(e => (e.id === person.id ? { ...e, rhythm } : e)));
+  saveSetup(`Rhythm set for ${person.name}`, events => logSetRhythm(events, person, rhythm));
 }
 
-// Removing hides them; their past calls and texts keep their XP.
 function removePerson(person) {
-  saveSetup(`Removed ${person.name}`, events => events.filter(e => e.id !== person.id));
+  saveSetup(`Removed ${person.name}`, events => logRemovePerson(events, person));
 }
 
 function setupPersonRow(person) {

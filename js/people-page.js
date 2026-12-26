@@ -4,7 +4,6 @@
 // Names and dates are typed in here and saved as events, which sync like any other.
 // The event shapes are listed in scoring.js under "People".
 
-const MAX_NAME_LENGTH = 40;
 const CLOCK_REFRESH_MS = 60 * 1000;
 
 function button(text, onClick, pressed = null) {
@@ -46,10 +45,6 @@ function removeButton(what, onClick) {
   b.setAttribute("aria-label", "Remove " + what);
   b.addEventListener("click", onClick);
   return b;
-}
-
-function sameName(a, b) {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
 // ---- Keep in touch ----
@@ -116,8 +111,7 @@ function toggleWished(upcoming) {
 }
 
 function removeDate(label) {
-  saveEvents(loadEvents().filter(e => !(e.activity === "people-date" && e.label === label)));
-  render();
+  commitPeople(events => logRemoveDate(events, label));
 }
 
 // The date picker gives "2026-12-04"; only the month and day are kept, so it repeats every year.
@@ -125,12 +119,8 @@ function addDate(label, value, kind, error) {
   const clean = label.trim();
   if (!clean) return showError(error, "Say whose or what, like Ammi's birthday");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return showError(error, "Pick the date");
-  const events = loadEvents();
-  if (events.some(e => e.activity === "people-date" && sameName(e.label, clean))) {
-    return showError(error, `${clean} is already there`);
-  }
-  saveEvents([...events, { date: todayString(), activity: "people-date", label: clean, kind, day: value.slice(5) }]);
-  render();
+  if (loadEvents().some(isDateCalled(clean))) return showError(error, `${clean} is already there`);
+  commitPeople(events => logAddDate(events, clean, kind, value));
 }
 
 function dateRow(upcoming, events, today) {
