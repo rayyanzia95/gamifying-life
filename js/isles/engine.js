@@ -90,7 +90,7 @@ const IslandWorld = (() => {
     const moves = [];           // running animations: { start, seconds, step(0..1) }
     const islands = new Map();  // id -> Island
     const dot = softDot();
-    let sky = SKIES.asr, inset = { top: 0, right: 0, bottom: 0, left: 0 }, rect = [0, 0], focus = null, now = 0, running = false, onScreen = false, awakeUntil = 0, trip = null, atHome = true, frames = 0, size = { w: 1, h: 1 };
+    let sky = SKIES.asr, inset = { top: 0, right: 0, bottom: 0, left: 0 }, rect = [0, 0], focus = null, now = 0, running = false, onScreen = false, covered = false, awakeUntil = 0, trip = null, atHome = true, frames = 0, size = { w: 1, h: 1 };
     let stones = null, tall = false, layout = "wide";
 
     // ---- Light and sky ----
@@ -679,7 +679,7 @@ const IslandWorld = (() => {
 
     function wake(ms = calm ? 800 : phone ? PHONE_REST_MS : Infinity) {
       awakeUntil = Math.max(awakeUntil === Infinity ? 0 : awakeUntil, performance.now() + ms);
-      if (running || !onScreen) return;
+      if (running || !onScreen || covered) return;
       running = true;
       requestAnimationFrame(frame);
     }
@@ -716,7 +716,7 @@ const IslandWorld = (() => {
       renderer.render(scene, camera);
       placeLabels();
       onFrame?.();
-      running = onScreen && !document.hidden && (moves.length > 0 || Boolean(trip) || performance.now() < awakeUntil);
+      running = onScreen && !covered && !document.hidden && (moves.length > 0 || Boolean(trip) || performance.now() < awakeUntil);
       if (running) requestAnimationFrame(frame);
     }
 
@@ -737,7 +737,8 @@ const IslandWorld = (() => {
     resize();
     paintSky(sky);
     const add = (id, thing) => { islands.get(id).group.add(thing); renderer.shadowMap.needsUpdate = true; };
-    return { screen, setLayout, show, setSky, flyTo, overview, setInset, resize, wake, flash, add, glow };
+    const cover = yes => { if (covered !== yes) { covered = yes; if (!yes) wake(); } }; // under a page that hides it, nothing needs drawing
+    return { cover, screen, setLayout, show, setSky, flyTo, overview, setInset, resize, wake, flash, add, glow };
   }
 
   return { create };
