@@ -53,11 +53,15 @@ ok("Quran fills to the daily goal and then starts over", () => {
   assert.deepEqual(step("deen", "quran", events), []);
 });
 
-ok("water goes past its goal as a bonus and stops at the limit", () => {
+ok("what counts goes on past its goal, and can be taken back one at a time", () => {
   let events = [];
-  for (let i = 0; i < 12; i++) events = step("health", "water", events);
-  assert.equal(events[0].water, 12);
-  assert.equal(step("health", "water", events)[0].water, 11);
+  for (let i = 0; i < 9; i++) events = step("health", "water", events);
+  assert.equal(events[0].water, 9);
+  const water = Isles.thingsOn("health", events, TODAY, AT).find(t => t.id === "water"), [more, less] = water.more;
+  assert.equal(more.step(events)[0].water, 10);
+  assert.equal(less.step(events)[0].water, 8);
+  const quran = Isles.thingsOn("deen", [{ date: TODAY, activity: "quran", amount: 1 }], TODAY, AT).find(t => t.id === "quran");
+  assert.equal(quran.more[0].step([{ date: TODAY, activity: "quran", amount: 1 }])[0].amount, 1.5);
 });
 
 ok("a meal keeps its rating and a junk one still lights, softer", () => {

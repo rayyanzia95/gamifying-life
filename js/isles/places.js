@@ -28,7 +28,7 @@ const Places = (() => {
 
   // The next exams, each with a book for every block its course has had since the exam's window opened (the same blocks that fight it as a boss).
   // With no exam near, the piles are this week's blocks by course.
-  function academics(events, today) {
+  function academics(events, today, now, view) {
     const ticked = tickedDeadlines(events), add = course => list => logAddBlock(list, today, course), base = { branch: "academics", icon: "study" };
     const exams = nextExams(events, today, 99).filter(isBoss).slice(0, PILES).map(exam => {
       const { hp, left, opens } = bossState(events, exam, ticked), from = today < opens ? dayLabel(opens, { month: "short", day: "numeric" }) : null; // from: studying already counts, but not for this pile
@@ -36,13 +36,15 @@ const Places = (() => {
     });
     const week = events.filter(e => isStudy(e) && thisWeek(today)(e)), count = id => week.filter(e => e.course === id).length;
     const courses = ACADEMICS.courses.toSorted((a, b) => count(b.id) - count(a.id)).slice(0, PILES).map(c => ({ ...base, id: `pile-${c.id}`, name: c.short, title: c.name, when: "this week", of: WEEK_PILE, done: Math.min(WEEK_PILE, count(c.id)), exam: false, step: add(c.id) }));
-    return { piles: exams.length ? exams : courses, exams: exams.length, term: term(events, today) };
+    return { piles: exams.length ? exams : courses, exams: exams.length, term: term(events, today, view) };
   }
-  // This term's island: one tile for each block, in the order they were done.
-  function term(events, today) {
-    const { name, from, to } = studyTerm(today), blocks = events.filter(e => isStudy(e) && e.date >= from && e.date <= to).toSorted((a, b) => a.date.localeCompare(b.date));
-    const ids = [...new Set([...ACADEMICS.courses.map(c => c.id), ...blocks.map(b => b.course)])], hours = id => blocks.filter(b => b.course === id).length * ACADEMICS.blockMinutes / 60;
-    return { name, tiles: blocks.map(b => ids.indexOf(b.course)), courses: ids.map(id => ({ id, name: courseShort(id), hours: hours(id) })) };
+  // A term's island: one tile for each block, in the order they were done. view: { term, until, recent }, all optional: another term's id,
+  // how far through it to look, and whether to pick out the last seven days of that.
+  function term(events, today, view = {}) {
+    const terms = studyTerms(events, today), at = Math.max(0, terms.findIndex(t => t.id === (view.term ?? studyTerm(today).id))), { name, from, to } = terms[at], end = today < to ? today : to, until = view.until ?? end; blocks = events.filter(e => isStudy(e) && e.date >= from && e.date <= to).toSorted((a, b) => a.date.localeCompare(b.date));
+    const ids = [...new Set([...ACADEMICS.courses.map(c => c.id), ...blocks.map(b => b.course)])], hours = id => blocks.filter(b => b.course === id && b.date <= until).length * ACADEMICS.blockMinutes / 60;
+    return { name, from, end, until, before: terms[at - 1]?.id ?? null, after: terms[at + 1]?.id ?? null, shown: blocks.filter(b => b.date <= until).length, old: view.recent ? blocks.filter(b => b.date < shiftDate(until, -6)).length : 0,
+      tiles: blocks.map(b => ids.indexOf(b.course)), courses: ids.map(id => ({ id, name: courseShort(id), hours: hours(id) })) };
   }
 
   function money(events, today) {
@@ -81,7 +83,7 @@ const Places = (() => {
   }
 
   const BY_BRANCH = { deen, health, academics, money, people, chores, personal };
-  const of = (branch, events, today, now) => BY_BRANCH[branch](events, today, now);
+  const of = (branch, events, today, now, view) => BY_BRANCH[branch](events, today, now, view);
   // What can be tapped in the picture itself, beside the branch's lanterns.
   function taps(branch, events, today) {
     if (branch === "chores") return chores(events, today).rooms;

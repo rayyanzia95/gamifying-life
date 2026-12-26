@@ -40,6 +40,9 @@ const IslesDraw = (() => {
     journal: '<path d="M6 3h8.5L19 7.5V21H6zM9.5 12h6M9.5 16h6"/>',
     read: '<path d="M6 3.5h12.5v17H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM4 18.5a2 2 0 0 1 2-2h12.5M12 3.5v6l2-1.5 2 1.5v-6"/>',
     alone: '<path d="M12 21v-9.5M12 17l3.2-2.6M12 14.8a5.8 5.8 0 1 1 0-11.6 5.8 5.8 0 0 1 0 11.6z"/>',
+    hands: '<path d="M11 21V9.5L8.7 4.7a1.5 1.5 0 0 0-2.8 1.1L7 10l-3 3.5V21M13 21V9.5l2.3-4.8a1.5 1.5 0 0 1 2.8 1.1L17 10l3 3.5V21"/>',
+    moon: '<path d="M19.8 14.6A8.2 8.2 0 1 1 9.9 4.1a6.6 6.6 0 0 0 9.9 10.5z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
   };
   const BRANCH_ICON = { deen: "prayer", health: "workout", academics: "quran", money: "saving", people: "family", chores: "laundry", personal: "read" };
@@ -96,6 +99,7 @@ const IslesDraw = (() => {
     const honeycomb = (list, spots, css, tall) => `<div class="fan ${css}" style="--tall: ${tall ?? 0.99 + Math.max(...spots.slice(0, list.length).map(s => s[1]))}">${list.map((draw, i) => draw(spot(spots[i]))).join("")}</div>`;
     // Two to six choices, close to the thumb.
     const CHOICES = {
+      1: [[0, 0]],
       2: [[-0.375, 0], [0.375, 0.433]], 3: [[-0.75, 0], [0, 0.433], [0.75, 0]], 4: [[0, 0], [-0.75, 0.433], [0.75, 0.433], [0, 0.866]],
       5: [[-0.75, 0.866], [0.75, 0.866], [0, 0.433], [-0.75, 0], [0.75, 0]], 6: [[-0.75, 0.866], [0, 1.299], [0.75, 0.866], [-0.75, 0], [0, 0.433], [0.75, 0]],
     };

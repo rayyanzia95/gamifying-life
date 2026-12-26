@@ -1,17 +1,15 @@
 // The new looks' screens: Home (this part of the day), a branch's island, a question, the Planner and More. Each is a function of
 // one model object, so nothing here saves or remembers. js/isles/app.js builds the model, puts the HTML on the page and handles taps.
 // model: { look, events, today, now, part, tab, branch, week, view, dayAt, asking, night, levels, aside }, and for the Lanterns look's own pages
-// (js/isles/view-places.js) also { sky, place, just, backTo }.
+// (js/isles/view-places.js) also { sky, place, just, backTo, month, days, folds, playing }.
 // Buttons say what they do in data attributes (data-log, data-pick, data-part...); links are plain #hashes, so Back works.
 const IslesViews = (() => {
   const { FARDS } = Isles, { icon, esc, BRANCH_ICON } = IslesDraw;
   const nameOf = id => BRANCHES.find(b => b.id === id).name;
-  const pageOf = id => BRANCHES.find(b => b.id === id).page;
   const clock = m => clock12(m).slice(0, -3); // "3:42", where am or pm is plain from the place
   const level = thing => Math.min(1, thing.done / thing.of);
   const mark = thing => (Isles.isFull(thing) ? "check" : thing.icon);
   const RATINGS = [["healthy", "Healthy", 1], ["okay", "Okay", 0.7], ["junk", "Junk", 0.42]];
-  const NEW_BOOK = ["personal.html", "Pick a book to read"];
 
   function thingAttrs(thing) {
     const says = `${thing.name}${thing.note ? `, ${thing.note}` : ""}`;
@@ -42,11 +40,12 @@ const IslesViews = (() => {
   // ---- An island: everything in one branch (Tiles; in Lanterns a branch is a place) ----
 
   const AROUND = [[-0.75, 0.433], [0.75, 0.433], [0, 0.866], [-0.75, 1.299], [0.75, 1.299], [0, 1.732], [-1.5, 0.866], [1.5, 0.866]];
-  // What has to be set up before a branch is whole: [page, words].
-  const missing = ({ branch, events }) => (branch === "people" && !peopleList(events).length ? ["people.html", "Add the people you want to keep up with"] : branch === "personal" && !currentBook(events) ? NEW_BOOK : branch === "money" && !currentGoal(events) ? ["money.html", "Set a savings goal"] : null);
+  // What has to be set up before a branch is whole. That is done on the branch's own page.
+  const missing = ({ branch, events }) => (branch === "people" && !peopleList(events).length ? "Add the people you want to keep up with" : branch === "personal" && !currentBook(events) ? "Pick a book to read" : branch === "money" && !currentGoal(events) ? "Set a savings goal" : null);
+  const inFull = (branch, words) => `<a class="quiet" href="#${branch}-full">${words}</a>`;
   function island(kit, model) {
     const list = Isles.thingsOn(model.branch, model.events, model.today, model.now), tiles = list.map(t => draw(kit, t));
-    const first = missing(model), extra = first ? `<a class="quiet" href="${first[0]}">${first[1]}</a>` : "", sleep = model.branch === "health" ? sleepCord(kit, model.night) : "";
+    const first = missing(model), extra = first ? inFull(model.branch, first) : "", sleep = model.branch === "health" ? sleepCord(kit, model.night) : "";
     const home = place => `<a class="piece home" href="#home" style="${place}">${kit.blank}<span class="face">${icon("back", 26)}<b>All islands</b></span></a>`;
     const spots = tiles.length === 1 ? [[0, 0], [0, 0.866]] : [[0, 0], ...AROUND];
     return kit.honeycomb([home, ...tiles], spots, "around") + (extra ? `<div class="ask">${extra}</div>` : "") + sleep;
@@ -59,7 +58,7 @@ const IslesViews = (() => {
     const across = m => (m - night.from) / (night.to - night.from), a = across(night.bed), b = across(night.up);
     const line = Array.from({ length: 25 }, (_, i) => { const x = a + (b - a) * i / 24; return `${(x * 100).toFixed(2)} ${dip(x).toFixed(2)}`; }).join("L");
     const knob = (key, name, m) => `<button type="button" class="knob" role="slider" data-knob="${key}" aria-label="${name}" aria-valuemin="0" aria-valuemax="${night.to - night.from}" aria-valuenow="${m - night.from}" aria-valuetext="${clock12(m)}" style="left: ${(across(m) * 100).toFixed(2)}%; top: ${dip(across(m)).toFixed(1)}px">${kit.bead}<span>${name} ${clock(m)}</span></button>`;
-    const words = night.logged ? `<b>${span(night.up - night.bed)}</b> last night` : `Slept <b>${span(night.up - night.bed)}</b>? <button type="button" class="keep" data-sleep>Save it</button>`;
+    const words = night.logged ? `<b>${span(night.up - night.bed)}</b> in bed` : `Slept <b>${span(night.up - night.bed)}</b>? <button type="button" class="keep" data-sleep>Save it</button>`;
     return `<div class="night ${night.logged ? "" : "guess"}" data-land="health"><p>${words}</p><div class="cordbox"><svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 6Q50 38 100 6"/><path class="asleep" d="M${line}"/></svg>${knob("bed", "Bed", night.bed)}${knob("up", "Up", night.up)}</div></div>`;
   }
 
@@ -74,14 +73,17 @@ const IslesViews = (() => {
   function weekTable(kit, model) {
     const days = weekDays(model.today), cell = (t, d) => { const did = d <= model.today && t.on(model.events, d); return `<td class="${d > model.today ? "ahead" : did ? "on" : ""}">${kit.bead}<span class="sr">${d > model.today ? "to come" : did ? "done" : "not done"}</span></td>`; };
     const head = days.map(d => { const name = dayLabel(d, { weekday: "long" }); return `<th scope="col" ${d === model.today ? 'aria-current="date"' : ""}>${name[0]}<span class="sr">${name.slice(1)}</span></th>`; }).join("");
-    return `<table class="weeks" data-land="${model.branch}"><caption class="sr">${nameOf(model.branch)} this week</caption><thead><tr><td></td>${head}</tr></thead><tbody>${weekRows(model).map(t => `<tr><th scope="row">${esc(t.name)}</th>${days.map(d => cell(t, d)).join("")}</tr>`).join("")}</tbody></table><div class="ask after"><a class="quiet" href="${pageOf(model.branch)}">${nameOf(model.branch)} in full</a></div>`;
+    return `<table class="weeks" data-land="${model.branch}"><caption class="sr">${nameOf(model.branch)} this week</caption><thead><tr><td></td>${head}</tr></thead><tbody>${weekRows(model).map(t => `<tr><th scope="row">${esc(t.name)}</th>${days.map(d => cell(t, d)).join("")}</tr>`).join("")}</tbody></table>${kit.tile ? `<div class="ask after">${inFull(model.branch, `Everything in ${nameOf(model.branch)}`)}</div>` : ""}`;
   }
 
   // ---- A question: how a meal was, what to add to a prayer, how much was spent ----
 
-  // question(asking) → { title, picks: [{ id, name, icon?, branch, level?, shine?, note? }], field?, done, clear? }.
+  // question(asking) → { title, say?, picks: [{ id, name, icon?, branch, level?, shine?, note? }], field? or fields?, save?, done, clear? }.
+  // field is one big number; fields are the lines of a form (js/isles/sheets.js).
   function question(model) {
-    const { kind, thing } = model.asking, { branch } = thing;
+    const { kind, thing, id } = model.asking, { branch } = thing;
+    if (Sheets[kind]) return { picks: [], done: "Never mind", ...Sheets[kind].ask(model, id) };
+    if (kind === "more") return { title: `${thing.name}${thing.note ? `, ${thing.note.replace(" this week", "")}` : ""}`, picks: thing.more.map(p => ({ ...p, icon: p.on ? "check" : p.icon, level: p.on ? 1 : p.on === false ? 0 : undefined })), done: "Done", clear: thing.untick };
     if (kind === "meal") return { title: `How was ${thing.name.toLowerCase()}?`, picks: RATINGS.map(([id, name, shine]) => ({ id, name, shine, branch, level: 1 })), done: "Never mind", clear: thing.rating && "I haven’t eaten yet" };
     if (kind === "prayer") return { title: `${thing.name}, prayed`, picks: Isles.prayerExtras(model.events, thing.prayer.id, thing.date).map(e => ({ ...e, level: level(e), icon: mark(e) })), done: "Done", clear: `Untick ${thing.name}` };
     if (kind === "person") {
@@ -92,16 +94,23 @@ const IslesViews = (() => {
       const none = model.events.some(isNoSpendOn(model.today));
       return { title: "What was it for?", picks: [...MONEY.categories.map(c => ({ id: c.id, name: c.name, branch, icon: c.id })), { id: "none", name: "Nothing today", branch, icon: none ? "check" : "none", level: none ? 1 : 0 }], done: "Never mind" };
     }
-    if (kind === "amount") return { title: `How much for ${model.asking.category.name.toLowerCase()}?`, picks: [], field: { before: "$", mode: "decimal", label: "Dollars", hint: "8.50" }, done: "Never mind" };
+    if (kind === "amount") return { title: `How much for ${model.asking.category.name.toLowerCase()}?`, picks: [], field: { before: "$", mode: "decimal", label: "Dollars", hint: "8.50", note: "What it was, if you like" }, done: "Never mind" };
     if (kind === "deposit") return { title: `How much for ${currentGoal(model.events)?.name ?? "savings"}?`, picks: [], field: { before: "$", mode: "decimal", label: "Dollars", hint: "20" }, done: "Never mind" };
     return { title: `What page of ${thing.book.title}?`, picks: [], field: { before: "", mode: "numeric", label: "Page", hint: String(currentPage(model.events, thing.book.id)) }, done: "Never mind" };
   }
+  function formLine({ name, type, label, value = "", hint = "", options, max = 40 }) {
+    const is = `name="${name}" aria-label="${esc(label)}" placeholder="${esc(hint)}" autocomplete="off"`;
+    if (type === "choice") return `<fieldset><legend>${esc(label)}</legend><div>${options.map(o => `<label><input type="radio" name="${name}" value="${esc(o.id)}" ${o.id === value ? "checked" : ""}>${IslesDraw.kit("lantern").bead}<span>${esc(o.name)}</span></label>`).join("")}</div></fieldset>`;
+    const input = type === "list" ? `<select name="${name}">${options.map(o => `<option value="${esc(o.id)}" ${o.id === value ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select>`
+      : type === "lines" ? `<textarea ${is} rows="3">${esc(value)}</textarea>` : `<input ${is} value="${esc(value)}" ${{ money: 'inputmode="decimal"', number: 'inputmode="numeric"', date: 'type="date"', text: `maxlength="${max}"` }[type]}>`;
+    return `<label class="${type}"><span>${esc(label)}</span>${input}</label>`;
+  }
   function ask(kit, model) {
-    const { title, picks, field, done, clear } = question(model);
+    const { title, say, picks, field, fields, save, done, clear } = question(model);
     const meal = model.asking.kind === "meal", level = p => (meal && kit.tile ? 0 : p.level ?? 0); // a full tile is an empty place, so a meal's answers are drawn as tiles still to take
     const pick = p => place => kit.object({ attrs: `data-pick="${esc(p.id)}" ${p.level === undefined || meal ? "" : `aria-pressed="${p.level >= 1}"`}`, branch: p.branch, level: level(p), icon: p.icon, name: p.name, note: p.note, shine: p.shine, css: meal ? "rate" : "" }, place);
-    const form = field ? `<form class="field" data-form>${field.before ? `<span>${field.before}</span>` : ""}<input name="value" inputmode="${field.mode}" autocomplete="off" aria-label="${field.label}" placeholder="${esc(field.hint)}" enterkeyhint="done"><button type="submit">Save</button></form><p class="wrong" role="alert"></p>` : "";
-    return `<div class="ask" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${form}${picks.length ? kit.choices(picks.map(pick)) : ""}<div class="answers"><button type="button" class="quiet" data-close>${done}</button>${clear ? `<button type="button" class="quiet" data-clear>${esc(clear)}</button>` : ""}</div></div>`;
+    const form = field ? `<form class="field" data-form>${field.before ? `<span>${field.before}</span>` : ""}<input name="value" inputmode="${field.mode}" autocomplete="off" aria-label="${field.label}" placeholder="${esc(field.hint)}" enterkeyhint="done"><button type="submit">Save</button>${field.note ? `<input class="note" name="note" autocomplete="off" maxlength="60" aria-label="${field.note}" placeholder="${field.note}">` : ""}</form><p class="wrong" role="alert"></p>` : fields?.length ? `<form class="sheet" data-form>${fields.map(formLine).join("")}<p class="wrong" role="alert"></p><button type="submit">${save}</button></form>` : "";
+    return `<div class="ask" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${say ? `<p class="say">${esc(say)}</p>` : ""}${form}${picks.length ? kit.choices(picks.map(pick)) : ""}<div class="answers"><button type="button" class="quiet" data-close>${done}</button>${clear ? `<button type="button" class="quiet" data-clear>${esc(clear)}</button>` : ""}</div></div>`;
   }
 
   // ---- The Planner: the same cord, hung down through the day ----
@@ -120,7 +129,7 @@ const IslesViews = (() => {
     if (model.dayAt === model.today && rows.every(r => r.at <= model.now)) out.push(`<li class="nowline" aria-current="time"><time>${clock(model.now)}</time><i></i><span>Now</span></li>`);
     return `<ol class="cordline">${out.join("")}</ol>`;
   }
-  const dueRow = (kit, thing) => `<li><button type="button" class="row due ${Isles.isFull(thing) ? "lit" : ""} ${thing.exam ? "exam" : ""}" data-land="academics" ${thingAttrs(thing)}>${kit.small("academics", level(thing), thing.icon)}<span class="what"><b>${esc(thing.name)}</b><small>${esc(ACADEMICS.courses.find(c => c.id === thing.deadline.course)?.name ?? "")}, ${esc(thing.note)}</small></span></button></li>`;
+  const dueRow = (kit, thing) => `<li><button type="button" class="row due ${Isles.isFull(thing) ? "lit" : ""} ${thing.exam ? "exam" : ""}" data-land="academics" ${thingAttrs(thing)}>${kit.small("academics", level(thing), thing.icon)}<span class="what"><b>${esc(thing.name)}</b><small>${esc(ACADEMICS.courses.find(c => c.id === thing.deadline.course)?.name ?? "")}, ${esc(thing.note)}</small>${thing.deadline.note ? `<small>${esc(thing.deadline.note)}</small>` : ""}</span></button></li>`;
   const dueDays = (kit, model, groups) => groups.map(({ date, things }) => {
     const days = daysBetween(model.today, date), name = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days > 1 && days < 7 ? dayLabel(date, { weekday: "long" }) : dayLabel(date, { month: "long", day: "numeric" });
     return `<section><h2>${name}<span>${Math.abs(days) < 7 && days >= 0 ? dayLabel(date, { month: "short", day: "numeric" }) : dayLabel(date, { weekday: "long" })}</span></h2><ul>${things.map(t => dueRow(kit, t)).join("")}</ul></section>`;
@@ -177,7 +186,7 @@ const IslesViews = (() => {
     return `<header class="high">${branch ? `<a class="back" href="#home" aria-label="All islands">${icon("back", 28)}</a>` : ""}<div class="now"><h1>${title}</h1><p>${line}</p></div>${side}</header>`;
   }
   function screen(model) {
-    const kit = IslesDraw.kit(model.look), own = page => (k, m) => page(k, m, { draw, attrs: thingAttrs, week: weekTable, sleepCord, missing, LINKS }); // a page of the Lanterns look's own
+    const kit = IslesDraw.kit(model.look), own = page => (k, m) => page(k, m, { draw, attrs: thingAttrs, week: weekTable, sleepCord, dueRow, LINKS }); // a page of the Lanterns look's own
     const page = model.branch ? !kit.tile && own(PlaceViews.place) : model.tab === "planner" ? planner : model.tab === "more" ? (kit.tile ? more : own(PlaceViews.sky)) : null;
     if (page) return page(kit, model) + (model.asking ? `<div class="low over">${ask(kit, model)}</div>` : "") + tabs(model);
     return `${header(kit, model)}<div class="low">${model.asking ? ask(kit, model) : !model.branch ? partOfDay(kit, model) : model.week ? weekTable(kit, model) : island(kit, model)}</div>${tabs(model)}`;

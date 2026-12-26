@@ -1,25 +1,27 @@
 // The Lanterns look's own pages: the sky (More) and a place for each branch. Like js/isles/views.js, which calls these, each is a function
 // of the model and keeps nothing. model.place is what js/isles/places.js worked out; model.just is the id of the thing ticked this moment.
-// help: the pieces of views.js they share, { draw, attrs, week, sleepCord, missing, LINKS }.
+// What comes below the picture is in js/isles/view-details.js.
+// help: the pieces of views.js they share, { draw, attrs, week, sleepCord, dueRow, LINKS }.
 const PlaceViews = (() => {
   const { icon, esc } = IslesDraw;
   const nameOf = id => BRANCHES.find(b => b.id === id).name;
   const whole = cents => (cents % 100 ? dollars(cents) : `$${cents / 100}`); // "$300"
   const list = names => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]);
-  const section = (title, body, css = "") => `<section class="sec ${css}"><h2>${title}</h2>${body}</section>`;
-  const under = (title, words) => `<div class="under"><h2>${title}</h2><p>${words}</p></div>`;
+  const { askFor } = DetailViews;
+  const under = (title, words, more = "") => `<div class="under"><h2>${title}</h2><p>${words}</p>${more ? `<div class="quiets">${more}</div>` : ""}</div>`;
   const shortName = name => name.split(" ").map((word, i) => (i > 0 && word.length > 7 ? `${word[0]}.` : word)).join(" ");
 
   // ---- The picture and the words under it ----
 
   const PICTURE = {
-    deen: ({ place, scene }) => {
-      const { juz, of } = place;
-      return Scenes.deen(place, scene) + under(juz >= of ? "Full moon" : juz ? `Juz ${juz} of ${of}` : "New moon", `The moon grows as you go through the Quran, and it’s full at Juz ${of}. The windows below it are today’s prayers.`);
+    deen: ({ place, scene, events, today }) => {
+      const { juz, of } = place, { next, completed, daysLeft, pace } = Details.quran(events, today);
+      return Scenes.deen(place, scene) + under(juz >= of ? "Full moon" : juz ? `Juz ${juz} of ${of}` : "New moon", `The moon grows as you go through the Quran, and it’s full at Juz ${of}. The windows below it are today’s prayers. ${completed ? `You’ve been through it ${completed === 1 ? "once" : `${completed} times`} already. ` : ""}Next is ${next}${daysLeft > 0 ? `, with ${daysLeft} days to Ramadan${pace ? `: ${pace}` : ""}` : ""}.`);
     },
-    health: ({ place, scene }) => {
-      const { holds, of, climbed } = place;
-      return Scenes.health(place, scene) + under(holds >= of ? "You’re at the top" : holds ? `${holds} of ${of} holds` : "At the foot of the cliff", holds >= of ? "The next workout starts a new cliff." : `Each workout is one hold, and a gap never costs you one. ${climbed ? `You’ve climbed ${climbed} cliff${climbed > 1 ? "s" : ""} before this.` : "The valley drops away as you climb."}`);
+    health: ({ place, scene, events, today }) => {
+      const { holds, of, climbed } = place, { count } = exerciseWeek(events, weekStart(today)), left = EXERCISE.perWeek - count, days = 7 - daysBetween(weekStart(today), today);
+      const week = left > 0 ? ` ${left} more workout${left > 1 ? "s" : ""} this week, and ${days === 1 ? "today is the last day" : `${days} days left`}.` : left < 0 ? ` ${-left} more than you aimed for this week.` : " That’s your week’s workouts done.";
+      return Scenes.health(place, scene) + under(holds >= of ? "You’re at the top" : holds ? `${holds} of ${of} holds` : "At the foot of the cliff", holds >= of ? "The next workout starts a new cliff." : `Each workout is one hold, and a gap never costs you one. ${climbed ? `You’ve climbed ${climbed} cliff${climbed > 1 ? "s" : ""} before this.` : "The valley drops away as you climb."}${week}`);
     },
     academics: ({ place, scene }) => {
       const { piles, exams } = place;
@@ -28,39 +30,28 @@ const PlaceViews = (() => {
     },
     money: ({ place, scene }) => {
       const { goal, share } = place;
-      return Scenes.money(place, scene) + (goal ? under(share >= 1 ? "The jar is full" : `${whole(goal.saved)} of ${whole(goal.cents)}`, `For ${esc(goal.name)}. ${share >= 1 ? "You’ve saved all of it." : "The jar fills as you save."}`) : under("An empty jar", "It fills as you save, once there is something to save for."));
+      return Scenes.money(place, scene) + (goal ? under(share >= 1 ? "The jar is full" : `${whole(goal.saved)} of ${whole(goal.cents)}`, `For ${esc(goal.name)}. ${share >= 1 ? "You’ve saved all of it." : "The jar fills as you save."}`, askFor("goal", share >= 1 ? "Start a new goal" : "Change the goal")) : under("An empty jar", "It fills as you save, once there is something to save for.", askFor("goal", "Set a savings goal")));
     },
     people: ({ place, scene }, { attrs }) => {
       const button = t => `<button type="button" class="${t.lit ? "lit" : ""}" ${attrs({ ...t, done: 0, note: t.lit ? "talked to this week" : t.note })}><span ${t.name.split(" ").some(word => word.length > 8) ? 'class="long"' : ""}>${esc(shortName(t.name))}</span></button>`;
       const windows = ({ windows: all }) => all.map(button).join("") + "<i></i>".repeat(Math.max(4, all.length + all.length % 2) - all.length);
       return Scenes.people(place, { ...scene, windows }) + under(`It’s ${clock12(place.at)} in ${PEOPLE.home.name}`, `${place.awake ? "A good time to call." : "Not a good time to call, so a text may be better."} A window lights when you talk to someone, and stays lit until Sunday.`);
     },
-    chores: ({ place, scene, today }, { attrs }) => {
-      const { rooms, done } = place, day = shortWeekday(today), usual = rooms.filter(r => r.hint === day && !Isles.isFull(r)).map(r => esc(r.name));
+    chores: ({ place, scene, today, events }, { attrs }) => {
+      const { rooms, done } = place, { now, goal } = Details.xp("chores", events, today), day = shortWeekday(today), usual = rooms.filter(r => r.hint === day && !Isles.isFull(r)).map(r => esc(r.name));
       const button = (r, css) => `<button type="button" ${attrs(r)} style="${css}"><span class="${r.name.length > 11 ? "long" : ""}">${esc(r.name)}${r.of > 1 ? ` <small>${r.done} of ${r.of}</small>` : ""}</span></button>`;
-      return HouseScene.house(place, { ...scene, button }) + under(done === rooms.length ? "Every room is done" : `${done} of ${rooms.length} rooms done`, `Tap a room when its chore is done and the light comes on. ${usual.length ? `${list(usual)} ${usual.length > 1 ? "are" : "is"} usually today.` : "They start again on Sunday."}`);
+      return HouseScene.house(place, { ...scene, button }) + under(done === rooms.length ? "Every room is done" : `${done} of ${rooms.length} rooms done`, `Tap a room when its chore is done and the light comes on. ${usual.length ? `${list(usual)} ${usual.length > 1 ? "are" : "is"} usually today.` : "They start again on Sunday."} ${now} of ${goal} XP this week.`);
     },
     personal: ({ place, scene }) => {
       const { book, page, pages, share } = place;
-      return Scenes.personal(place, scene) + (book ? under(share >= 1 ? "Finished" : `Page ${page} of ${pages}`, `${esc(book)}. ${share >= 1 ? "The whole scene is standing and the sun is up." : "More of the scene stands up as you read, and the sun comes up on the last page."}`) : under("No book open", "Pick one, and the scene in it stands up as you read."));
+      return Scenes.personal(place, scene) + (book ? under(share >= 1 ? "Finished" : `Page ${page} of ${pages}`, `${esc(book)}. ${share >= 1 ? "The whole scene is standing and the sun is up." : "More of the scene stands up as you read, and the sun comes up on the last page."}`) : under("No book open", "Pick one, and the scene in it stands up as you read.", askFor("new-book", "Pick a book to read")));
     },
   };
 
-  // ---- What else belongs to one branch only ----
-
-  const MORE = {
-    academics: ({ place, just }) => StudyScene.island(place.term, Boolean(just?.startsWith("pile-") || just?.startsWith("study-"))),
-    money: ({ place: { lines, spent, left } }) => (lines.length ? section("This week’s receipt", `<div class="curl"><ul class="receipt">${lines.map(l => `<li><span>${l.name}</span><span>${(l.cents / 100).toFixed(2)}</span></li>`).join("")}<li><span>${left === null ? "Spent" : "Left for the week"}</span><span>${((left ?? spent) / 100).toFixed(2)}</span></li></ul></div>`) : ""),
-    people: ({ place: { wishes } }, { attrs, kit }) => (wishes.length ? section("Coming up", `<ul class="rows">${wishes.map(t => `<li><button type="button" class="row due ${Isles.isFull(t) ? "lit" : ""}" data-land="people" ${attrs(t)}>${kit.small("people", t.done, "gift")}<span class="what"><b>${esc(t.name)}</b><small>${esc(t.note)}</small></span></button></li>`).join("")}</ul>`) : ""),
-  };
-
   function place(kit, model, help) {
-    const { branch } = model, own = model.levels[branch], extra = help.missing(model);
-    const shown = { ...model, scene: { just: model.just, lit: model.sky.lit[branch] } }, inPicture = ["people", "chores"].includes(branch); // there the picture has a button for each
-    const tiles = inPicture ? [] : Isles.thingsOn(branch, model.events, model.today, model.now).map(t => help.draw(kit, t)), strings = branch === "deen" ? [tiles.slice(0, 5), tiles.slice(5)] : kit.rows(tiles);
-    const today = tiles.length ? section("Today", strings.map(kit.string).join("") + (branch === "health" ? help.sleepCord(kit, model.night) : ""), "strings") : "";
+    const { branch } = model, own = model.levels[branch], shown = { ...model, scene: { just: model.just, lit: model.sky.lit[branch] } };
     return `<div class="page place at-${branch}" data-land="${branch}"><header class="sub"><a class="back" href="${model.backTo}" aria-label="Back">${icon("back", 28)}</a><div class="words"><h1>${nameOf(branch)}</h1><p>Level ${own.level}, ${Math.ceil(own.cost - own.into)} XP to level ${own.level + 1}</p></div>${IslesSky.figure(branch, own)}</header>
-      <div class="two"><div>${PICTURE[branch](shown, help)}${extra ? `<div class="ask extra"><a class="quiet" href="${extra[0]}">${extra[1]}</a></div>` : ""}</div><div>${today}${MORE[branch]?.(shown, { ...help, kit }) ?? ""}${branch === "people" && !model.place.of ? "" : section("This week", help.week(kit, model))}</div></div></div>`;
+      <div class="two"><div class="picture">${PICTURE[branch](shown, help)}</div><div class="now-part">${DetailViews.now(kit, model, help)}</div><div class="before-part">${DetailViews.before(kit, model, help)}</div></div></div>`;
   }
 
   // ---- The sky, with today's lanterns hanging in it ----

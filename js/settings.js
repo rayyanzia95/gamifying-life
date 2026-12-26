@@ -426,7 +426,7 @@ function pageInLook(page) {
 
 // The way back: the classic page for a place on islands.html ("#deen" → "deen.html"), for when the look is Classic.
 function classicPage(hash) {
-  const page = `${hash.slice(1)}.html`;
+  const page = `${hash.slice(1).replace(/-full$/, "")}.html`;
   return ISLANDS_PAGES.includes(page) ? page : "index.html";
 }
 

@@ -4,7 +4,8 @@
 // A thing is { id, branch, name, icon, of, done, note, closed, step, on, sheet?, shine?, gold? }:
 //   done of `of` says how full it is; step(events) is what a tap saves; on(events, date) says whether a day had it (the week view);
 //   label is a shorter name for the button, when there is one;
-//   sheet names a question to ask instead of saving at once ("meal", "prayer", "spend"...); closed means its time hasn't come.
+//   sheet names a question to ask instead of saving at once ("meal", "prayer", "spend"...); closed means its time hasn't come;
+//   more is what can still be changed once it is full, [{ id, name, icon, step }]: a tap then asks which, instead of taking it back.
 // Needs config*.js, scoring + score-*.js, storage.js, sun.js, prayer-calc.js, quran.js, dua.js, log-*.js, schedule.js.
 const Isles = {};
 
@@ -25,6 +26,7 @@ const Isles = {};
   const shortName = name => name.split(" ").map((word, i) => (i > 0 && word.length > 9 ? `${word[0]}.` : word)).join(" "); // "Muhammad Abdurrahman" → "Muhammad A.", to fit a tile
   const curly = text => text.replace(/'/g, "’");
   const prayerTimes = date => FARDS.map(p => prayerOpensAt(p.id, date)); // minutes after midnight
+  const upDown = (branch, add, take, words = ["One more", "One less"]) => [{ id: "up", name: words[0], icon: "plus", branch, step: add }, { id: "down", name: words[1], icon: "minus", branch, step: take }];
   const courseIcon = id => (COURSE_ICONS.includes(id) ? id : "study");
 
   // ---- Deen ----
@@ -33,19 +35,23 @@ const Isles = {};
     const main = mainSet(prayer), event = findPrayerEvent(events, prayer.id, main.id, date), opens = prayerOpensAt(prayer.id, date);
     const closed = !event && !prayerOpen(prayer.id, date, now);
     return {
-      id: prayer.id, branch: "deen", name: prayer.name, icon: "prayer", of: 1, done: event ? 1 : 0, closed, opens, prayer, date,
-      note: closed ? clock12(opens) : event?.masjid ? "masjid" : event?.jamaah ? "jama’ah" : event?.onTime ? "on time" : "",
+      id: prayer.id, branch: "deen", name: prayer.name, icon: prayer.bonus ? "moon" : "prayer", of: 1, done: event ? 1 : 0, closed, opens, prayer, date,
+      note: closed ? clock12(opens) : main.type === "tahajjud" ? (event?.dua ? "with dua" : "") : event?.masjid ? "masjid" : event?.jamaah ? "jama’ah" : event?.onTime ? "on time" : "",
       gold: Boolean(event?.masjid), sheet: event ? "prayer" : null,
       step: list => logTogglePrayer(list, prayer.id, main.id, date),
       on: (list, day) => Boolean(findPrayerEvent(list, prayer.id, main.id, day)),
     };
   }
 
-  // What can be added to a prayer once it is ticked: on time, jama'ah, the masjid, and its sunnah and witr.
+  // What can be added to a prayer once it is ticked: on time, jama'ah, the masjid, and its sunnah and witr. For tahajjud, the dua in it.
   function prayerExtras(events, prayerId, date) {
     const prayer = PRAYERS.find(p => p.id === prayerId), main = mainSet(prayer), event = findPrayerEvent(events, prayerId, main.id, date);
     if (!event) return [];
     const flag = (id, name, change) => ({ id, name, icon: id, of: 1, done: event[id] ? 1 : 0, note: "", branch: "deen", step: change });
+    if (main.type === "tahajjud") {
+      return [{ ...flag("dua", "Dua", list => logToggleDua(list, prayerId, main.id, date)), icon: "hands" },
+        ...(event.dua ? [{ ...flag("long", "Ten minutes", list => logToggleFlag(list, prayerId, main.id, date, "long")), icon: "onTime" }] : [])];
+    }
     const flags = [
       flag("onTime", "On time", list => logToggleOnTime(list, prayerId, main.id, date)),
       flag("jamaah", "Jama’ah", list => logToggleJamaah(list, prayerId, main.id, date)),
@@ -69,6 +75,7 @@ const Isles = {};
     const quran = {
       id: "quran", branch: "deen", name: "Quran", icon: "quran", of: goal / QURAN.step, done: juz / QURAN.step, note: juz ? `${juz} juz` : juzLabel(nextJuz(events)),
       step: list => logSetTodayAmount(list, "quran", juz >= goal ? 0 : juz + QURAN.step), on: (list, day) => onceOf(list, day, isRevision),
+      more: upDown("deen", list => logSetTodayAmount(list, "quran", Math.min(QURAN.total, juz + QURAN.step)), list => logSetTodayAmount(list, "quran", juz - QURAN.step), ["Half more", "Half less"]),
     };
     return [...FARDS.map(p => prayerThing(events, p, date, now)), ...adhkar, quran];
   }
@@ -76,18 +83,20 @@ const Isles = {};
   // ---- Health ----
 
   function health(events, date) {
-    const day = dietOn(events, date) ?? {}, week = weekStart(date), { glasses, bonusUpTo } = DIET.water, water = day.water ?? 0;
+    const day = dietOn(events, date) ?? {}, week = weekStart(date), { glasses } = DIET.water, water = day.water ?? 0;
     const meals = DIET.meals.map(({ id, name }) => ({
-      id, branch: "health", name, icon: id, of: 1, done: day[id] ? 1 : 0, note: day[id] ?? "", shine: MEAL_SHINE[day[id]] ?? 1, sheet: "meal", rating: day[id] ?? null,
+      id, branch: "health", name, icon: id, of: 1, done: day[id] ? 1 : 0, note: day[id] ?? "", shine: MEAL_SHINE[day[id]] ?? 1, sheet: "meal", rating: day[id] ?? null, date,
       on: (list, d) => Boolean(dietOn(list, d)?.[id]),
     }));
     const sessions = events.filter(e => isExercise(e) && e.date >= week && e.date < shiftDate(week, 7)), today = sessions.some(e => e.date === date);
     return [
       ...meals,
       { id: "workout", branch: "health", name: "Workout", icon: "workout", of: 1, done: today ? 1 : Math.min(sessions.length / EXERCISE.perWeek, 1), note: ofWeek(sessions.length, EXERCISE.perWeek),
-        step: list => (today ? logRemoveSession(list, date) : logAddSession(list, date)), on: (list, d) => onceOf(list, d, isExercise) },
+        step: list => (today ? logRemoveSession(list, date) : logAddSession(list, date)), on: (list, d) => onceOf(list, d, isExercise),
+        more: upDown("health", list => logAddSession(list, date), list => logRemoveSession(list, date)) },
       { id: "water", branch: "health", name: "Water", icon: "water", of: glasses, done: water, note: `${water} of ${glasses}`,
-        step: list => logStepWater(list, date, water >= bonusUpTo ? -1 : 1), on: (list, d) => (dietOn(list, d)?.water ?? 0) >= glasses },
+        step: list => logStepWater(list, date, 1), on: (list, d) => (dietOn(list, d)?.water ?? 0) >= glasses,
+        more: upDown("health", list => logStepWater(list, date, 1), list => logStepWater(list, date, -1)) },
       { id: "creatine", branch: "health", name: "Creatine", icon: "creatine", of: 1, done: day.creatine ? 1 : 0, note: "",
         step: list => logSaveDiet(list, date, { creatine: day.creatine ? undefined : true }), on: (list, d) => Boolean(dietOn(list, d)?.creatine) },
     ];
@@ -111,7 +120,8 @@ const Isles = {};
       const blocks = planned.filter(b => b.course === id).reduce((sum, b) => sum + blockCount(b), 0), made = events.filter(e => isStudy(e) && e.course === id && e.date === date).length;
       return { id: `study-${id}`, branch: "academics", name, icon: courseIcon(id), planned: blocks > 0, of: blocks || 1, done: made,
         note: blocks ? `${made * hour} of ${blocks * hour} h` : made ? `${made * hour} h` : "",
-        step: list => (blocks && made >= blocks ? logRemoveBlock(list, date, id) : logAddBlock(list, date, id)), on: (list, d) => onceOf(list, d, e => isStudy(e) && e.course === id) };
+        step: list => (blocks && made >= blocks ? logRemoveBlock(list, date, id) : logAddBlock(list, date, id)), on: (list, d) => onceOf(list, d, e => isStudy(e) && e.course === id),
+        more: upDown("academics", list => logAddBlock(list, date, id), list => logRemoveBlock(list, date, id), ["Half hour more", "Half hour less"]) };
     });
     const due = deadlinesBetween(date, shiftDate(date, 1)).map(d => ({ ...dueThing(d, ticked), name: `${courseShort(d.course)} ${curly(d.title)}` }));
     return [...courses.sort((a, b) => b.planned - a.planned), ...due.slice(0, 3)];
@@ -123,7 +133,7 @@ const Isles = {};
     const week = moneyWeek(events, weekStart(date)), goal = currentGoal(events), logged = events.filter(e => isMoneyLog(e) && e.date === date);
     const spent = sumCents(logged.filter(isSpend)), saved = events.some(e => isDeposit(e) && e.date >= weekStart(date) && e.date <= date);
     return [
-      { id: "spending", branch: "money", name: "Spending", icon: "spending", of: 1, done: logged.length ? 1 : 0, sheet: "spend",
+      { id: "spending", branch: "money", name: "Spending", icon: "spending", of: 1, done: logged.length ? 1 : 0, sheet: "spend", date,
         note: week.budget ? `${dollars(week.left)} left` : logged.length ? (spent ? `${dollars(spent)} today` : "none today") : "", on: (list, d) => onceOf(list, d, isMoneyLog) },
       { id: "saving", branch: "money", name: "Savings", icon: "saving", of: 1, done: saved ? 1 : goal ? Math.min(goal.saved / goal.cents, 1) * 0.99 : 0, sheet: "deposit",
         note: goal ? `${savedPercent(goal)}% of ${goal.name}` : "", on: (list, d) => onceOf(list, d, isDeposit) },
@@ -157,6 +167,7 @@ const Isles = {};
       id: `chore-${chore.id}`, branch: "chores", name: chore.short ?? chore.name, icon: chore.id === "dishes" ? "dishes" : "laundry", dueToday: chore.hint === shortWeekday(date), of: target, done: done ? target : count,
       note: target > 1 ? `${count} of ${target}` : done ? "" : chore.hint ? longDay(chore.hint) : "",
       step: list => (done ? logRemoveChore(list, date, chore.id) : logAddChore(list, date, chore.id)), on: (list, d) => onceOf(list, d, e => isChore(e, chore.id)),
+      ...(target > 1 ? { more: upDown("chores", list => logAddChore(list, date, chore.id), list => logRemoveChore(list, date, chore.id)) } : {}),
     };
   }
   const longDay = hint => ({ Sun: "Sunday", Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday" })[hint] ?? hint;
@@ -165,7 +176,8 @@ const Isles = {};
     const book = currentBook(events), week = weekStart(date), readToday = book && events.find(e => isRead(e) && e.book === book.id && e.date === date);
     const weekly = (id, name, icon) => {
       const n = events.filter(e => e.activity === id && e.date >= week && e.date <= date).length, target = PERSONAL[id].perWeek;
-      return { id, branch: "personal", name, icon, of: target, done: Math.min(n, target), note: ofWeek(n, target), step: list => (n >= target ? logRemoveLatest(list, date, id) : logAddWeekly(list, date, id)), on: (list, d) => onceOf(list, d, e => e.activity === id) };
+      return { id, branch: "personal", name, icon, of: target, done: Math.min(n, target), note: ofWeek(n, target), step: list => (n >= target ? logRemoveLatest(list, date, id) : logAddWeekly(list, date, id)), on: (list, d) => onceOf(list, d, e => e.activity === id),
+        more: upDown("personal", list => logAddWeekly(list, date, id), list => logRemoveLatest(list, date, id)) };
     };
     return [
       { id: "journal", branch: "personal", name: "Journal", icon: "journal", of: 1, done: onceOf(events, date, e => e.activity === "journal") ? 1 : 0, note: "",
@@ -246,5 +258,5 @@ const Isles = {};
     return { overall: levelOf(totals, null), ...Object.fromEntries(BRANCHES.map(b => [b.id, { ...levelOf(totals, b.id), xp: totals[b.id] ?? 0 }])) };
   }
 
-  Object.assign(Isles, { clock, FARDS, NO_TIME, isFull, prayerTimes, prayerThing, prayerExtras, thingsOn, personThing, choreThing, partOfDay, dayNow, night, saveNight, dayRows, comingUp, timeOf, timeWords, levels });
+  Object.assign(Isles, { upDown, courseIcon, curly, clock, FARDS, NO_TIME, isFull, prayerTimes, prayerThing, prayerExtras, thingsOn, personThing, choreThing, partOfDay, dayNow, night, saveNight, dayRows, comingUp, timeOf, timeWords, levels, dueThing });
 })();

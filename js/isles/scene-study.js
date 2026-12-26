@@ -47,23 +47,24 @@ const StudyScene = (() => {
     log.forEach((c, n) => { let best = null, least = 1e9; free.forEach(k => { const [q, z] = k.split(",").map(Number), a = kinds[c].at, x = q + z / 2 - a[0] * .62, y = z - a[1] * .62, d = x * x + y * y * 1.1 + (q * q + z * z + q * z) * .75 + ((q * 7 + z * 13) & 3) * .9; if (d < least) { least = d; best = k; } }); free.delete(best); used.set(best, { c, n }); const [q, z] = best.split(",").map(Number); NEAR.forEach(([i, j]) => { const k = `${q + i},${z + j}`; if (!used.has(k)) free.add(k); }); });
     return [...used].map(([k, v]) => { const [q, z] = k.split(",").map(Number), [x, y] = cellAt(q, z); return { ...v, x, y, h: Math.abs(q * 31 + z * 17) }; }).sort((a, b) => a.y - b.y || a.x - b.x);
   }
-  function island({ name, tiles: log, courses }, added) {
+  // { words, picture, lands }. shown is how many blocks there were by the day looked at, old how many of those to leave pale.
+  function island({ tiles: log, courses, shown, old }, added) {
     const kinds = landsOf(courses);
-    const cells = land(log, kinds), last = log.length - 1, hours = log.length * ACADEMICS.blockMinutes / 60;
-    const rocks = cells.map(t => { const d = 34 + (t.h * 7) % 34; return `<path d="M${corner(t.x, t.y + 8, 4)}L${corner(t.x, t.y + 8, 3)}L${corner(t.x, t.y + 8, 2)}L${f1(t.x + 8)} ${f1(t.y + d)}L${f1(t.x - 5)} ${f1(t.y + d + 14)}Z" fill="${t.h % 2 ? "var(--under-a)" : "var(--under-b)"}"/>`; }).join("");
-    const tiles = cells.map(t => { const { top: fill, side: dark, high, grow } = kinds[t.c], x = t.x, y = t.y - (high + (t.h % 3) * 3); let on = "";
+    const cells = land(log, kinds), last = shown - 1, hours = shown * ACADEMICS.blockMinutes / 60;
+    const seen = cells.filter(t => t.n < shown), rocks = seen.map(t => { const d = 34 + (t.h * 7) % 34; return `<path d="M${corner(t.x, t.y + 8, 4)}L${corner(t.x, t.y + 8, 3)}L${corner(t.x, t.y + 8, 2)}L${f1(t.x + 8)} ${f1(t.y + d)}L${f1(t.x - 5)} ${f1(t.y + d + 14)}Z" fill="${t.h % 2 ? "var(--under-a)" : "var(--under-b)"}"/>`; }).join("");
+    const tiles = seen.map(t => { const { top: fill, side: dark, high, grow } = kinds[t.c], x = t.x, y = t.y - (high + (t.h % 3) * 3); let on = "";
       if (t.h % 5 < 3) on = grow(x, y, t.h);
-      return `<g ${added && t.n === last ? 'class="fall"' : ""}><path d="M${[2, 3, 4].map(i => corner(x, y, i)).join("L")}L${[4, 3, 2].map(i => corner(x, t.y + 9, i)).join("L")}Z" fill="${dark}"/><path d="M${[0, 1, 2, 3, 4, 5].map(i => corner(x, y, i)).join("L")}Z" fill="${fill}" stroke="${dark}" stroke-width=".8"/>${on}</g>`; }).join("");
-    if (!cells.length) return empty(name);
-    // The picture is as big as the land, but never so close that the first few tiles look huge.
+      return `<g ${added && t.n === last ? 'class="fall"' : t.n < old ? 'opacity=".3"' : ""}><path d="M${[2, 3, 4].map(i => corner(x, y, i)).join("L")}L${[4, 3, 2].map(i => corner(x, t.y + 9, i)).join("L")}Z" fill="${dark}"/><path d="M${[0, 1, 2, 3, 4, 5].map(i => corner(x, y, i)).join("L")}Z" fill="${fill}" stroke="${dark}" stroke-width=".8"/>${on}</g>`; }).join("");
+    if (!cells.length) return { words: say("The first half hour you study raises the first tile. Each course has its own land."), picture: "", lands: "" };
+    // The picture is as big as the whole term's land, so it holds still while the land grows, but never so close that the first few tiles look huge.
     const xs = cells.map(t => t.x), ys = cells.map(t => t.y), mid = (Math.min(...xs) + Math.max(...xs)) / 2, w = Math.max(360, Math.max(...xs) - Math.min(...xs) + 90), top = Math.min(...ys) - 66, h = Math.max(230, Math.max(...ys) + 92 - top);
     const box = `viewBox="${f1(mid - w / 2)} ${f1(top)} ${f1(w)} ${f1(h)}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"`;
     const sky = `<g fill="#f3efe6">${Array.from({ length: 40 }, (_, k) => `<circle cx="${f1(mid - w / 2 + noise(k + 5) * w)}" cy="${f1(top + noise(k + 45) * h)}" r="${f1((0.5 + noise(k + 65) * 0.6) * w / 390)}" opacity=".5"/>`).join("")}</g>`;
     const list = courses.map((c, i) => ({ ...c, ...kinds[i] })).filter(c => c.hours).map(c => `<li><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M2 9v8l13 8 13-8V9z" fill="${c.side}"/><path d="M15 1l13 8-13 8L2 9z" fill="${c.top}"/></svg><b>${IslesDraw.esc(c.name)}</b><span>${c.kind}</span><span>${c.hours} h</span></li>`).join("");
-    return section(name, `${hours} hour${hours === 1 ? "" : "s"} so far. Every half hour adds a tile, and each course has its own land.`, `<div class="stage study" style="aspect-ratio: ${f1(w)} / ${f1(h)}"><svg class="layer" ${box} style="--p: 0.1">${sky}</svg><svg class="layer" ${box} style="--p: 0.42">${rocks}</svg><svg class="layer" ${box} style="--p: 0.62">${tiles}</svg></div><ul class="lands">${list}</ul>`);
+    return { words: say(`${hours} hour${hours === 1 ? "" : "s"} so far. Every half hour adds a tile, and each course has its own land.`), lands: `<ul class="lands">${list}</ul>`,
+      picture: `<div class="stage study" style="aspect-ratio: ${f1(w)} / ${f1(h)}"><svg class="layer" ${box} style="--p: 0.1">${sky}</svg><svg class="layer" ${box} style="--p: 0.42">${rocks}</svg><svg class="layer" ${box} style="--p: 0.62">${tiles}</svg></div>` };
   }
-  const section = (name, words, body) => `<section class="sec"><h2>Your ${name} island</h2><p class="say">${words}</p>${body}</section>`;
-  const empty = name => section(name, "The first half hour you study raises the first tile. Each course has its own land.", "");
+  const say = words => `<p class="say">${words}</p>`;
 
   return { desk, island };
 })();

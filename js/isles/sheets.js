@@ -1,0 +1,112 @@
+// The questions behind the words on a branch's own page: a goal, a budget, one spend, a person, a date, a chore, a book. Each is
+// { ask(model, id) → { title, fields, save, clear?, done }, answer(model, id, values) → { step, words, up? } | { wrong, field }, clear? }.
+// All pure (tests/isles-details.test.js): js/isles/views.js draws them, js/isles/app.js saves the step with an undo.
+// fields: { name, type: "text" | "lines" | "money" | "number" | "date" | "choice", label, value?, hint?, options? [{ id, name }] }.
+const Sheets = (() => {
+  const wrong = (field, words) => ({ wrong: words, field }), typed = cents => (cents ? (cents / 100).toFixed(2) : "");
+  const money = (values, say) => { const cents = parseCents(values.amount); return cents === null ? wrong("amount", "Type an amount, like 25.00") : say(cents); };
+  const amount = (cents, hint) => ({ name: "amount", type: "money", label: "Dollars", value: typed(cents), hint });
+  const byId = (events, id) => events.find(e => e.id === id);
+  const longDay = date => dayLabel(date, { weekday: "long" });
+
+  const setGoal = {
+    ask: ({ events }) => {
+      const goal = currentGoal(events), open = goal && !goal.reached;
+      return { title: open ? "Change your goal" : "What are you saving for?", fields: [{ name: "name", type: "text", label: "Name", value: open ? goal.name : "", hint: "Emergency fund" }, amount(open ? goal.cents : null, "500")], save: "Save the goal" };
+    },
+    answer: ({ today }, id, values) => {
+      const name = values.name.trim();
+      return name ? money(values, cents => ({ step: list => logSaveGoal(list, cents, name, today), words: `Saving for ${name}` })) : wrong("name", "Give it a name first");
+    },
+  };
+  const setBudget = {
+    ask: ({ events, today }) => { const { budget } = moneyWeek(events, weekStart(today)); return { title: budget ? "Change your budget" : "How much for a week?", fields: [amount(budget, "80")], save: "Save the budget" }; },
+    answer: ({ today }, id, values) => money(values, cents => ({ step: list => logSetBudget(list, cents, today), words: `${dollars(cents)} a week` })),
+  };
+  const editSpend = {
+    ask: ({ events }, id) => {
+      const spend = byId(events, id);
+      return { title: "Change this", fields: [amount(spend.cents, "8.50"), { name: "note", type: "text", label: "What it was", value: spend.note ?? "", hint: "Lunch" }, { name: "category", type: "choice", label: "For", value: spend.category, options: MONEY.categories }], save: "Save", clear: "Remove it" };
+    },
+    answer: ({ events }, id, values) => { const spend = byId(events, id); return money(values, cents => ({ step: list => logEditSpend(list, byId(list, id), spend.date, cents, values.category, values.note), words: `${dollars(cents)}, ${MONEY.categories.find(c => c.id === values.category).name.toLowerCase()}` })); },
+    clear: ({ events }, id) => ({ step: list => list.filter(e => e.id !== id), words: `${dollars(byId(events, id).cents)} removed` }),
+  };
+  const oneDeposit = {
+    ask: ({ events }, id) => { const { cents, date } = byId(events, id); return { title: `${dollars(cents)}, saved on ${longDay(date)}`, fields: [], done: "Keep it", clear: "Take it out" }; },
+    clear: ({ events }, id) => ({ step: list => list.filter(e => e.id !== id), words: `${dollars(byId(events, id).cents)} taken out` }),
+  };
+
+  const rhythms = [...PEOPLE_RHYTHMS, { id: "", name: "No set time" }];
+  const rhythmField = value => ({ name: "rhythm", type: "choice", label: "How often you’d like to talk", value, options: rhythms });
+  const newPeople = {
+    ask: () => ({ title: "Who do you want to keep up with?", fields: [{ name: "names", type: "lines", label: "Names, one on each line", hint: "Khala Saima" }, { name: "group", type: "choice", label: "Where they are", value: PEOPLE.groups[0].id, options: PEOPLE.groups }, rhythmField("weekly")], save: "Add them" }),
+    answer: ({ events, today }, id, values) => {
+      const names = newNames(values.names, peopleList(events));
+      return names.length ? { step: list => logAddPeople(list, names, values.group, values.rhythm, today), words: names.length > 1 ? `${names.length} people added` : `${names[0]} added` } : wrong("names", values.names.trim() ? "They’re already there" : "Type a name first");
+    },
+  };
+  const editPerson = {
+    ask: ({ events }, id) => { const person = byId(events, id); return { title: person.name, fields: [rhythmField(person.rhythm ?? "")], save: "Save", clear: `Remove ${person.name}` }; },
+    answer: ({ events }, id, values) => { const person = byId(events, id); return { step: list => logSetRhythm(list, person, values.rhythm), words: `${person.name}, ${rhythms.find(r => r.id === values.rhythm).name.toLowerCase()}` }; },
+    clear: ({ events }, id) => { const person = byId(events, id); return { step: list => logRemovePerson(list, person), words: `${person.name} removed. Your past calls still count` }; },
+  };
+  const newDate = {
+    ask: () => ({ title: "What’s the date?", fields: [{ name: "label", type: "text", label: "Whose, or what", hint: "Ammi’s birthday" }, { name: "day", type: "date", label: "Day" }, { name: "kind", type: "choice", label: "It’s a", value: PEOPLE.dateKinds[0].id, options: PEOPLE.dateKinds }], save: "Add the date" }),
+    answer: ({ events, today }, id, values) => {
+      const label = values.label.trim().slice(0, MAX_NAME_LENGTH);
+      if (!label) return wrong("label", "Say whose it is, or what");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(values.day)) return wrong("day", "Pick the day");
+      return events.some(isDateCalled(label)) ? wrong("label", "That one is already there") : { step: list => logAddDate(list, label, values.kind, values.day, today), words: `${label} added` };
+    },
+  };
+  // A date coming up. The wish can only be ticked in the two weeks before it.
+  const upcoming = ({ events, today }, label) => upcomingDates(events, today).find(d => d.label === label);
+  const oneDate = {
+    ask: (model, label) => {
+      const { near, wished, when, on } = Details.dates(model.events, model.today).find(d => d.label === label);
+      return { title: `${label}, ${dayLabel(on, { month: "long", day: "numeric" })}`, say: near ? "" : `It’s ${when}. You can tick it once it’s two weeks away.`, fields: [], picks: near ? [{ id: "wished", name: "Wished", icon: wished ? "check" : "gift", branch: "people", level: wished ? 1 : 0 }] : [], clear: "Remove this date" };
+    },
+    pick: (model, label) => { const { wished } = Details.dates(model.events, model.today).find(d => d.label === label); return { step: list => logToggleWished(list, upcoming(model, label), model.today), up: !wished, words: wished ? "Taken back" : `${label}, wished` }; },
+    clear: (model, label) => ({ step: list => logRemoveDate(list, label), words: `${label} removed` }),
+  };
+
+  const DAYS = [["", "Any day"], ...[0, 1, 2, 3, 4, 5, 6].map(i => { const date = shiftDate("2026-11-15", i); return [shortWeekday(date), longDay(date)]; })].map(([id, name]) => ({ id, name }));
+  const choreFields = c => [
+    { name: "name", type: "text", label: "Name", value: c.name, hint: "Water the plants" },
+    { name: "times", type: "number", label: "Times", value: c.times ?? 1 }, { name: "everyWeeks", type: "number", label: "Every how many weeks", value: c.everyWeeks ?? 1 }, { name: "xp", type: "number", label: "XP", value: c.xp },
+    { name: "hint", type: "list", label: "Usual day", value: c.hint ?? "", options: DAYS },
+  ];
+  const chore = (events, id) => choreListAll(events).find(c => c.id === id);
+  const newChore = {
+    ask: () => ({ title: "What’s the new chore?", fields: choreFields({ name: "", xp: 10 }), save: "Add a room for it" }),
+    answer: (model, id, values) => (values.name.trim() ? { step: list => logNewChore(list, values), words: `${values.name.trim()} has a room now` } : wrong("name", "Give it a name first")),
+  };
+  const editChore = {
+    ask: ({ events }, id) => { const c = chore(events, id); return choreArchivedIds(events).includes(id) ? { title: c.name, say: "It’s put away. What you did before still counts.", fields: [], picks: [{ id: "back", name: "Bring it back", icon: "plus", branch: "chores", level: 0 }] } : { title: c.name, fields: choreFields(c), save: "Save", clear: "Put it away" }; },
+    answer: ({ events }, id, values) => (values.name.trim() ? { step: list => logSaveChore(list, chore(list, id), values), words: `${values.name.trim()} saved` } : wrong("name", "Give it a name first")),
+    pick: ({ events }, id) => ({ step: list => logRestoreChore(list, id), words: `${chore(events, id).name} is back`, leave: true }),
+    clear: ({ events }, id) => ({ step: list => logArchiveChore(list, id), words: `${chore(events, id).name} put away` }),
+  };
+
+  const newBook = {
+    ask: () => ({ title: "What are you reading?", fields: [{ name: "title", type: "text", label: "Title", hint: "Title", max: 80 }, { name: "pages", type: "number", label: "Pages", hint: "320" }], save: "Put it on the shelf" }),
+    answer: ({ today }, id, values) => {
+      const title = values.title.trim(), pages = Number(values.pages);
+      if (!title) return wrong("title", "Give it a title first");
+      return Number.isInteger(pages) && pages > 0 && pages <= MAX_PAGES ? { step: list => logAddBook(list, title, pages, today), words: `${title} is on your shelf` } : wrong("pages", "Type how many pages it has, like 320");
+    },
+  };
+  const oneBook = {
+    ask: ({ events }, id) => {
+      const book = books(events).find(b => b.id === id), page = currentPage(events, id);
+      return { title: `What page of ${book.title}?`, fields: [{ name: "page", type: "number", label: `Page, of ${book.pages}`, value: page || "", hint: "0" }], save: "Save", clear: canRemoveBook(events, id) ? "Remove this book" : null };
+    },
+    answer: ({ events, today }, id, values) => {
+      const book = books(events).find(b => b.id === id), page = Number(values.page);
+      return values.page.trim() && Number.isInteger(page) && page >= 0 && page <= book.pages ? { step: list => logSavePage(list, today, id, page), words: page >= book.pages ? `${book.title} finished` : `Page ${page}`, up: true, id: "read" } : wrong("page", `Type a page from 0 to ${book.pages}`);
+    },
+    clear: ({ events }, id) => ({ step: list => logRemoveBook(list, id), words: `${books(events).find(b => b.id === id).title} removed` }),
+  };
+
+  return { goal: setGoal, budget: setBudget, "edit-spend": editSpend, "one-deposit": oneDeposit, people: newPeople, "edit-person": editPerson, "new-date": newDate, date: oneDate, "new-chore": newChore, chore: editChore, "new-book": newBook, book: oneBook };
+})();

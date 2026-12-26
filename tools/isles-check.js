@@ -11,19 +11,20 @@
   };
   T.on();
   T.WORDS = { long: [["person", "Aunt Shaheena"], ["person", "Muhammad Abdurrahman"], ["person", "Amina"], ["person", "Zain"], ["person", "Uncle Farooq"], ["person", "Hassan"]].map(([activity, name], i) => ({ id: "p" + i, date: "2026-10-01", activity, name, group: "family", rhythm: "weekly" })) };
-  const SCREENS = [["home"], ["deen"], ["deen", "week"], ["health"], ["health", "week"], ["health", "lunch"], ["academics"], ["academics", "week"], ["money"], ["money", "spending"], ["money", "food"], ["people"], ["people", "week"], ["chores"], ["chores", "week"], ["personal"], ["planner"], ["planner", "week"], ["planner", "next"], ["more"], ["deen", "isha"]];
+  const SCREENS = [["home"], ["deen"], ["deen", "week"], ["health"], ["health", "week"], ["health", "lunch"], ["academics"], ["academics", "week"], ["money"], ["money", "spending"], ["money", "food"], ["people"], ["people", "week"], ["chores"], ["chores", "week"], ["personal"], ["planner"], ["planner", "week"], ["planner", "next"], ["more"], ["deen", "isha"], ["deen-full"], ["money", "?goal"], ["money", "?budget"], ["money", "?edit-spend"], ["money", "?one-deposit"], ["people", "?people"], ["people", "?edit-person"], ["people", "?new-date"], ["people", "?date"], ["chores", "?new-chore"], ["chores", "?chore"], ["personal", "?new-book"], ["personal", "?book"], ["health", "yesterday"], ["academics", "exams"]];
   T.go = async (to, extra) => {
     if (location.hash === "#" + to) $(`.pages a[href="#${to}"]`)?.click(); else location.hash = to;
     await nap(30); if (location.hash === "#" + to) dispatchEvent(new Event("hashchange"));
     if (!extra) return;
-    if (extra === "week" && to !== "planner") $("[data-week]")?.click(); else if (to === "planner") $(`[data-view="${extra}"]`).click();
+    if (extra[0] === "?") $(`[data-ask^="${extra.slice(1)}"]`)?.click(); else if (extra === "yesterday") $(".today [data-date]")?.click(); else if (extra === "exams") $("details > summary")?.click();
+    else if (extra === "week" && to !== "planner") $("[data-week]")?.click(); else if (to === "planner") $(`[data-view="${extra}"]`).click();
     else if (extra === "food") { $('[data-log="spending"]').click(); $('[data-pick="food"]').click(); }
     else if (extra === "isha") { const at = Isles.clock; Isles.clock = () => 1400; render(); if (!Isles.isFull(Isles.prayerThing(store, Isles.FARDS[4], todayString(), 1400))) $('[data-log="isha"]').click(); $('[data-log="isha"]').click(); Isles.clock = at; }
     else $(`[data-log="${extra}"]`).click();
   };
   T.looks = () => {
     const out = [], app = $("#app").getBoundingClientRect(), page = $(".page"), bottom = $(".pages").getBoundingClientRect().top;
-    for (const el of $$("#ui :is(button, a, input)")) {
+    for (const el of $$("#ui :is(button, a, input, textarea, select, summary)")) {
       const r = el.getBoundingClientRect(), t = (el.getAttribute("aria-label") ?? el.textContent).trim().slice(0, 22);
       if (!r.width) continue;
       if (r.width < 43.5 || r.height < 43.5) out.push(`small ${t} ${r.width.toFixed()}x${r.height.toFixed()}`);
