@@ -134,26 +134,30 @@ const Isles = {};
   function people(events, date) {
     const before = events.filter(e => e.date < date || !isContact(e)), wait = p => daysBetween(lastContact(before, p.name)?.date ?? "2000-01-01", date);
     const list = peopleList(events).sort((a, b) => isDue(b, before, date) - isDue(a, before, date) || wait(b) - wait(a)).slice(0, PEOPLE_SHOWN);
-    const said = e => isContact(e) && e.date === date;
-    const contacts = list.map(person => {
-      const today = events.filter(e => said(e) && e.name === person.name), last = lastContact(events, person.name), days = last && daysBetween(last.date, date);
-      return { id: `person-${person.name}`, branch: "people", name: person.name, label: shortName(person.name), icon: "family", person, due: isDue(person, before, date), of: 1, done: today.length ? 1 : 0, sheet: "person",
-        note: today.length ? KIND_VERBS[today.at(-1).kind] : last ? (days === 1 ? "yesterday" : `${days} days ago`) : "", on: (all, d) => all.some(e => isContact(e) && e.date === d && e.name === person.name) };
-    });
+    const contacts = list.map(person => personThing(person, events, date));
     const wishes = upcomingDates(events, date).filter(d => d.days <= PEOPLE.wishWindowDays).slice(0, 2).map(d => {
       const wished = e => isWished(e) && e.label === d.label && e.on === d.on;
       return { id: `wish-${d.label}`, branch: "people", name: d.label, icon: "gift", of: 1, done: events.some(wished) ? 1 : 0, note: countdownLabel(date, d.on), step: all => logToggleWished(all, d, date), on: (all, day) => all.some(e => wished(e) && e.date === day) };
     });
     return [...contacts, ...wishes];
   }
+  function personThing(person, events, date) {
+    const before = events.filter(e => e.date < date || !isContact(e));
+    const today = events.filter(e => isContact(e) && e.date === date && e.name === person.name), last = lastContact(events, person.name), days = last && daysBetween(last.date, date);
+    return { id: `person-${person.name}`, branch: "people", name: person.name, label: shortName(person.name), icon: "family", person, due: isDue(person, before, date), of: 1, done: today.length ? 1 : 0, sheet: "person",
+      note: today.length ? KIND_VERBS[today.at(-1).kind] : last ? (days === 1 ? "yesterday" : `${days} days ago`) : "", on: (all, d) => all.some(e => isContact(e) && e.date === d && e.name === person.name) };
+  }
 
   function chores(events, date) {
     const order = choresThisWeek(events.filter(e => e.date < date || !isChore(e)), date).map(row => row.chore.id);
-    return choresThisWeek(events, date).sort((a, b) => order.indexOf(a.chore.id) - order.indexOf(b.chore.id)).slice(0, 8).map(({ chore, count, target, done }) => ({
+    return choresThisWeek(events, date).sort((a, b) => order.indexOf(a.chore.id) - order.indexOf(b.chore.id)).slice(0, 8).map(row => choreThing(row, date));
+  }
+  function choreThing({ chore, count, target, done }, date) {
+    return {
       id: `chore-${chore.id}`, branch: "chores", name: chore.short ?? chore.name, icon: chore.id === "dishes" ? "dishes" : "laundry", dueToday: chore.hint === shortWeekday(date), of: target, done: done ? target : count,
       note: target > 1 ? `${count} of ${target}` : done ? "" : chore.hint ? longDay(chore.hint) : "",
       step: list => (done ? logRemoveChore(list, date, chore.id) : logAddChore(list, date, chore.id)), on: (list, d) => onceOf(list, d, e => isChore(e, chore.id)),
-    }));
+    };
   }
   const longDay = hint => ({ Sun: "Sunday", Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday" })[hint] ?? hint;
 
@@ -242,5 +246,5 @@ const Isles = {};
     return { overall: levelOf(totals, null), ...Object.fromEntries(BRANCHES.map(b => [b.id, { ...levelOf(totals, b.id), xp: totals[b.id] ?? 0 }])) };
   }
 
-  Object.assign(Isles, { clock, FARDS, NO_TIME, isFull, prayerTimes, prayerThing, prayerExtras, thingsOn, partOfDay, dayNow, night, saveNight, dayRows, comingUp, timeOf, timeWords, levels });
+  Object.assign(Isles, { clock, FARDS, NO_TIME, isFull, prayerTimes, prayerThing, prayerExtras, thingsOn, personThing, choreThing, partOfDay, dayNow, night, saveNight, dayRows, comingUp, timeOf, timeWords, levels });
 })();
