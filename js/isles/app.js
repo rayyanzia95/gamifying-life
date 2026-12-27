@@ -362,7 +362,7 @@ const IslesApp = (() => {
   function barLearned() { try { localStorage.setItem(BAR_KEY, "1"); } catch { /* private browsing: the hint stays */ } }
   // The bar is being pulled: work the day out again, and slide what is there.
   function pullTo(minutes) {
-    const at = Math.min(Plan.LATEST, Math.round(minutes / 5) * 5), start = at < model.now + 5 ? null : at;
+    const at = Math.min(Plan.latest(model.now), Math.round(minutes / 5) * 5), start = at < model.now + 5 ? null : at;
     if (start === model.plan.start) return;
     state.pull = start;
     model = { ...model, plan: Plan.day(model.events, model.today, model.now, start) };
@@ -386,10 +386,10 @@ const IslesApp = (() => {
   function addTyped(box) {
     const { today, now, dayAt, plan } = model, thing = Plan.read(box.value, today, now, dayAt);
     if (!thing.name) { say(box.value.trim() ? "Say what it is too, like Dentist Tue 4pm." : "Type what it is, like Dentist Tue 4pm."); return box.focus(); }
-    const from = thing.at && toMinutes(thing.at), here = thing.on === dayAt, over = here && !thing.days && !thing.moves && plan.shown.find(r => r.at < from + thing.long && r.to > from);
+    const from = thing.at && toMinutes(thing.at), here = thing.on === dayAt, over = here && !thing.days && !Plan.mayMove(thing) && plan.shown.find(r => r.at < from + thing.long && r.to > from);
     const days = thing.days && (thing.days.length === 7 ? "every day" : `every ${thing.days.map(d => dayLabel(shiftDate("2026-11-15", d), { weekday: "long" })).join(", ").replace(/, ([^,]*)$/, " and $1")}`), far = thing.on && daysBetween(today, thing.on);
     const when = days ?? (!thing.on || (here && dayAt === today) ? "" : `on ${dayLabel(thing.on, far > 0 && far < 7 ? { weekday: "long" } : { weekday: "short", month: "long", day: "numeric" })}`);
-    const words = thing.at ? `${thing.name} is ${[when, `at ${DayView.clock(from)}`].filter(Boolean).join(" ")}${over ? `, at the same time as ${over.brief}` : ""}` : `${thing.name} is on your list${when ? ` ${when}` : ""}`;
+    const words = thing.at ? `${thing.name} is ${[when, `at ${DayView.clock(from)}`].filter(Boolean).join(" ")}${over ? `, at the same time as ${over.brief}` : thing.days ? "" : Plan.mayMove(thing) ? ". It moves when you start late" : ". It stays there when you start late"}` : `${thing.name} is on your list${when ? ` ${when}` : ""}`;
     box.value = "";
     box.blur();
     save(list => Plan.addOwn(list, today, thing), { branch: "overall", words });

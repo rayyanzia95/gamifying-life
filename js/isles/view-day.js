@@ -6,7 +6,7 @@ const DayView = (() => {
   const { icon, esc } = IslesDraw, ROW = 46, LAMP = 62, WIDE = 700, STEPS = 5, LONGEST = 190, SHOWN = 4; // px at the usual text size; SHOWN: loose things before "more"
   const clock = m => clock12(m).slice(0, -3), px = n => n.toFixed(1);
   const span = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`), times = r => (r.open ? `at ${clock(r.at)}` : `${clock(r.at)} to ${clock(r.to)}`);
-  const lit = r => Boolean(r.thing && Isles.isFull(r.thing)), canPull = ({ live, rows }) => live && rows.some(r => !r.still);
+  const lit = r => Boolean(r.thing && Isles.isFull(r.thing)), canPull = ({ plan, now }) => plan.live && now < Plan.latest(now);
   const isWhole = model => !model.plan.live || model.space.room >= WIDE;
   const barAt = ({ plan, now }) => plan.start ?? now, barWords = ({ plan, now }) => (plan.start === null ? `Now, ${clock(now)}` : `Start ${clock(plan.start)}`);
 
@@ -14,7 +14,7 @@ const DayView = (() => {
   function band(kit, model) {
     const { plan, now, space: { room, em, measure } } = model, { live, prayers } = plan, whole = isWhole(model), row = ROW * em;
     const rows = whole ? plan.shown : plan.shown.filter(r => r.to > now), W = room - 40, first = Math.min(prayers[0].at, ...rows.map(r => r.at));
-    const from = whole ? Math.floor((first - 15) / 60) * 60 : Math.max(0, Math.floor((now - 40) / 60) * 60), to = Math.min(MINUTES_PER_DAY, Math.max(Plan.DAY_END, prayers.at(-1).at + 30, live ? now + 60 : 0, ...rows.map(r => r.to))) + 20;
+    const from = whole ? Math.floor((first - 15) / 60) * 60 : Math.max(0, Math.floor((now - 40) / 60) * 60), to = Math.min(MINUTES_PER_DAY, Math.max(Plan.DAY_END, prayers.at(-1).at + 30, live ? Plan.endFor(Plan.latest(now)) - 20 : 0, ...rows.map(r => r.to))) + 20;
     const per = W / (to - from), x = m => (m - from) * per, used = [];
     let last = -1;
     const pills = rows.map(r => {
@@ -34,9 +34,9 @@ const DayView = (() => {
     lamps.forEach((p, i) => { const half = measure(p.name, 400, 14) / 2 + 3, at = x(p.at), n = Math.max(0, reach.findIndex(end => at - half > end)); low[i] = n; reach[n] = at + half; });
     const lamp = (p, i) => { const at = x(p.at), near = Math.min(52 * em, ...lamps.filter(o => o !== p).map(o => Math.abs(x(o.at) - at))); return `<button type="button" class="${lit(p) ? "lit" : ""}" data-land="deen" data-log="${p.thing.id}" ${p.thing.closed ? "disabled" : p.thing.sheet ? 'aria-haspopup="dialog"' : `aria-pressed="${lit(p)}"`} aria-label="${p.name}, ${clock(p.at)}${p.note ? `, ${p.note}` : ""}" style="left: ${px(at)}px; width: ${px(Math.max(24, near))}px; --low: ${low[i]}">${kit.small("deen", lit(p) ? 1 : 0, "prayer")}<span>${p.name}</span></button>`; };
     const tall = (used.length || (live ? 0.3 : 1)) * row, head = (LAMP + 16 * Math.max(0, ...low)) * em, hours = Array.from({ length: Math.floor(to / 60) - Math.ceil(from / 60) + 1 }, (_, i) => Math.ceil(from / 60) + i), every = per * 60 >= 38 * em ? 1 : per * 60 >= 20 * em ? 2 : 3;
-    const bar = barAt(model), half = measure(barWords(model), 600, 15) / 2 + 12, aside = Math.max(0, half - x(bar) - 20) - Math.max(0, x(bar) + half - W - 20), inPull = canPull(plan), started = plan.start !== null;
+    const bar = barAt(model), half = measure(barWords(model), 600, 15) / 2 + 12, aside = Math.max(0, half - x(bar) - 20) - Math.max(0, x(bar) + half - W - 20), inPull = canPull(model), started = plan.start !== null;
     const line = live ? `<div class="then ${started ? "on" : ""}" style="left: ${px(x(now))}px"></div><div class="barline" style="left: ${px(x(bar))}px"></div>${inPull
-      ? `<div class="grip" role="slider" tabindex="0" data-grip="bar" aria-label="When you will start" aria-valuemin="${now}" aria-valuemax="${Plan.LATEST}" aria-valuenow="${bar}" aria-valuetext="${barWords(model)}" style="left: ${px(x(bar))}px; --aside: ${px(aside)}px"><i>${icon("back", 18)}</i><b class="${started ? "on" : ""}">${barWords(model)}</b></div>` : `<i class="nowdot" style="left: ${px(x(now))}px"></i>`}` : "";
+      ? `<div class="grip" role="slider" tabindex="0" data-grip="bar" aria-label="When you will start" aria-valuemin="${now}" aria-valuemax="${Plan.latest(now)}" aria-valuenow="${bar}" aria-valuetext="${barWords(model)}" style="left: ${px(x(bar))}px; --aside: ${px(aside)}px"><i>${icon("back", 18)}</i><b class="${started ? "on" : ""}">${barWords(model)}</b></div>` : `<i class="nowdot" style="left: ${px(x(now))}px"></i>`}` : "";
     const html = `<div class="band" style="--head: ${px(head)}px; --tall: ${px(tall)}px"><div class="hours-line" aria-hidden="true">${hours.filter(h => h % every === 0).map(h => `<b style="left: ${px(x(h * 60))}px">${h % 12 || 12}</b>`).join("")}</div><div class="rail"></div><div class="grid" aria-hidden="true">${hours.map(h => `<i style="left: ${px(x(h * 60))}px"></i>`).join("")}</div>${line}<div class="lamps">${lamps.map(lamp).join("")}</div><div class="stairs">${pills.join("") || (live ? "" : '<p class="empty">Nothing planned.</p>')}</div></div>`;
     return { W, x, from, per, tall, pills: pills.join(""), aside, html };
   }
@@ -67,13 +67,13 @@ const DayView = (() => {
   function day(kit, model, help) {
     const { plan, now, earlier, hint } = model, { live, start } = plan, whole = isWhole(model), late = Plan.late(plan, now).length;
     const button = start !== null && !late ? '<button type="button" class="quiet" data-putback>Put it back</button>' : late ? '<button type="button" class="go" data-late>I overslept</button>' : "";
-    const gone = whole ? [] : plan.shown.filter(r => r.to <= now), story = Plan.story(plan) || (hint && canPull(plan) ? "Haven’t started yet? Pull the arrow to when you will." : "");
+    const gone = whole ? [] : plan.shown.filter(r => r.to <= now), story = Plan.story(plan) || (hint && canPull(model) ? "Haven’t started yet? Pull the arrow to when you will." : "");
     const before = r => { const does = r.thing ? `data-log="${esc(r.id)}" aria-pressed="${lit(r)}"` : `data-about="${esc(r.id)}"`; return `<li><button type="button" data-land="${r.branch ?? "academics"}" class="${lit(r) ? "lit" : ""} ${r.thing ? "" : "set"}" ${does}><i>${lit(r) ? icon("check", 16) : ""}</i><span>${esc(r.name)}</span><small>${clock(r.at)}</small></button></li>`; };
     const due = plan.due.length ? `<section class="fit"><h2>To hand in ${live ? "today" : "that day"}</h2><ul>${plan.due.map(r => help.dueRow(kit, r.thing)).join("")}</ul></section>` : "";
     // With nothing planned, adding something comes first, and so does the word that a class can come back every week.
     const form = `<form class="typed" data-plan><input name="line" aria-label="Add something" placeholder="Dentist Tue 4pm" autocomplete="off" enterkeyhint="done" maxlength="90"><button type="submit" class="go">Add</button></form>`, bare = !plan.shown.length, tip = '<p class="tip">For a class, type it with its days: MATH 125 lecture Mon Wed 10 to 10:50am until Apr 9</p>';
     const under = `<div class="below"><div>${bare ? form + tip : ""}${due}${live ? looseList(kit, model) : ""}${added(kit, model)}${bare ? "" : form}</div>${model.aside ? `<aside><h2 class="part">Coming up</h2>${help.comingUp(kit, model)}</aside>` : ""}</div>`;
-    return `<div class="day ${whole ? "whole-day" : ""}">${live ? `<div class="up-next"><p>${nextUp(model)}</p>${button}</div>` : ""}${band(kit, model).html}${canPull(plan) ? `<p class="story" aria-live="polite">${esc(story)}</p>` : ""}${gone.length ? `<button type="button" class="quiet earlier" data-earlier aria-expanded="${Boolean(earlier)}">Earlier today: ${esc(gone.map(r => r.brief).join(", "))}</button>${earlier ? `<ul class="before">${gone.map(before).join("")}</ul>` : ""}` : ""}${under}</div>`;
+    return `<div class="day ${whole ? "whole-day" : ""}">${live ? `<div class="up-next"><p>${nextUp(model)}</p>${button}</div>` : ""}${band(kit, model).html}${canPull(model) ? `<p class="story" aria-live="polite">${esc(story)}</p>` : ""}${gone.length ? `<button type="button" class="quiet earlier" data-earlier aria-expanded="${Boolean(earlier)}">Earlier today: ${esc(gone.map(r => r.brief).join(", "))}</button>${earlier ? `<ul class="before">${gone.map(before).join("")}</ul>` : ""}` : ""}${under}</div>`;
   }
 
   return { day, band, barAt, barWords, nextUp, clock };

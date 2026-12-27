@@ -1,7 +1,7 @@
 // Pulling the Planner's bar on: "I haven't started yet, I will at...". While it is held nothing is drawn again from scratch: the pills that
 // are there slide to their new places, so the finger never loses the bar. It only touches the page; js/isles/app.js decides and saves.
 const IslesPull = (() => {
-  const EDGE = 4, EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+  const EDGE = 4, SLOP = 8, EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
   const KEYS = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 };
 
   // Bring the day on the page to what `next` (DayView.band) says, piece by piece.
@@ -35,20 +35,34 @@ const IslesPull = (() => {
 
   // on: { geometry() → { from, per }, bar() → minutes, move(minutes), done() }.
   function listen(ui, on) {
-    let held = null, resting = 0;
-    const end = () => { if (!held) return; held.grip.closest(".day")?.classList.remove("pulling"); held = null; on.done(); };
+    let held = null, waiting = null, resting = 0, pulled = 0;
+    const end = () => { if (!held) return; held.grip.closest(".day")?.classList.remove("pulling"); held = null; pulled = performance.now(); on.done(); };
+    ui.addEventListener("click", event => { if (performance.now() - pulled < 300) { event.stopPropagation(); event.preventDefault(); } }, true); // a pull that ends on a pill doesn't tick it
     ui.addEventListener("pointerdown", event => {
-      const grip = event.target.closest(".grip");
+      const grip = event.target.closest(".band")?.querySelector(".grip");
       if (!grip || event.button || held) return;
+      if (!event.target.closest(".grip")) return void (waiting = { id: event.pointerId, x: event.clientX, y: event.clientY, grip }); // on the hours: a tap, a scroll or a pull, the first few pixels tell
       event.preventDefault();
+      take(grip, event, event.clientX);
+    });
+    function take(grip, event, x) {
       const { from, per } = on.geometry(), band = grip.closest(".band"), left = band.querySelector(".rail").getBoundingClientRect().left + parseFloat(getComputedStyle(band).paddingLeft);
       grip.setPointerCapture(event.pointerId);
       grip.closest(".day").classList.add("pulling");
       held = { id: event.pointerId, grip, minutes: x => (x - left) / per + from, off: 0 };
-      held.off = held.minutes(event.clientX) - on.bar();
+      held.off = held.minutes(x) - on.bar();
+    }
+    // iOS starts a scroll or its own text selection from the touch, whatever the pointer events say.
+    ui.addEventListener("touchstart", event => { if (event.target.closest(".grip")) event.preventDefault(); }, { passive: false });
+    ui.addEventListener("pointermove", event => {
+      if (waiting?.id !== event.pointerId) return;
+      const { x, y, grip } = waiting, across = Math.abs(event.clientX - x), down = Math.abs(event.clientY - y);
+      if (across < SLOP && down < SLOP) return;
+      waiting = null;
+      if (across > down) take(grip, event, x);
     });
     ui.addEventListener("pointermove", event => { if (held?.id === event.pointerId) on.move(held.minutes(event.clientX) - held.off); });
-    for (const kind of ["pointerup", "pointercancel"]) ui.addEventListener(kind, event => { if (held?.id === event.pointerId) end(); });
+    for (const kind of ["pointerup", "pointercancel"]) ui.addEventListener(kind, event => { if (waiting?.id === event.pointerId) waiting = null; if (held?.id === event.pointerId) end(); });
     ui.addEventListener("keydown", event => {
       const by = event.target.closest(".grip") && KEYS[event.key];
       if (!by) return;

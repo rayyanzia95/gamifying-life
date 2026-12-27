@@ -14,7 +14,7 @@ const { Plan, Isles, xpByBranch, configValue, plannedTicks, shiftDate } = ctx.ap
 const TODAY = "2026-11-18", at = (h, m = 0) => h * 60 + m, plain = v => JSON.parse(JSON.stringify(v));
 const on = (date, fn) => { ctx.TODAY = date; try { return fn(); } finally { ctx.TODAY = TODAY; } };
 const slot = (day, name) => { const r = day.shown.find(row => row.brief.startsWith(name)); return r && [r.at, r.to]; };
-const own = (id, more) => ({ id, date: TODAY, activity: "plan", name: "Dentist", on: TODAY, at: "16:00", long: 60, moves: false, ...more });
+const own = (id, more) => ({ id, date: TODAY, activity: "plan", name: "Dentist", on: TODAY, at: "16:00", long: 60, ...more });
 
 ok("with the bar where it is, the day is the timetable's", () => {
   const day = Plan.day([], TODAY, at(8));
@@ -26,12 +26,12 @@ ok("with the bar where it is, the day is the timetable's", () => {
 });
 
 ok("pulled on, study moves around classes, prayers, food and what is ticked; nothing overlaps", () => {
-  for (let start = at(8); start <= Plan.LATEST; start += 5) {
+  for (let start = at(8); start <= Plan.latest(at(8)); start += 5) {
     const day = Plan.day([], TODAY, at(8), start), base = new Map(day.rows.map(r => [r.id, r]));
     for (const r of day.shown) {
       const was = base.get(r.id);
       if (r.still) { assert.deepEqual([r.at, r.to], [was.at, was.to]); continue; }
-      assert.ok(r.at >= start && r.at >= was.at && r.to <= Math.max(Plan.DAY_END, was.to) && r.to > r.at, `${r.name} at ${start}`);
+      assert.ok(r.at >= start && r.at >= was.at && r.to <= Math.max(Plan.endFor(start), was.to) && r.to > r.at, `${r.name} at ${start}`);
       for (const b of [...day.shown.filter(o => o !== r), ...(r.at !== was.at ? day.busy : [])]) assert.ok(r.to <= b.at || r.at >= b.to, `${r.name} over ${b.name ?? "a prayer"} from ${start}`);
     }
   }
@@ -48,7 +48,7 @@ ok("the story says what moved and what did not, and never scolds", () => {
   const day = Plan.day([], TODAY, at(8), at(12, 40)), words = Plan.story(day);
   assert.match(words, /moved/);
   assert.match(words, /ASTRO 101 lecture/);
-  for (let start = at(8); start <= Plan.LATEST; start += 30) assert.ok(!/miss|fail|late\b|behind|should/i.test(Plan.story(Plan.day([], TODAY, at(8), start))));
+  for (let start = at(8); start <= Plan.latest(at(8)); start += 30) assert.ok(!/miss|fail|late\b|behind|should/i.test(Plan.story(Plan.day([], TODAY, at(8), start))));
 });
 
 ok("saved, the bar holds for today and is gone tomorrow; what had to wait is there tomorrow", () => {
@@ -98,11 +98,11 @@ ok("a loose thing goes into the first gap that holds it, can be ticked there, an
   assert.equal(done.filter(e => e.activity === "chore").length, 1);
   assert.equal(Isles.isFull(Plan.day(done, TODAY, at(12, 40)).shown.find(r => r.id === chore.id).thing), true);
   assert.ok(Plan.day(plain(Plan.takeOut(events, TODAY, at(12, 40), chore.id)), TODAY, at(12, 40)).loose.some(t => t.id === chore.id));
-  assert.equal(Plan.gapFor([], TODAY, at(21, 58), chore.id), null);
+  assert.equal(Plan.gapFor([], TODAY, at(23, 53), chore.id), null);
 });
 
 ok("Jumu'ah has its hour on a Friday, also when the timetable has ended", () => {
-  const friday = "2027-01-15", events = [own("s", { name: "Study", on: friday, at: "13:00", moves: true, long: 60 })];
+  const friday = "2027-01-15", events = [own("s", { name: "Study", on: friday, at: "13:00", long: 60 })];
   on(friday, () => {
     const dhuhr = Isles.prayerTimes(friday)[1], day = Plan.day(events, friday, at(10), Math.floor(dhuhr / 5) * 5);
     const [from] = slot(day, "Study");
@@ -125,7 +125,7 @@ ok("what you add: once, every week, until a day, and skipping one", () => {
 });
 
 ok("your own study earns like any study, and keeps it when the plan is removed", () => {
-  const events = [own("s", { name: "Study phys", moves: true, course: "phys", at: "17:00", long: 60 })], row = Plan.day(events, TODAY, at(16)).shown.find(r => r.own === "s"), done = plain(row.thing.step(events));
+  const events = [own("s", { name: "Study phys", course: "phys", at: "17:00", long: 60 })], row = Plan.day(events, TODAY, at(16)).shown.find(r => r.own === "s"), done = plain(row.thing.step(events));
   assert.equal(done.filter(e => e.activity === "study" && e.course === "phys").length, 2);
   const xp = xpByBranch(done).academics;
   assert.ok(xp > 0);
@@ -139,18 +139,18 @@ ok("your own study earns like any study, and keeps it when the plan is removed",
 ok("reads a line the way it is said", () => {
   const read = text => plain(Plan.read(text, TODAY, at(12, 40)));
   const is = (text, want) => { const got = read(text); for (const [key, value] of Object.entries(want)) assert.deepEqual(got[key] ?? null, value, `${text}: ${key} is ${JSON.stringify(got[key])}`); };
-  is("Dentist Tue 4pm", { name: "Dentist", on: "2026-11-24", at: "16:00", long: 60, moves: false, days: null });
+  is("Dentist Tue 4pm", { name: "Dentist", on: "2026-11-24", at: "16:00", long: 60, days: null });
   is("dentist tomorrow at 9:30 am for 45 min", { name: "Dentist", on: "2026-11-19", at: "09:30", long: 45 });
   is("nap at 3 for 20 min", { name: "Nap", on: TODAY, at: "15:00", long: 20 });
   is("buy milk", { name: "Buy milk", on: null, at: null, long: 30 });
   is("bank friday", { name: "Bank", on: "2026-11-20", at: null });
   is("bank jan 5 at 10:30", { on: "2027-01-05", at: "10:30" });
   is("bank 5 january 10:30", { on: "2027-01-05", at: "10:30" });
-  is("study phys tomorrow 2pm for 90 min", { name: "Study phys", on: "2026-11-19", at: "14:00", long: 90, moves: true, course: "phys" });
-  is("MATH 125 lecture Mon Wed Fri 10 to 10:50am until Apr 9", { name: "MATH 125 lecture", days: [1, 3, 5], at: "10:00", long: 50, until: "2027-04-09", moves: false });
+  is("study phys tomorrow 2pm for 90 min", { name: "Study phys", on: "2026-11-19", at: "14:00", long: 90, course: "phys" });
+  is("MATH 125 lecture Mon Wed Fri 10 to 10:50am until Apr 9", { name: "MATH 125 lecture", days: [1, 3, 5], at: "10:00", long: 50, until: "2027-04-09" });
   is("lab every tuesday 2-4:50pm", { name: "Lab", days: [2], at: "14:00", long: 170 });
   is("halaqa every fri 7pm", { days: [5], at: "19:00" });
-  is("gym daily 6pm", { name: "Gym", days: [0, 1, 2, 3, 4, 5, 6], at: "18:00", moves: true });
+  is("gym daily 6pm", { name: "Gym", days: [0, 1, 2, 3, 4, 5, 6], at: "18:00" });
   is("class 11:30-1pm", { at: "11:30", long: 90 });
   is("meeting wed 9am", { on: "2026-11-25" }); // nine has gone today
   is("meeting wed 5pm", { on: TODAY });
@@ -161,7 +161,7 @@ ok("reads a line the way it is said", () => {
   is("study physics 7:30pm", { course: "phys", at: "19:30" });
   is("study economics", { course: "econ" });
   is("study history 5pm", { course: null });
-  is("CMPUT 175 study 8pm", { course: "cmput", moves: true, at: "20:00", name: "CMPUT 175 study" });
+  is("CMPUT 175 study 8pm", { course: "cmput", at: "20:00", name: "CMPUT 175 study" });
 });
 
 ok("names beside a pill are short but say enough", () => {
@@ -174,5 +174,27 @@ ok("names beside a pill are short but say enough", () => {
 ok("every day of the timetable can be drawn, and pulled at any hour", () => {
   for (let d = "2026-10-15"; d < "2026-12-28"; d = shiftDate(d, 1)) on(d, () => {
     for (const start of [undefined, at(9), at(14), at(18), at(21, 30)]) { const day = Plan.day([], d, at(9), start); for (const r of day.shown) assert.ok(r.to > r.at && r.brief, `${d} ${r.name} ${r.at} ${r.to} ${r.brief}`); Plan.story(day); }
+  });
+});
+
+ok("by its name: study, chores and most of what you type may move; what has a place to be stays", () => {
+  const moves = text => Plan.mayMove(Plan.read(text, TODAY, at(9)));
+  for (const text of ["lunch 4pm", "nap 3pm", "call mom 7pm", "study 5pm", "gym daily 6pm", "work on essay 5pm", "prep for final 5pm", "groceries 5pm"]) assert.ok(moves(text), text);
+  for (const text of ["dentist 4pm", "MATH lecture mon wed 10am", "class 2pm", "work 5pm", "dinner with Hassan 7pm", "halaqa fri 7pm", "halaqa every fri 7pm", "chai every sunday 5pm", "doctor's appointment 3pm"]) assert.ok(!moves(text), text);
+  assert.ok(!Plan.mayMove({ name: "Nap", stays: true }) && Plan.mayMove({ name: "Dentist", stays: false }));
+});
+
+ok("late in the evening the bar still goes on, and things may end after ten", () => {
+  const date = "2027-01-20", day = on(date, () => Plan.day([own("n", { name: "Study", on: date, at: "22:00", long: 60 })], date, at(21, 40), at(22, 30)));
+  assert.deepEqual(slot(day, "Study"), [at(22, 30), at(23, 30)]);
+  assert.ok(Plan.latest(at(21, 40)) === at(23) && Plan.latest(at(12)) === at(21, 30));
+});
+
+ok("on a day with nothing to move, the bar says where new things will go", () => {
+  const day = "2027-01-20";
+  on(day, () => {
+    assert.match(Plan.story(Plan.day([], day, at(15), at(17))), /Nothing needs to move\. What you fit in goes after 5:00\./);
+    const events = plain(Plan.startAt([], day, at(15), at(18)));
+    assert.ok(Plan.gapFor(events, day, at(15), "chore-desk")[0] >= at(18));
   });
 });
