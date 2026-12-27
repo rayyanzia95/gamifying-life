@@ -198,3 +198,45 @@ ok("on a day with nothing to move, the bar says where new things will go", () =>
     assert.ok(Plan.gapFor(events, day, at(15), "chore-desk")[0] >= at(18));
   });
 });
+
+ok("what you typed and didn't do goes on to the next day by itself, and the next, until it is done", () => {
+  const next = shiftDate(TODAY, 1), third = shiftDate(TODAY, 2), id = `own.${TODAY}.n`, nap = own("n", { name: "Nap", at: "21:00", long: 20 }), dentist = own("d"), club = own("w", { name: "Chai", days: [3], at: "20:00" }), all = [nap, dentist, club];
+  const names = (events, date) => plain(Plan.ownOn(events, date).map(o => o.event.name));
+  assert.deepEqual(names(all, TODAY), ["Nap", "Dentist", "Chai"]);
+  on(next, () => {
+    assert.deepEqual(names(all, next), ["Nap"]); // the dentist was yesterday, and Chai comes back next week
+    assert.deepEqual(names(all, TODAY), ["Dentist", "Chai"]);
+    assert.deepEqual(names(all, third), []);
+  });
+  on(third, () => {
+    const row = Plan.day(all, third, at(12)).shown.find(r => r.own === "n");
+    assert.deepEqual([row.at, row.to], [at(21, 20), at(21, 40)]); // Dishes are at nine
+    assert.equal(row.note, "from Wednesday");
+    const done = plain(row.thing.step(all));
+    assert.equal(done.find(e => e.block === id).date, third);
+    assert.ok(Isles.isFull(Plan.day(done, third, at(12)).shown.find(r => r.own === "n").thing));
+    on(shiftDate(TODAY, 3), () => { assert.deepEqual(names(done, shiftDate(TODAY, 3)), []); assert.deepEqual(names(done, third), ["Nap"]); });
+  });
+});
+
+ok("coming over, it takes a free place: its own time, or the first gap after it", () => {
+  const day = "2027-01-20", before = "2027-01-19", events = [own("a", { name: "Dentist", on: day, at: "15:30" }), own("b", { name: "Nap", on: before, at: "15:45", long: 30 }), own("c", { name: "Lunch", on: before, at: "14:30", long: 30 }), own("x", { name: "Marathon errands", on: before, at: "09:00", long: 720 })];
+  on(day, () => {
+    const now = Plan.day(events, day, at(9));
+    assert.deepEqual(slot(now, "Lunch"), [at(14, 30), at(15)]);
+    assert.ok(slot(now, "Nap")[0] >= at(16, 30));
+    assert.ok(!slot(now, "Marathon"));
+    const waiting = now.loose.find(t => t.own === "x"); // no room for it: it waits in the list, nothing is lost
+    assert.equal(waiting.note, "from Tuesday");
+    const put = plain(Plan.put(events, day, at(9), waiting.id, [at(9), at(12)]));
+    assert.deepEqual(slot(Plan.day(put, day, at(9)), "Marathon"), [at(9), at(12)]);
+  });
+});
+
+ok("study from the timetable that wasn't done waits in the next day's list, but not for an exam that has been", () => {
+  const loose = date => on(date, () => plain(Plan.day([], date, at(9)).loose.filter(t => t.id.startsWith("b.")).map(t => t.name))), has = (date, name) => loose(date).some(n => n.startsWith(name));
+  assert.ok(has("2026-11-19", "ASTRO: this week") && has("2026-11-19", "PHYS Midterm 2 prep") && !has("2026-11-19", "Dishes"));
+  assert.ok(!has("2026-11-20", "PHYS Midterm 2 prep"));
+  assert.equal(new Set(loose("2026-11-19")).size, loose("2026-11-19").length);
+  assert.deepEqual([loose("2026-12-23"), loose("2026-12-27")], [[], []]);
+});

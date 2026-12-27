@@ -57,7 +57,8 @@ const DayView = (() => {
   }
   const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function added(kit, { plan, events, dayAt }) {
-    const own = Plan.ownOn(events, dayAt).map(({ event, branch, block }) => line(kit, { branch, name: event.name, icon: event.course ? Isles.courseIcon(event.course) : "journal" }, `data-ask="own:${esc(event.id)}"`, `${event.days?.length ? `${event.days.length === 7 ? "Every day" : event.days.map(d => DAY_NAMES[d]).join(", ")}, ` : ""}${clock(toMinutes(block.from))} to ${clock(toMinutes(block.to))}`, side("ask", `own:${event.id}`, "Change", event.name)));
+    const at = id => plan.shown.find(r => (r.block?.id ?? r.id) === id);
+    const own = Plan.ownOn(events, dayAt).map(o => ({ ...o, row: at(o.block.id) })).filter(o => o.row).map(({ event, branch, row }) => line(kit, { branch, name: event.name, icon: event.course ? Isles.courseIcon(event.course) : "journal" }, `data-ask="own:${esc(event.id)}"`, `${event.days?.length ? `${event.days.length === 7 ? "Every day" : event.days.map(d => DAY_NAMES[d]).join(", ")}, ` : ""}${times(row)}${row.note ? `, ${row.note}` : ""}`, side("ask", `own:${event.id}`, "Change", event.name)));
     const later = plan.live ? [] : events.filter(e => Plan.isOwn(e) && !e.at && e.on === dayAt).map(e => line(kit, { branch: "personal", name: e.name, icon: "journal" }, `data-ask="own:${esc(e.id)}"`, "any time", side("ask", `own:${e.id}`, "Change", e.name)));
     const put = plan.placed.map(r => line(kit, r.thing, `data-log="${esc(r.id)}"`, times(r), side("out", r.id, "Take it out", r.name))), all = [...put, ...own, ...later];
     return all.length ? `<section class="fit"><h2>You added</h2><ul>${all.join("")}</ul></section>` : "";

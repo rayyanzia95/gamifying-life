@@ -2,16 +2,19 @@
 // than planned, puts loose things into the gaps, and keeps what you add yourself. No DOM, no saving: events in, events or rows out (tests/plan.test.js).
 //
 // What is saved, both without any XP:
-//   config "planDay" = { date, start, pins: { id: [at, to] }, waits: [id], carry: [id] }   one value, about one day; tomorrow it is empty again
+//   config "planDay" = { date, start, pins: { id: [at, to] }, waits: [id] }   one value, about one day; tomorrow it is empty again
 //     start  "I haven't started yet, I will at ...", in minutes, or null     pins   where a thing was put, or stood when it was ticked
-//     waits  blocks that found no room, so they can wait until tomorrow      carry  the same, from the days before
+//     waits  blocks that found no room, so they can wait until tomorrow
 //   { date, activity: "plan", name, on, at: "16:00", long: 60, stays?, course?, days?: [1, 3], until?, skip?: [date] }   something you typed
 //     on      its day, or for one that repeats the first day it can be on; null is any day. at is null for an errand: something to do with no time yet
 //     days    the weekdays it comes back on, 0 is Sunday     stays   true: the bar never moves it, like a class; false: it may, like study. Not chosen: mayMove goes by the name
+// What isn't done goes on to the next day by itself, and is worked out from what was ticked, so nothing more is saved: a thing you typed stands in
+// the new day at its own time, or in the first gap after it; study from the timetable waits under "Not placed yet" for CARRY_DAYS. An appointment
+// that has passed doesn't come along, and neither does what comes back every week anyway.
 // A row is { id, at, to, name, brief, branch, kind, still, first, thing, block? }. still: it never moves. first: exam prep, kept before anything else.
 // Needs storage.js, schedule.js, score-*.js, log-study.js, isles/things.js.
 const Plan = (() => {
-  const KEY = "planDay", DAY_END = 22 * 60, STEP = 5, LAST = MINUTES_PER_DAY - STEP, EVENING = 20 * 60, STILL = 90; // a day ends at DAY_END, unless you start late
+  const KEY = "planDay", DAY_END = 22 * 60, STEP = 5, LAST = MINUTES_PER_DAY - STEP, MORNING = 8 * 60, EVENING = 20 * 60, STILL = 90; // a day ends at DAY_END, unless you start late
   const PRAYER_LONG = 15, JUMUAH_LONG = 60, EXAM_LONG = 120;
   const TIGHT = 0.8, SIZES = [1, 0.8, 0.65, 0.5], SHORTEST = 15; // a gap that holds four fifths of a thing is a good gap
   const LONG = { "chore-laundry": 45, "chore-folding": 20, "chore-desk": 10, "chore-dishes": 20, "chore-dusting": 20, chore: 30, due: 60, person: 15, own: 60, errand: 30 }; // minutes, when nothing else says
@@ -34,11 +37,8 @@ const Plan = (() => {
   // ---- What is saved about today ----
 
   function saved(events, today) {
-    const value = configValue(events, KEY, null), blank = { date: today, start: null, pins: {}, waits: [], carry: [] };
-    if (!value || value.date > today) return blank;
-    if (value.date === today) return { ...blank, ...value };
-    const ticked = plannedTicks(events);
-    return { ...blank, carry: [...new Set([...(value.carry ?? []), ...(value.waits ?? [])])].filter(id => !ticked.has(id) && daysBetween(dateOf(id), today) <= CARRY_DAYS) };
+    const value = configValue(events, KEY, null), blank = { date: today, start: null, pins: {}, waits: [] };
+    return value?.date === today ? { ...blank, ...value } : blank;
   }
   // Every change goes through here, so what has to wait is worked out from the day as it now stands.
   function write(events, today, now, change) {
@@ -52,18 +52,35 @@ const Plan = (() => {
   const blockThing = (block, date, today) => ({ id: block.id, branch: block.branch ?? (block.kind === "chore" ? "chores" : block.course === "msa" ? "deen" : "academics"), name: Isles.curly(block.title.replace(/ \(.*$/, "")), icon: block.kind === "chore" ? "dishes" : block.kind === "msa" ? "friend" : block.kind === "own" ? "journal" : Isles.courseIcon(block.course), of: 1, note: "", step: list => logToggleBlock(list, today, block) });
   const errandId = id => `own.any.${id}`, errandThing = (e, events) => ({ id: errandId(e.id), branch: "personal", name: e.name, icon: "journal", of: 1, done: plannedTicks(events).has(errandId(e.id)) ? 1 : 0, note: "", own: e.id, step: list => logToggleBlock(list, todayString(), { id: errandId(e.id), kind: "own" }) });
   // A block by its id, from the timetable or from what you typed.
-  const blockBy = (events, id) => (id.startsWith("own.") ? ownOn(events, dateOf(id)).find(o => o.block.id === id)?.block : scheduleFor(dateOf(id)).find(b => b.id === id));
+  function blockBy(events, id) {
+    if (!id.startsWith("own.")) return scheduleFor(dateOf(id)).find(b => b.id === id);
+    const e = events.find(e => isOwn(e) && id.endsWith(`.${e.id}`));
+    return e?.at && ownBlock(e, dateOf(id));
+  }
+  const tickDays = events => new Map(events.filter(e => e.block).map(e => [e.block, e.date]));
+  const PREP = /midterm|final|exam|quiz/i;
+  // Study from the last few days that isn't done, or was done today, yesterday's first. Not what is on again today, and not for an exam that has been.
+  function undone(events, today) {
+    const done = tickDays(events), seen = new Set(scheduleFor(today).map(b => b.title)), over = [];
+    for (let back = 1; back <= CARRY_DAYS; back++) for (const b of scheduleFor(shiftDate(today, -back))) {
+      const sat = deadlinesBetween(shiftDate(today, -back), today).some(d => d.kind === "exam" && d.course === b.course && (PREP.test(b.title) || /final/i.test(d.title)));
+      if (!["study", "msa"].includes(b.kind) || seen.has(b.title) || sat || (done.get(b.id) ?? today) !== today) continue;
+      seen.add(b.title);
+      over.push(b.id);
+    }
+    return over;
+  }
 
   // { list, find }: what there is to fit in today, the most pressing first, and any one of them by id, also once it is done.
-  function loose(events, today, now, waits, carry) {
+  function loose(events, today, now, waits, over) { // over: the ids of what you typed for an earlier day and has no room today
     const ticked = plannedTicks(events), titles = scheduleFor(today).filter(b => b.kind === "chore").map(b => b.title.toLowerCase());
-    const old = [...carry, ...waits].map(id => { const block = blockBy(events, id); return block && { ...blockThing(block, dateOf(id), today), done: ticked.has(id) ? 1 : 0, long: toMinutes(block.to) - toMinutes(block.from), note: waits.includes(id) ? "can wait until tomorrow" : `from ${dayLabel(dateOf(id), { weekday: "long" })}`, waits: waits.includes(id) }; }).filter(Boolean);
+    const old = [...new Set([...over, ...undone(events, today), ...waits])].map(id => { const block = blockBy(events, id); return block && { ...blockThing(block, dateOf(id), today), done: ticked.has(id) ? 1 : 0, long: toMinutes(block.to) - toMinutes(block.from), note: waits.includes(id) ? "can wait until tomorrow" : `from ${dayLabel(dateOf(id), { weekday: "long" })}`, waits: waits.includes(id), ...(id.startsWith("own.") ? { own: events.find(e => isOwn(e) && id.endsWith(`.${e.id}`)).id } : {}) }; }).filter(Boolean);
     const errands = events.filter(e => isOwn(e) && !e.at && (!e.on || e.on <= today)).map(e => ({ ...errandThing(e, events), long: e.long ?? LONG.errand }));
     const due = Isles.comingUp(events, today, 3).next.filter(g => g.date > today).flatMap(g => g.things.filter(t => !t.exam).map(t => ({ ...t, name: `${courseShort(t.deadline.course)} ${t.name}`, long: LONG.due, note: `due ${daysBetween(today, g.date) === 1 ? "tomorrow" : dayLabel(g.date, { weekday: "long" })}` })));
     // Once a day is enough for a chore put in the day, also for one that is wanted three times a week.
     const chores = Isles.thingsOn("chores", events, today, now).map(t => { const did = t.on(events, today), id = t.id.slice("chore-".length); return { ...t, more: undefined, full: Isles.isFull(t), of: 1, done: did ? 1 : 0, long: LONG[t.id] ?? LONG.chore, note: t.dueToday ? "today" : t.note, step: list => (did ? logRemoveChore(list, today, id) : logAddChore(list, today, id)) }; });
     const people = Isles.thingsOn("people", events, today, now).filter(t => t.person).map(t => ({ ...t, long: LONG.person })), open = t => !t.done;
-    const list = [...old.filter(open), ...errands.filter(open), ...due.filter(open), ...chores.filter(t => open(t) && t.dueToday && !t.full), ...people.filter(t => open(t) && t.due).slice(0, PEOPLE_SHOWN), ...chores.filter(t => open(t) && !t.dueToday && !t.full)];
+    const list = [...old.filter(t => open(t) && t.own), ...errands.filter(open), ...old.filter(t => open(t) && !t.own), ...due.filter(open), ...chores.filter(t => open(t) && t.dueToday && !t.full), ...people.filter(t => open(t) && t.due).slice(0, PEOPLE_SHOWN), ...chores.filter(t => open(t) && !t.dueToday && !t.full)];
     const all = new Map([...old, ...errands, ...due, ...chores, ...people].map(t => [t.id, t]));
     return { list: list.filter(t => t.branch !== "chores" || /^(b|own)\./.test(t.id) || !titles.some(title => title.includes(t.name.toLowerCase().replace(/^clean /, "").slice(0, 4)))), find: id => all.get(id) };
   }
@@ -72,19 +89,31 @@ const Plan = (() => {
 
   // { rows, shown, start, prayers, due, loose, placed }. rows: as meant, or as put by hand. shown: what follows from the bar. start: another place for the bar, while it is pulled.
   function day(events, date, now, start) {
-    const today = todayString(), live = date === today, state = live ? saved(events, today) : { start: null, pins: {}, waits: [], carry: [] }, all = Isles.dayRows(events, date, now);
-    const plain = all.filter(r => !["prayer", "due"].includes(r.kind) && r.at < MINUTES_PER_DAY).map(r => {
-      const id = r.thing?.id ?? `${r.kind}-${r.at}`, pin = r.block && state.pins[id], done = r.thing && Isles.isFull(r.thing);
-      return { ...r, id, brief: brief(r.name), at: pin ? pin[0] : r.at, to: pin ? pin[1] : r.to ?? r.at + EXAM_LONG, open: !r.to, still: !MOVES.includes(r.kind) || Boolean(done), first: ["study", "own-moves"].includes(r.kind) && /midterm|final|exam/i.test(r.name) };
-    });
-    const free = live ? loose(events, today, now, state.waits, state.carry) : { list: [], find: () => null };
-    const put = Object.entries(state.pins).filter(([id]) => !plain.some(r => r.id === id)).map(([id, [at, to]]) => { const thing = free.find(id); return thing && { id, at, to, name: thing.name, brief: brief(thing.name), branch: thing.branch, kind: "loose", note: "", still: Isles.isFull(thing), first: false, thing }; }).filter(Boolean);
-    const rows = [...plain, ...put].sort(byTime), prayers = all.filter(r => r.kind === "prayer");
+    const today = todayString(), live = date === today, state = live ? saved(events, today) : { start: null, pins: {}, waits: [] }, all = Isles.dayRows(events, date, now);
+    const prayers = all.filter(r => r.kind === "prayer");
     const breaks = scheduleFor(date).filter(b => b.kind === "break").map(b => ({ at: toMinutes(b.from), to: toMinutes(b.to) })); // food and Jumu'ah: not drawn, but nothing is moved into them
     const busy = [...breaks, ...prayers.map(p => ({ at: p.at, to: p.at + (p.part === 1 && shortWeekday(date) === "Fri" ? JUMUAH_LONG : PRAYER_LONG) }))];
+    const every = all.filter(r => !["prayer", "due"].includes(r.kind) && r.at < MINUTES_PER_DAY).map(r => {
+      const id = r.thing?.id ?? `${r.kind}-${r.at}`, pin = r.block && state.pins[id], done = r.thing && Isles.isFull(r.thing);
+      return { ...r, id, brief: brief(r.name), at: pin ? pin[0] : r.at, to: pin ? pin[1] : r.to ?? r.at + EXAM_LONG, open: !r.to, still: !MOVES.includes(r.kind) || Boolean(done), first: ["study", "own-moves"].includes(r.kind) && /midterm|final|exam/i.test(r.name) };
+    }), { plain, over } = settle(every, busy, r => state.pins[r.id]);
+    const free = live ? loose(events, today, now, state.waits, over) : { list: [], find: () => null };
+    const put = Object.entries(state.pins).filter(([id]) => !plain.some(r => r.id === id)).map(([id, [at, to]]) => { const thing = free.find(id); return thing && { id, at, to, name: thing.name, brief: brief(thing.name), branch: thing.branch, kind: "loose", note: "", still: Isles.isFull(thing), first: false, thing }; }).filter(Boolean);
+    const rows = [...plain, ...put].sort(byTime);
     const bar = start === undefined ? state.start : start, shown = (bar === null ? rows : follow(rows, busy, bar)).map(r => (live && r.thing ? { ...r, thing: stepAt(r, now) } : r));
     const placed = new Set(shown.map(r => r.id));
-    return { live, rows, shown, busy, start: bar, prayers, due: all.filter(r => r.kind === "due"), loose: free.list.filter(t => !placed.has(t.id)), placed: put.filter(r => placed.has(r.id) && !r.still), carry: state.carry };
+    return { live, rows, shown, busy, start: bar, prayers, due: all.filter(r => r.kind === "due"), loose: free.list.filter(t => !placed.has(t.id)), placed: put.filter(r => placed.has(r.id) && !r.still) };
+  }
+
+  // What came over from an earlier day keeps its time if nothing is there, or takes the first gap after it, or the first in the day. over: no room at all.
+  function settle(rows, busy, isPut) {
+    const loose = rows.filter(r => r.from && !r.still && !isPut(r)), over = [];
+    let plain = rows.filter(r => !loose.includes(r));
+    for (const r of loose) {
+      const long = r.to - r.at, fits = at => gaps(plain, busy, at, Math.max(DAY_END, r.to)).find(([a, b]) => b - a >= long), free = !plain.some(o => o.at < r.to && o.to > r.at), slot = free ? [r.at] : fits(r.at) ?? fits(MORNING);
+      if (slot) plain = [...plain, { ...r, at: slot[0], to: slot[0] + long }]; else over.push(r.id);
+    }
+    return { plain, over };
   }
 
   // Free time from `at` until `end`, as [from, to] pairs.
@@ -159,13 +188,18 @@ const Plan = (() => {
 
   // ---- Things you add yourself ----
 
+  // The day something is on. Not done, it goes on to the next day, until it is.
+  const dayOf = (events, e, ticks = tickDays(events)) => (e.at && e.on < todayString() && !e.days?.length && mayMove(e) ? ticks.get(ownBlock(e, e.on).id) ?? todayString() : e.on);
   // What you typed that is on this day, each with the block a tick is saved under.
   function ownOn(events, date) {
-    const isOn = e => (e.days?.length ? e.on <= date && (!e.until || date <= e.until) && e.days.includes(dayOfWeek(date)) && !e.skip?.includes(date) : e.on === date);
-    return events.filter(e => isOwn(e) && e.at && isOn(e)).map(e => {
-      const branch = e.course ? "academics" : "personal", from = toMinutes(e.at), to = Math.min(MINUTES_PER_DAY - 1, from + e.long);
-      return { event: e, branch, block: { id: `own.${date}.${e.id}`, from: e.at, to: minutesToHhmm(to), kind: e.course ? "study" : "own", course: e.course, title: e.name, branch }, attend: Boolean(e.days?.length && !mayMove(e)) }; // attend: a class that comes back every week isn't something to tick
-    });
+    const ticks = tickDays(events), once = e => dayOf(events, e, ticks);
+    const isOn = e => (e.days?.length ? e.on <= date && (!e.until || date <= e.until) && e.days.includes(dayOfWeek(date)) && !e.skip?.includes(date) : once(e) === date);
+    return events.filter(e => isOwn(e) && e.at && isOn(e)).map(e => ({ event: e, block: ownBlock(e, e.days?.length ? date : e.on), branch: ownBranch(e), from: !e.days?.length && e.on < date ? e.on : null, attend: Boolean(e.days?.length && !mayMove(e)) })); // attend: a class that comes back every week isn't something to tick
+  }
+  const ownBranch = e => (e.course ? "academics" : "personal");
+  function ownBlock(e, date) {
+    const from = toMinutes(e.at), to = Math.min(MINUTES_PER_DAY - 1, from + e.long);
+    return { id: `own.${date}.${e.id}`, from: e.at, to: minutesToHhmm(to), kind: e.course ? "study" : "own", course: e.course, title: e.name, branch: ownBranch(e) };
   }
   const addOwn = (events, today, thing) => [...events, { date: today, activity: "plan", ...thing }];
   const editOwn = (events, id, change) => events.map(e => (e.id === id ? { ...e, ...change } : e));
@@ -216,5 +250,5 @@ const Plan = (() => {
     return { name, on: at === null && when === today ? null : when, at: at === null ? null : minutesToHhmm(at), long: long ?? (at === null ? LONG.errand : LONG.own), ...(course ? { course } : {}), ...(days ? { days } : {}), ...(days && until ? { until } : {}) };
   }
 
-  return { DAY_END, latest, endFor, mayMove, OWN_LONG: LONG.own, roundUp, isOwn, ownOn, brief, day, story, late, startAt, gapFor, put, takeOut, addOwn, editOwn, skipOwn, removeOwn, courseOf, read };
+  return { DAY_END, latest, endFor, mayMove, OWN_LONG: LONG.own, roundUp, isOwn, ownOn, dayOf, brief, day, story, late, startAt, gapFor, put, takeOut, addOwn, editOwn, skipOwn, removeOwn, courseOf, read };
 })();

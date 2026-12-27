@@ -143,7 +143,7 @@ const Sheets = (() => {
       return {
         title: "Change this", save: "Save", clear: e.days?.length ? "Remove all of them" : "Remove it",
         fields: [
-          { name: "name", type: "text", label: "What", value: e.name, hint: "Dentist" }, { name: "on", type: "date", label: e.days?.length ? "From" : "Day", value: e.on ?? "" }, { name: "at", type: "time", label: "Time, if it has one", value: e.at ?? "" }, { name: "long", type: "number", label: "Minutes", value: e.long },
+          { name: "name", type: "text", label: "What", value: e.name, hint: "Dentist" }, { name: "on", type: "date", label: e.days?.length ? "From" : "Day", value: Plan.dayOf(model.events, e) ?? "" }, { name: "at", type: "time", label: "Time, if it has one", value: e.at ?? "" }, { name: "long", type: "number", label: "Minutes", value: e.long },
           { name: "day", type: "days", label: "Every week on", value: e.days ?? [], options: WEEK }, ...(e.days?.length ? [{ name: "until", type: "date", label: "Last day, if it ends", value: e.until ?? "" }] : []),
           { name: "moves", type: "choice", label: "When you start late", value: Plan.mayMove(e) ? "yes" : "no", options: [{ id: "no", name: "It stays" }, { id: "yes", name: "It can move" }] },
         ],
@@ -151,11 +151,12 @@ const Sheets = (() => {
       };
     },
     answer: ({ events, today }, id, values) => {
+      const was = byId(events, id), on = values.on && values.on === Plan.dayOf(events, was) ? was.on : values.on; // left alone, it stays the thing it was
       const name = values.name.trim().slice(0, MAX_NAME_LENGTH), long = Number(values.long), days = WEEK.map(d => d.id).filter(d => values[`day${d}`]), at = values.at || null, stays = values.moves !== "yes";
       if (!name) return wrong("name", "Give it a name first");
       if (!Number.isInteger(long) || long < 5 || long > 720) return wrong("long", "Type the minutes, from 5 to 720");
       if (days.length && !at) return wrong("at", "Give it a time to come back at");
-      const { course: _was, ...change } = { name, on: values.on || (at ? today : null), at, long, stays, days: days.length ? days : undefined, until: (days.length && values.until) || undefined, course: undefined }, course = Plan.courseOf(name);
+      const { course: _was, ...change } = { name, on: on || (at ? today : null), at, long, stays, days: days.length ? days : undefined, until: (days.length && values.until) || undefined, course: undefined }, course = Plan.courseOf(name);
       return { step: list => Plan.editOwn(list, id, { ...change, course }), words: `${name} saved` };
     },
     pick: (model, id, picked) => {
