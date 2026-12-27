@@ -324,6 +324,7 @@ const IslesApp = (() => {
     const box = $("#say"), masjid = prayer && !Isles.prayerThing(model.events, prayer, model.today, model.now).gold && Isles.isFull(Isles.prayerThing(model.events, prayer, model.today, model.now));
     box.innerHTML = `<span role="status"></span>${masjid ? `<button type="button" data-masjid="${prayer.id}">At the masjid</button>` : ""}${canUndo ? '<button type="button" data-undo>Undo</button>' : ""}`;
     box.firstChild.textContent = text;
+    box.classList.toggle("top", Boolean($(".place, .planner"))); // in the strip at the top, where it covers nothing to tap
     box.classList.add("on");
     clearTimeout(quiet);
     quiet = setTimeout(hush, canUndo ? 6000 : 2200);

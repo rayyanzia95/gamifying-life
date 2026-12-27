@@ -55,3 +55,14 @@
 @media (min-width: 860px), (orientation: landscape) and (max-height: 560px) {
   .place > .two { grid-template: "picture now" auto "before now" 1fr / minmax(0, 1fr) minmax(0, 1fr); } .picture { grid-area: picture; } .now-part { grid-area: now; } .before-part { grid-area: before; } .today .strings { margin-inline: 0; }
 }
+
+/* ---- The day before the words: on a narrow screen, today's lanterns come straight after the picture ---- */
+@media (max-width: 859px) and (orientation: portrait), (max-width: 859px) and (min-height: 561px) {
+  .place > .two { display: flex; flex-direction: column; } :is(.picture, .now-part) { display: contents; } .two > .before-part { order: 4; } .now-part > .sec { order: 3; } .now-part > .today { order: 1; padding-top: 14px; } .picture > .under { order: 2; padding-top: 24px; } .two .stage { flex: none; }
+}
+
+/* What just happened, with Undo: on a page that scrolls it takes the strip at the top, so no lantern is ever under it. */
+[data-look="lantern"] #say { color: #1f2640; background: #f3efe6; }
+#say.top { inset: 6px 8px auto; width: auto; max-width: none; min-height: 48px; transform: translateY(-6px); } #say.top span { flex: 1; } #say.top button { align-self: stretch; } [data-view="place"] #say.top { left: 52px; min-height: 74px; } [data-view="planner"] #say.top { min-height: 58px; } #say.top.on { transform: none; }
+
+@media (min-width: 860px), (orientation: landscape) and (max-height: 560px) { #say.top { inset-inline: max(8px, calc(50% - 500px)); } [data-view="place"] #say.top { left: max(60px, calc(50% - 450px)); } }
