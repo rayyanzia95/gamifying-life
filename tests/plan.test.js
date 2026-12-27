@@ -158,6 +158,9 @@ ok("reads a line the way it is said", () => {
   is("call sunil sat", { name: "Call sunil", on: "2026-11-21" });
   is("feb 30 party 5pm", { at: "17:00" });
   is("4pm", { name: "" });
+  is("study physics 7:30pm", { course: "phys", at: "19:30" });
+  is("study economics", { course: "econ" });
+  is("study history 5pm", { course: null });
   is("CMPUT 175 study 8pm", { course: "cmput", moves: true, at: "20:00", name: "CMPUT 175 study" });
 });
 

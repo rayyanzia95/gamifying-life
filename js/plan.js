@@ -175,7 +175,7 @@ const Plan = (() => {
   const MONTH = "(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*", DAY_NAME = "(?:sun|mon|tue|tues|wed|wednes|thu|thur|thurs|fri|sat|satur)(?:day)?s?";
   const MOVABLE = /\b(study|studying|read|reading|review|revise|revision|homework|assignment|practice|prep|gym|workout|clean|cleaning|laundry|errands?|journal)\b/i; // what usually can wait; the question asks
   // Study for one of the term's courses earns like any study; "Study Skills" is a course too, so the word study alone names none.
-  const courseOf = (name, moves) => (moves && name.split(" ").filter(word => !/^study/i.test(word)).map(courseIdFromText).find(Boolean)) || undefined;
+  const courseOf = (name, moves) => (moves && name.split(" ").filter(word => !/^study/i.test(word)).map(word => courseIdFromText(word) ?? ACADEMICS.courses.find(c => word.toLowerCase().startsWith(c.id))?.id).find(Boolean)) || undefined; // "physics" is phys
   // "Dentist Tue 4pm", "MATH 125 lecture Mon Wed Fri 10 to 10:50am until Apr 9", "study phys tomorrow 2pm for 90 min", "buy milk"
   // → { name, on, at, long, moves, course?, days?, until? }. A time with no day is on `day`, the one you are looking at; neither is an errand. Two days or more, or "every", comes back each week.
   function read(text, today, now, day = today) {
