@@ -370,19 +370,21 @@ const IslesApp = (() => {
     showHeld();
   }
   const showHeld = () => IslesPull.patch($(".day"), DayView.band(IslesDraw.kit(model.look), model), { bar: DayView.barAt(model), words: DayView.barWords(model), on: model.plan.start !== null, story: Plan.story(model.plan) || (state.hold ? undefined : ""), upNext: DayView.nextUp(model), holding: state.hold?.id });
-  // One thing is being slid to another time. Where it is now in minutes, or null when it stays (then this says why).
+  // One thing is lifted. { at, slides, bin }: where it is now, whether it can have another time, and what the trash does with it. null when it stays (then this says why).
   function pickUp(id) {
     const { plan, now, today, dayAt } = model, row = plan.shown.find(r => r.id === id), { from, to, per } = DayView.band(IslesDraw.kit(model.look), model);
+    if (!row?.slides && row?.bin) { model = { ...model, frame: { from, to } }; return { at: row.at, slides: false, bin: Plan.binWords[row.bin] }; }
     if (!row?.slides) {
-      if (row && dayAt >= today) say(row.thing && Isles.isFull(row.thing) ? `${row.brief} is done.` : row.repeats ? `${row.brief} comes back every week. Its time is under Change.` : `${row.brief} stays at ${DayView.clock(row.at)}.`);
+      if (row && dayAt >= today) say(row.thing && Isles.isFull(row.thing) ? `${row.brief} is done.` : `${row.brief} stays at ${DayView.clock(row.at)}.`);
       return null;
     }
     const whole = plan.rows.find(r => r.id === id), long = whole.to - whole.at, others = plan.shown.filter(r => r.id !== id);
     const least = Math.max(plan.live ? Plan.roundUp(now) : 0, plan.start ?? 0, Math.ceil(from / 15) * 15), most = to - 20 - long;
-    if (most < least) { say(`${row.brief} has nowhere later to go today.`); return null; }
+    const bin = row.bin && Plan.binWords[row.bin];
+    if (most < least) { if (!bin) say(`${row.brief} has nowhere later to go today.`); else model = { ...model, frame: { from, to } }; return bin ? { at: row.at, slides: false, bin } : null; }
     // On a phone five minutes is too fine for a finger: it goes by the quarter, and to where another thing ends or begins.
     model = { ...model, frame: { from, to }, slip: { was: row.at, least, most, step: per * 5 >= 7 ? 5 : 15, marks: others.flatMap(r => [Plan.roundUp(r.to), Math.floor((r.at - long) / 5) * 5]).filter(m => m >= least && m <= most) } };
-    return row.at;
+    return { at: row.at, slides: true, bin };
   }
   function slideTo(id, minutes) {
     const { least, most, step, marks } = model.slip, near = Math.min(most, Math.max(least, minutes)), grid = Math.min(most, Math.max(least, Math.round(near / step) * step));
@@ -393,10 +395,12 @@ const IslesApp = (() => {
     showHeld();
     return at;
   }
-  function putDown() {
+  function putDown(id, stuck) {
+    const still = stuck && model.plan.shown.find(r => r.id === id);
+    if (still) say(still.thing && Isles.isFull(still.thing) ? `${still.brief} is done.` : still.repeats ? `${still.brief} comes back every week. Its time is under Change.` : `${still.brief} has nowhere later to go today.`);
     const { hold } = state, { today, now, dayAt, slip } = model;
     state.hold = undefined;
-    if (!hold || hold.at === slip.was || !$(".day")) return draw();
+    if (!hold || hold.at === slip.was || !$(".day")) return draw(); // nothing changed: it goes back to its place
     learned(SLIDE_KEY);
     const before = new Map(Plan.day(model.events, dayAt, now).shown.map(r => [r.id, r.at])), { shown } = model.plan, row = shown.find(r => r.id === hold.id);
     const over = shown.find(r => r !== row && r.at < row.to && r.to > row.at), others = shown.filter(r => r !== row && before.has(r.id) && before.get(r.id) !== r.at).map(r => r.brief);
@@ -411,6 +415,13 @@ const IslesApp = (() => {
     saveStart(start);
   }
   const saveStart = start => save(list => Plan.startAt(list, model.today, model.now, start), { branch: "overall", words: start === null ? "Back to how it was" : `Starting at ${DayView.clock(start)}` });
+  function toss(id) {
+    const { today, now, dayAt } = model, { words } = Plan.bin(model.events, today, now, dayAt, id);
+    Object.assign(state, { hold: undefined });
+    learned(SLIDE_KEY);
+    save(list => Plan.bin(list, today, now, dayAt, id).events, { branch: "overall", words });
+  }
+
   function fitIn(id) {
     const { name } = model.plan.loose.find(t => t.id === id), slot = Plan.gapFor(model.events, model.today, model.now, id);
     if (!slot) return say(`No room for ${name} today. It stays on the list.`);
@@ -596,7 +607,7 @@ const IslesApp = (() => {
   });
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
   IslesSwipe.listen($("#ui"), ".islands", () => world && $("#world canvas"));
-  const bar = IslesPull.listen($("#ui"), { geometry: () => DayView.band(IslesDraw.kit(model.look), model), bar: () => DayView.barAt(model), move: pullTo, done: letGo, pick: pickUp, slide: slideTo, drop: putDown });
+  const bar = IslesPull.listen($("#ui"), { geometry: () => DayView.band(IslesDraw.kit(model.look), model), bar: () => DayView.barAt(model), move: pullTo, done: letGo, pick: pickUp, slide: slideTo, drop: putDown, toss });
   document.addEventListener("submit", event => { event.preventDefault(); submit(event.target); });
   document.addEventListener("input", event => { if (event.target.name === "until") { if (state.playing) { stopGrowing(); $("[data-play]").textContent = "Watch it grow"; } regrow(shiftDate(model.place.term.from, Number(event.target.value))); } });
   document.addEventListener("change", event => {

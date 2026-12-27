@@ -281,3 +281,27 @@ ok("what can be slid: study and what you typed, also on a day to come; not class
   const free = Plan.day([], TODAY, at(8)).loose[0].id, fitted = plain(Plan.put([], TODAY, at(8), free, [at(20), at(20, 30)])), moved = plain(Plan.move(fitted, TODAY, at(8), TODAY, free, at(21))); // what was fitted in can be slid too
   assert.equal(Plan.day(moved, TODAY, at(8)).shown.find(r => r.id === free).at, at(21));
 });
+
+ok("into the trash: what you typed is gone, a weekly thing is skipped once, study is off that day, and what was fitted in goes back to the list", () => {
+  const events = [own("n", { name: "Nap", at: "21:00", long: 20 }), own("w", { name: "Chai", days: [3], at: "20:00" })], day = Plan.day(events, TODAY, at(8)), of = name => day.shown.find(r => r.brief.startsWith(name)), away = (list, row) => plain(Plan.bin(list, TODAY, at(8), TODAY, row.id)), xp = xpByBranch(events).overall;
+  assert.deepEqual([of("Nap").bin, of("Chai").bin, of("PHYS Midterm 2 prep").bin, day.shown.find(r => r.kind === "class").bin], ["remove", "skip", "off", null]);
+  let { events: next, words } = away(events, of("Nap"));
+  assert.deepEqual([words, next.length], ["Nap removed", 1]);
+  ({ events: next, words } = away(events, of("Chai")));
+  assert.deepEqual([words, next.find(e => e.id === "w").skip], ["No Chai this Wednesday", [TODAY]]);
+  const study = of("PHYS Midterm 2 prep");
+  ({ events: next, words } = away(events, study));
+  assert.match(words, /is off today$/);
+  assert.equal(Plan.day(next, TODAY, at(8)).shown.some(r => r.id === study.id), false);
+  assert.equal(Plan.day(next, TODAY, at(8)).loose.some(t => t.id === study.id), false);
+  on(shiftDate(TODAY, 1), () => assert.equal(Plan.day(next, shiftDate(TODAY, 1), at(8)).loose.some(t => t.id === study.id), false)); // thrown away, it doesn't come along either
+  assert.equal(xpByBranch(next).overall, xp);
+  const free = day.loose[0].id, fitted = plain(Plan.put(events, TODAY, at(8), free, [at(21, 30), at(22)]));
+  ({ events: next, words } = away(fitted, { id: free }));
+  assert.match(words, /back on the list$/);
+  assert.ok(Plan.day(next, TODAY, at(8)).loose.some(t => t.id === free));
+});
+
+ok("every day of the timetable still says where the trash takes each thing", () => {
+  for (const date of ["2026-11-20", "2026-12-08"]) for (const r of Plan.day([], date, at(8)).shown) assert.equal(r.bin, ["study", "chore", "msa"].includes(r.kind) ? "off" : null, r.name);
+});

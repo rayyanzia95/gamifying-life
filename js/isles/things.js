@@ -234,7 +234,7 @@ const Isles = {};
     const today = todayString(), ticked = plannedTicks(events), dues = deadlinesBetween(date, shiftDate(date, 1)), exams = new Set(dues.filter(d => d.kind === "exam").map(d => d.course));
     const late = daysBetween(date, today), canPray = late >= 0 && late <= BACKFILL.maxDaysBack;
     const prayers = FARDS.map((p, i) => { const thing = prayerThing(events, p, date, now); return { at: prayerOpensAt(p.id, date), kind: "prayer", part: i, name: p.name, note: thing.closed ? "" : thing.note, thing: { ...thing, closed: thing.closed || !canPray } }; });
-    const blocks = scheduleFor(date).filter(b => !["break", "flex"].includes(b.kind) && !(b.kind === "exam" && exams.has(b.course))).map(b => {
+    const off = new Set(Plan.offIds(events)), blocks = scheduleFor(date).filter(b => !off.has(b.id) && !["break", "flex"].includes(b.kind) && !(b.kind === "exam" && exams.has(b.course))).map(b => {
       const [, name, place, rest] = /^(.*?) \((.*?)\)(.*)$/.exec(b.title) ?? [null, b.title, "", ""], tickable = b.kind === "study" || b.kind === "chore" || b.kind === "msa", done = ticked.has(b.id);
       const branch = b.kind === "chore" ? "chores" : b.course === "msa" ? "deen" : "academics";
       return { at: toMinutes(b.from), to: toMinutes(b.to), kind: b.kind, name: curly(name), note: curly([place + (rest ?? ""), b.note].filter(Boolean).join(", ")), branch, block: tickable ? b : null,

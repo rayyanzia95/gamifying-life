@@ -11,7 +11,7 @@ const DayView = (() => {
   const barAt = ({ plan, now }) => plan.start ?? now, barWords = ({ plan, now }) => (plan.start === null ? `Now, ${clock(now)}` : `Start ${clock(plan.start)}`);
 
   // How it works, until it has been done once.
-  const howTo = ({ plan, hint }) => [hint.bar && "Haven’t started yet? Pull the arrow to when you will.", hint.slide && plan.shown.some(r => r.slides) && "To move one thing, slide it sideways."].filter(Boolean).join(" ");
+  const howTo = ({ plan, hint }) => [hint.bar && "Haven’t started yet? Pull the arrow to when you will.", hint.slide && plan.shown.some(r => r.slides) && "To move one thing, slide it sideways. To remove it, hold it and drop it in the trash."].filter(Boolean).join(" ");
 
   // Where everything goes: { W, x, from, to, per, tall, pills, aside, html }. aside: how far the bar's label steps off its arrow to stay on the screen.
   function band(kit, model) {
@@ -30,7 +30,7 @@ const DayView = (() => {
       const [side, taken] = sides.find(([, t]) => free(last, t)), full = lit(r);
       (used[last] ??= []).push(taken);
       const does = !r.thing || r.thing.closed ? `data-about="${esc(r.id)}"` : `data-log="${esc(r.id)}" ${r.thing.sheet ? 'aria-haspopup="dialog"' : `aria-pressed="${full}"`}`;
-      return `<button type="button" class="pill ${side} ${full ? "lit" : ""} ${r.thing ? "" : "set"} ${live && r.to <= now ? "past" : ""} ${r.kind === "exam" ? "exam" : ""} ${r.slides ? "slides" : ""}" data-land="${r.branch ?? "academics"}" data-id="${esc(r.id)}" ${does} aria-label="${esc([r.name, times(r), r.note].filter(Boolean).join(", "))}" style="top: ${px(last * row)}px; left: ${px(taken[0])}px; width: ${px(w + words)}px; --w: ${px(w)}px; --words: ${px(words - gap)}px"><span class="length">${full ? icon("check", 18) : ""}</span><span class="what"><b>${esc(r.brief)}</b><small>${times(r)}</small></span></button>`;
+      return `<button type="button" class="pill ${side} ${full ? "lit" : ""} ${r.thing ? "" : "set"} ${live && r.to <= now ? "past" : ""} ${r.kind === "exam" ? "exam" : ""} ${r.slides || r.bin ? "slides" : ""}" ${r.bin ? 'aria-keyshortcuts="Delete"' : ""} data-land="${r.branch ?? "academics"}" data-id="${esc(r.id)}" ${does} aria-label="${esc([r.name, times(r), r.note].filter(Boolean).join(", "))}" style="top: ${px(last * row)}px; left: ${px(taken[0])}px; width: ${px(w + words)}px; --w: ${px(w)}px; --words: ${px(words - gap)}px"><span class="length">${full ? icon("check", 18) : ""}</span><span class="what"><b>${esc(r.brief)}</b><small>${times(r)}</small></span></button>`;
     });
     // Prayers can stand so close, on a small phone or a long summer day, that their names would touch: the next one then hangs its name lower.
     const lamps = prayers.filter(p => p.at >= from), low = [], reach = [-99, -99, -99];
@@ -77,7 +77,7 @@ const DayView = (() => {
     // With nothing planned, adding something comes first, and so does the word that a class can come back every week.
     const form = `<form class="typed" data-plan><input name="line" aria-label="Add something" placeholder="Dentist Tue 4pm" autocomplete="off" enterkeyhint="done" maxlength="90"><button type="submit" class="go">Add</button></form>`, bare = !plan.shown.length, tip = '<p class="tip">For a class, type it with its days: MATH 125 lecture Mon Wed 10 to 10:50am until Apr 9</p>';
     const under = `<div class="below"><div>${bare ? form + tip : ""}${due}${live ? looseList(kit, model) : ""}${added(kit, model)}${bare ? "" : form}</div>${model.aside ? `<aside><h2 class="part">Coming up</h2>${help.comingUp(kit, model)}</aside>` : ""}</div>`;
-    return `<div class="day ${whole ? "whole-day" : ""}">${live ? `<div class="up-next"><p>${nextUp(model)}</p>${button}</div>` : ""}${band(kit, model).html}${canPull(model) ? `<p class="story" aria-live="polite">${esc(story)}</p>` : ""}${gone.length ? `<button type="button" class="quiet earlier" data-earlier aria-expanded="${Boolean(earlier)}">Earlier today: ${esc(gone.map(r => r.brief).join(", "))}</button>${earlier ? `<ul class="before">${gone.map(before).join("")}</ul>` : ""}` : ""}${under}</div>`;
+    return `<div class="day ${whole ? "whole-day" : ""}">${live ? `<div class="up-next"><p>${nextUp(model)}</p>${button}</div>` : ""}${band(kit, model).html}${canPull(model) ? `<p class="story" aria-live="polite">${esc(story)}</p>` : ""}${gone.length ? `<button type="button" class="quiet earlier" data-earlier aria-expanded="${Boolean(earlier)}">Earlier today: ${esc(gone.map(r => r.brief).join(", "))}</button>${earlier ? `<ul class="before">${gone.map(before).join("")}</ul>` : ""}` : ""}${under}<div class="bin" aria-hidden="true">${icon("trash", 24)}<span></span></div></div>`;
   }
 
   return { day, band, barAt, barWords, nextUp, clock };

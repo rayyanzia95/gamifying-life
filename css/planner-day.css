@@ -25,6 +25,10 @@
 /* ---- What is planned ---- */
 .stairs { position: relative; height: var(--tall); } .stairs .empty { padding: 6px 0; font-size: 1.0625rem; color: var(--page-soft); }
 .pill { position: absolute; z-index: 1; display: flex; align-items: center; gap: 0.4375rem; height: 2.875rem; text-align: left; white-space: nowrap; transition: left 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; } .pill.l { flex-direction: row-reverse; text-align: right; } .pill.held { z-index: 3; transition-duration: 0.09s; } .pill.held .length { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold, var(--ink)) 70%, transparent); } [data-look="tile"] .pill.held .length { box-shadow: none; filter: brightness(1.15); } .pill.held .what small { font-weight: 700; color: var(--gold, var(--ink)); } @media (hover: hover) { .pill.slides { cursor: grab; } } :is(.pulling, .sliding) .pill { cursor: grabbing; } .pill.off { opacity: 0; pointer-events: none; }
+.sliding .band { z-index: 3; overflow: visible; overflow-x: clip; } .pill.held.over .what { opacity: 0; } .pill.held.over .length { scale: 0.8; }
+/* The trash opens at the foot of the screen while something is lifted */
+.bin { position: fixed; z-index: 2; inset: auto 0 calc(51px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 12px; height: 92px; padding-top: 14px; font-size: 1.125rem; font-weight: 600; color: var(--page-ink); background: linear-gradient(transparent, var(--behind-day) 34%); visibility: hidden; opacity: 0; translate: 0 24px; transition: opacity 0.2s, translate 0.2s, visibility 0.2s; pointer-events: none; }
+.bin.open { visibility: visible; opacity: 1; translate: none; } .bin svg { flex: none; transition: scale 0.15s; } .bin.over { color: var(--gold, var(--ink)); } .bin.over svg { scale: 1.35; }
 .pill .what { flex: 0 1 auto; min-width: 0; max-width: var(--words); } .pill .what b { max-width: 100%; overflow: hidden; font-size: 1rem; font-weight: 600; text-overflow: ellipsis; } .pill .what small { margin: 0; line-height: 1.15; }
 .length { flex: none; display: grid; place-items: center; width: var(--w); height: 1.875rem; border-radius: 1rem; transition: background 0.25s, box-shadow 0.25s; } .pill:not(:disabled):active .length { scale: 0.95; }
 [data-look="lantern"] .length { color: #2b1b06; border: 1.5px solid color-mix(in srgb, var(--top) 85%, #fff); background: color-mix(in srgb, var(--top) 30%, transparent); } [data-look="lantern"] .lit .length { background: var(--top); box-shadow: 0 0 16px color-mix(in srgb, var(--top) 65%, transparent); } [data-look="lantern"] .set .length { border-color: transparent; background: #d3cab6; }
@@ -39,9 +43,11 @@
 .fit li > .quiet { flex: none; font-size: 1rem; } .fit .more { min-width: 48px; margin-left: 20px; } .fit .empty { padding: 6px 20px; }
 .typed { display: flex; align-items: end; gap: 14px; margin: 18px 20px 0; } .typed input { flex: 1; min-width: 0; height: 46px; padding: 0; font: inherit; font-size: 1.0625rem; color: inherit; background: none; border: 0; border-bottom: 1.5px solid var(--cord, var(--ink)); border-radius: 0; } .tip { margin: 10px 20px 0; font-size: 1rem; line-height: 1.4; color: var(--page-soft); text-wrap: pretty; } .typed input::placeholder { color: var(--page-soft); opacity: 1; } .typed input:focus-visible { outline: none; border-color: var(--gold, var(--ink)); border-bottom-width: 2.5px; }
 
+
 /* The question that changes one of them: a day, a time and its minutes side by side, the week as one row */
 .sheet > :is(.time, .time + .number:not(:only-of-type)) { grid-column: span 3; } .sheet input[type="time"] { color-scheme: dark; } .sheet .week-days > div { display: grid; grid-template-columns: repeat(7, 1fr); column-gap: 0; margin-inline: -8px; padding-top: 6px; } [data-look="lantern"] .sheet .week-days > div { margin-inline: -15px; } .sheet .week-days label { flex-direction: column; gap: 3px; min-height: 52px; font-size: 1rem; }
 
 @media (min-width: 860px), (orientation: landscape) and (max-height: 560px) { .day { max-width: 1040px; margin: 0 auto; } }
 @media (min-width: 860px) { .below { display: grid; grid-template-columns: minmax(0, 1fr) 380px; margin-top: 14px; } .below:not(:has(aside)) { display: block; max-width: 620px; } }
-@media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
+@media (orientation: landscape) and (max-height: 560px) { .bin { height: 68px; bottom: 45px; } }
+@media (prefers-reduced-motion: reduce) { .pill, .bin { transition: none; } }
