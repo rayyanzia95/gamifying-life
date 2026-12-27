@@ -52,6 +52,7 @@
     for (const b of $$(".hours button")) { const r = b.querySelector("svg").getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!$(".ask") && hit && !b.contains(hit) && !hit.contains(b)) out.push(`covered marker ${b.textContent}`); }
     const texts = $$(".mobile :is(b, small, .hours span:not(.sr)), .string :is(b, small), .knob span, .night p, .answers > *, .ask h2").filter(e => !$(".over") || e.closest(".over")).map(e => { const q = document.createRange(); q.selectNodeContents(e); return [e.textContent, q.getBoundingClientRect(), e.closest("button, a") ?? e]; });
     texts.forEach(([a, x, p], i) => texts.slice(i + 1).forEach(([b, y, s]) => { if (p !== s && Math.min(x.right, y.right) - Math.max(x.left, y.left) > -2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3) out.push(`text ${a} on ${b}`); }));
+    for (const e of $$(".page, .front, .over")) if (getComputedStyle(e).pointerEvents === "none" && !(e.matches(".front") && matchMedia("(hover: hover) and (pointer: fine)").matches)) out.push(`an iPhone can't scroll ${e.className}`);
     if (page && page.scrollWidth > page.clientWidth + 1) out.push("page scrolls sideways");
     const low = $(".low:not(.over)")?.getBoundingClientRect(), high = $(".high")?.getBoundingClientRect();
     if (low && high) { const gap = low.top + (look === "lantern" ? 40 : 0) - high.bottom; if (gap < 0 && low.right > high.left && low.left < high.right) out.push(`header meets controls ${(-gap).toFixed()}`); }

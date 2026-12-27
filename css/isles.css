@@ -39,6 +39,7 @@ svg { display: block; }
 
 #ui { position: absolute; inset: 0; pointer-events: none; }
 #ui > * > * { pointer-events: auto; }
+#ui :is(.page, .front, .over) { pointer-events: auto; } /* an iPhone won't scroll a box that ignores touches, whatever is inside it (WebKit bug 183870) */
 .high { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: flex-start; padding: 14px 20px 0; color: var(--sky-ink); }
 .high::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -44px; background: linear-gradient(var(--behind) 62%, transparent); pointer-events: none; }
 #ui .high::before { pointer-events: none; }
