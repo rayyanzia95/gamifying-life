@@ -1,5 +1,6 @@
 // Browser checks for islands.html (layout, contrast, taps). In its console: (0,eval)(await (await fetch("/tools/isles-check.js")).text());
-// then await T.behave(), await T.all(), await T.allFlat(). Each returns only what is wrong. all and allFlat take ["lantern"] or ["tile"] for one look.
+// then await T.behave(), await T.all(), await T.allFlat(). Each returns only what is wrong. all and allFlat take ["lantern"] or ["tile"] for one look;
+// T.part = [0, 3] first checks only a third of the screens (then [1, 3] and [2, 3]), so that several browsers can share the work.
 (() => {
   const nap = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const real = window.__real ??= { load: loadEvents, save: saveEvents, settings: loadSettings, today: todayString, clock: Isles.clock };
@@ -11,7 +12,7 @@
   };
   T.on();
   T.WORDS = { long: [["person", "Aunt Shaheena"], ["person", "Muhammad Abdurrahman"], ["person", "Amina"], ["person", "Zain"], ["person", "Uncle Farooq"], ["person", "Hassan"]].map(([activity, name], i) => ({ id: "p" + i, date: "2026-10-01", activity, name, group: "family", rhythm: "weekly" })) };
-  const SCREENS = [["home"], ["home", "today"], ["home", "further"], ["home", "furthest"], ["home", "over"], ["deen"], ["deen", "week"], ["health"], ["health", "week"], ["health", "lunch"], ["academics"], ["academics", "week"], ["money"], ["money", "spending"], ["money", "food"], ["people"], ["people", "week"], ["chores"], ["chores", "week"], ["personal"], ["planner"], ["planner", "week"], ["planner", "next"], ["more"], ["deen", "isha"], ["deen-full"], ["money", "?goal"], ["money", "?budget"], ["money", "?edit-spend"], ["money", "?one-deposit"], ["people", "?people"], ["people", "?edit-person"], ["people", "?new-date"], ["people", "?date"], ["chores", "?new-chore"], ["chores", "?chore"], ["personal", "?new-book"], ["personal", "?book"], ["health", "yesterday"], ["academics", "exams"]];
+  const SCREENS = [["home"], ["home", "today"], ["home", "further"], ["home", "furthest"], ["home", "over"], ["deen"], ["deen", "week"], ["health"], ["health", "week"], ["health", "lunch"], ["academics"], ["academics", "week"], ["money"], ["money", "spending"], ["money", "food"], ["people"], ["people", "week"], ["chores"], ["chores", "week"], ["personal"], ["planner"], ["planner", "week"], ["planner", "next"], ["more"], ["deen", "isha"], ["deen-full"], ["money", "?goal"], ["money", "?budget"], ["money", "?edit-spend"], ["money", "?one-deposit"], ["people", "?people"], ["people", "?edit-person"], ["people", "?new-date"], ["people", "?date"], ["chores", "?new-chore"], ["chores", "?chore"], ["personal", "?new-book"], ["personal", "?book"], ["health", "yesterday"], ["academics", "exams"], ["review"], ["review", "opened"], ["review", "last"], ["review", "ahead"], ["study"], ["study", "every"], ["rewards"], ["rewards", "?new-reward"], ["rewards", "?reward"], ["settings"], ["settings", "?spreadsheet"]];
   T.go = async (to, extra) => {
     if (location.hash === "#" + to) $(`.pages a[href="#${to}"]`)?.click(); else location.hash = to;
     await nap(30); if (location.hash === "#" + to) dispatchEvent(new Event("hashchange"));
@@ -19,6 +20,7 @@
     const down = { today: 1, further: 1.8, furthest: 9, over: 1 }[extra]; // Home, scrolled: "over" also asks a question from there
     if (down) { $(".front").scrollTop = $(".front").clientHeight * down; await nap(20); if (extra === "over") $('.whole [data-log="dinner"]').click(); }
     else if (extra[0] === "?") $(`[data-ask^="${extra.slice(1)}"]`)?.click(); else if (extra === "yesterday") $(".today [data-date]")?.click(); else if (extra === "exams") $("details > summary")?.click();
+    else if (extra === "opened") $("[data-open]").click(); else if (extra === "last") $(".step [data-wk]").click(); else if (extra === "ahead") $("[data-fold] > summary").click(); else if (extra === "every") $('.count-line [data-course]').click();
     else if (extra === "week" && to !== "planner") $("[data-week]")?.click(); else if (to === "planner") $(`[data-view="${extra}"]`).click();
     else if (extra === "food") { $('[data-log="spending"]').click(); $('[data-pick="food"]').click(); }
     else if (extra === "isha") { const at = Isles.clock; Isles.clock = () => 1400; render(); if (!Isles.isFull(Isles.prayerThing(store, Isles.FARDS[4], todayString(), 1400))) $('[data-log="isha"]').click(); $('[data-log="isha"]').click(); Isles.clock = at; }
@@ -58,7 +60,7 @@
     if (low && high) { const gap = low.top + (look === "lantern" ? 40 : 0) - high.bottom; if (gap < 0 && low.right > high.left && low.left < high.right) out.push(`header meets controls ${(-gap).toFixed()}`); }
     return out;
   };
-  const each = async (check, looksToo = ["lantern", "tile"]) => { const o = {}; for (const l of looksToo) { T.set({ look: l }); for (const [to, extra] of SCREENS) { try { await T.go(to, extra); } catch (e) { o[[l, to, extra].join(" ")] = [String(e)]; continue; } await nap(40); const x = check(); if (x.length) o[[l, to, extra].filter(Boolean).join(" ")] = x; } } await T.go("home"); return o; };
+  const each = async (check, looksToo = ["lantern", "tile"]) => { const o = {}; for (const l of looksToo) { T.set({ look: l }); for (const [to, extra] of SCREENS.filter((_, i) => !T.part || i % T.part[1] === T.part[0])) { try { await T.go(to, extra); } catch (e) { o[[l, to, extra].join(" ")] = [String(e)]; continue; } await nap(40); const x = check(); if (x.length) o[[l, to, extra].filter(Boolean).join(" ")] = x; } } await T.go("home"); return o; };
   T.all = async (looks = ["lantern", "tile"]) => { $("#say").classList.remove("on"); const kept = structuredClone(store), o = await each(T.looks, looks); for (const l of looks) { T.set({ look: l }); await T.go("home"); for (const p of [0, 1, 2, 3, 4]) { $(`.hours [data-part="${p}"]`).click(); await nap(40); const x = T.looks(); if (x.length) o[`${l} home ${p}`] = x; } } T.set({ events: kept }); return [`${innerWidth}x${innerHeight}`, o]; };
   T.flat = () => { // text on solid backgrounds that is hard to read
     const cv = T.cv ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true }), P = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };

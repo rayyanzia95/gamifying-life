@@ -116,3 +116,4 @@ Spec: `docs/superpowers/specs/2026-12-22-borrowed-elements-design.md`. One commi
 | Type box | b055269 | "What did you do?" on Home; patterns, not AI; one undo | Words it should also know |
 | Day sky | 7763717 | Planner day as a sky, prayer clashes under it | |
 | Study world | see log | 3D islands per course, terms by date, replay, full screen | Speed on a real phone |
+| Lanterns and Tiles | see log | `islands.html`: every page but Appearance in two new looks, picked in Settings. Facts in `js/isles/pages.js` and `places`, drawing in `view-*.js`, saving in `app.js`. Browser checks: `tools/isles-check.js` | Finger scrolling on a real iPhone |
