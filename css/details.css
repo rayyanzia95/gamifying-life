@@ -63,7 +63,9 @@
 
 /* ---- Home: a window onto the islands, then all of today ---- */
 .front { position: absolute; z-index: 2; inset: 0 0 calc(51px + env(safe-area-inset-bottom)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; } .front::-webkit-scrollbar { display: none; }
-.window { position: relative; height: 100%; touch-action: pan-y; } #app .window .low { bottom: 0 !important; } #ui .window > :is(.high, .low) { pointer-events: none; } #ui .window > * > * { pointer-events: auto; }
+/* A finger on the islands turns them and never scrolls; from the lanterns down it scrolls. touch-action can't be given back inside a box that took it away, so the islands' part is a box of its own, behind the rest. */
+.window { position: relative; height: 100%; } .islands { position: absolute; inset: 0; } :is(.islands, .window .high .level) { touch-action: none; } .window .low { touch-action: pan-y; }
+#app .window .low { bottom: 0 !important; } #ui .window .high, #ui .window .now { pointer-events: none; } #ui .window :is(.low, .low > *, .level) { pointer-events: auto; }
 @media (hover: hover) and (pointer: fine) { #ui > .front, #ui > .front > .window { pointer-events: none; } }
 .onward { display: grid; justify-items: center; margin-top: -4px; } .onward .quiet { min-height: 44px; gap: 6px; text-decoration: none; font-weight: 600; } .onward svg { rotate: -90deg; }
 .whole { position: relative; overflow-x: clip; min-height: 100%; padding-bottom: 30px; color: var(--page-ink); background: var(--night, var(--sheet)); }

@@ -1,6 +1,6 @@
-// A finger on the islands at Home. Up and down scrolls the page, which the browser does by itself (touch-action: pan-y); sideways turns the
-// islands, two fingers zoom, and a tap goes to an island. The page lies over the canvas, so those three are handed on to it, as a mouse would do them.
-// A real mouse goes straight to the canvas (css/isles.css: .window).
+// A finger on the islands at Home. One turns them, two zoom, and a tap goes to an island. None of it scrolls: that starts from the lanterns
+// down (css/details.css: .islands). The page lies over the canvas, so all three are handed on to it, as a mouse would do them.
+// A real mouse goes straight to the canvas.
 const IslesSwipe = (() => {
   const SLOP = 7, PINCH = 1.05;
   function listen(ui, over, canvas) { // over: the selector of what lies over the islands; canvas(): the islands' canvas, or null
@@ -8,6 +8,7 @@ const IslesSwipe = (() => {
     let start = null, turning = false, spread = 0;
     const pass = (type, e, more = {}) => canvas()?.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "mouse", pointerId: 1, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: e.clientX, clientY: e.clientY, ...more }));
     const apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); };
+    const far = e => Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY);
     const letGo = e => { if (turning) pass("pointerup", e); turning = false; };
 
     ui.addEventListener("pointerdown", e => {
@@ -25,11 +26,11 @@ const IslesSwipe = (() => {
         spread = now;
         canvas()?.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: by > 1 ? -100 : 100 }));
       } else if (turning) pass("pointermove", e);
-      else if (start && Math.abs(e.clientX - start.clientX) > SLOP) { turning = true; pass("pointerdown", start); pass("pointermove", e); }
+      else if (start && far(e) > SLOP) { turning = true; pass("pointerdown", start); pass("pointermove", e); }
     });
     const end = e => {
       if (!fingers.delete(e.pointerId)) return;
-      if (start && !turning && e.type === "pointerup" && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) <= SLOP) {
+      if (start && !turning && e.type === "pointerup" && far(e) <= SLOP) {
         const name = document.elementsFromPoint(e.clientX, e.clientY).find(el => el.closest(".sw-label"))?.closest(".sw-label");
         if (name) name.click(); else { pass("pointerdown", e); pass("pointerup", e); }
       }

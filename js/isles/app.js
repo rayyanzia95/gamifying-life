@@ -513,7 +513,7 @@ const IslesApp = (() => {
     if (action) ACTIONS[action](button.dataset[action], button);
   });
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-  IslesSwipe.listen($("#ui"), ".window, .low", () => world && $("#world canvas"));
+  IslesSwipe.listen($("#ui"), ".islands", () => world && $("#world canvas"));
   document.addEventListener("submit", event => { event.preventDefault(); submit(event.target); });
   document.addEventListener("input", event => { if (event.target.name === "until") { if (state.playing) { stopGrowing(); $("[data-play]").textContent = "Watch it grow"; } regrow(shiftDate(model.place.term.from, Number(event.target.value))); } });
   document.addEventListener("change", event => {
