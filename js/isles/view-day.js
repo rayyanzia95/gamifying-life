@@ -8,7 +8,8 @@ const DayView = (() => {
   const span = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`), times = r => (r.open ? `at ${clock(r.at)}` : `${clock(r.at)} to ${clock(r.to)}`);
   const lit = r => Boolean(r.thing && Isles.isFull(r.thing)), canPull = ({ plan, now }) => plan.live && now < Plan.latest(now);
   const isWhole = model => !model.plan.live || model.space.room >= WIDE;
-  const barAt = ({ plan, now }) => plan.start ?? now, barWords = ({ plan, now }) => (plan.start === null ? `Now, ${clock(now)}` : `Start ${clock(plan.start)}`);
+  const isAhead = ({ plan, now }) => plan.start !== null && plan.start > now; // once its time has come, the bar goes along with the clock
+  const barAt = model => (isAhead(model) ? model.plan.start : model.now), barWords = model => (isAhead(model) ? `Start ${clock(model.plan.start)}` : `Now, ${clock(model.now)}`);
 
   // How it works, until it has been done once.
   const howTo = ({ plan, hint }) => [hint.bar && "Haven’t started yet? Pull the arrow to when you will.", hint.slide && plan.shown.some(r => r.slides) && "To move one thing, slide it sideways. To remove it, hold it and drop it in the trash."].filter(Boolean).join(" ");
@@ -37,7 +38,7 @@ const DayView = (() => {
     lamps.forEach((p, i) => { const half = measure(p.name, 400, 14) / 2 + 3, at = x(p.at), n = Math.max(0, reach.findIndex(end => at - half > end)); low[i] = n; reach[n] = at + half; });
     const lamp = (p, i) => { const at = x(p.at), near = Math.min(52 * em, ...lamps.filter(o => o !== p).map(o => Math.abs(x(o.at) - at))); return `<button type="button" class="${lit(p) ? "lit" : ""}" data-land="deen" data-log="${p.thing.id}" ${p.thing.closed ? "disabled" : p.thing.sheet ? 'aria-haspopup="dialog"' : `aria-pressed="${lit(p)}"`} aria-label="${p.name}, ${clock(p.at)}${p.note ? `, ${p.note}` : ""}" style="left: ${px(at)}px; width: ${px(Math.max(24, near))}px; --low: ${low[i]}">${kit.small("deen", lit(p) ? 1 : 0, "prayer")}<span>${p.name}</span></button>`; };
     const tall = (used.length || (live ? 0.3 : 1)) * row, head = (LAMP + 16 * Math.max(0, ...low)) * em, hours = Array.from({ length: Math.floor(to / 60) - Math.ceil(from / 60) + 1 }, (_, i) => Math.ceil(from / 60) + i), every = per * 60 >= 38 * em ? 1 : per * 60 >= 20 * em ? 2 : 3;
-    const bar = barAt(model), half = measure(barWords(model), 600, 15) / 2 + 12, aside = Math.max(0, half - x(bar) - 20) - Math.max(0, x(bar) + half - W - 20), inPull = canPull(model), started = plan.start !== null;
+    const bar = barAt(model), half = measure(barWords(model), 600, 15) / 2 + 12, aside = Math.max(0, half - x(bar) - 20) - Math.max(0, x(bar) + half - W - 20), inPull = canPull(model), started = isAhead(model);
     const line = live ? `<div class="then ${started ? "on" : ""}" style="left: ${px(x(now))}px"></div><div class="barline" style="left: ${px(x(bar))}px"></div>${inPull
       ? `<div class="grip" role="slider" tabindex="0" data-grip="bar" aria-label="When you will start" aria-valuemin="${now}" aria-valuemax="${Plan.latest(now)}" aria-valuenow="${bar}" aria-valuetext="${barWords(model)}" style="left: ${px(x(bar))}px; --aside: ${px(aside)}px"><i>${icon("back", 18)}</i><b class="${started ? "on" : ""}">${barWords(model)}</b></div>` : `<i class="nowdot" style="left: ${px(x(now))}px"></i>`}` : "";
     const html = `<div class="band" style="--head: ${px(head)}px; --tall: ${px(tall)}px"><div class="hours-line" aria-hidden="true">${hours.filter(h => h % every === 0).map(h => `<b style="left: ${px(x(h * 60))}px">${h % 12 || 12}</b>`).join("")}</div><div class="rail"></div><div class="grid" aria-hidden="true">${hours.map(h => `<i style="left: ${px(x(h * 60))}px"></i>`).join("")}</div>${line}<div class="lamps">${lamps.map(lamp).join("")}</div><div class="stairs">${pills.join("") || (live ? "" : '<p class="empty">Nothing planned.</p>')}</div></div>`;
@@ -80,5 +81,5 @@ const DayView = (() => {
     return `<div class="day ${whole ? "whole-day" : ""}">${live ? `<div class="up-next"><p>${nextUp(model)}</p>${button}</div>` : ""}${band(kit, model).html}${canPull(model) ? `<p class="story" aria-live="polite">${esc(story)}</p>` : ""}${gone.length ? `<button type="button" class="quiet earlier" data-earlier aria-expanded="${Boolean(earlier)}">Earlier today: ${esc(gone.map(r => r.brief).join(", "))}</button>${earlier ? `<ul class="before">${gone.map(before).join("")}</ul>` : ""}` : ""}${under}<div class="bin" aria-hidden="true">${icon("trash", 24)}<span></span></div></div>`;
   }
 
-  return { day, band, barAt, barWords, nextUp, clock };
+  return { day, band, barAt, barWords, nextUp, isAhead, clock };
 })();

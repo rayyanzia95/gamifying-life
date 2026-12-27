@@ -305,3 +305,46 @@ ok("into the trash: what you typed is gone, a weekly thing is skipped once, stud
 ok("every day of the timetable still says where the trash takes each thing", () => {
   for (const date of ["2026-11-20", "2026-12-08"]) for (const r of Plan.day([], date, at(8)).shown) assert.equal(r.bin, ["study", "chore", "msa"].includes(r.kind) ? "off" : null, r.name);
 });
+
+ok("what had its time and isn't ticked is asked about; what you did is ticked, and the rest of the day moves on from now", () => {
+  const date = "2026-12-28", mine = [own("a", { name: "Lunch", on: date, at: "13:00", long: 30 }), own("b", { name: "Study physics", on: date, at: "14:00", long: 60, course: "phys" }), own("c", { name: "Nap", on: date, at: "15:45", long: 30 }), own("d", { name: "Call mom", on: date, at: "16:15", long: 20 }), own("e", { on: date, at: "13:30", long: 30 })], id = k => `own.${date}.${k}`;
+  on(date, () => {
+    const now = at(16), list = events => plain(Plan.passed(events, date, now).map(p => p.name));
+    assert.deepEqual(list(mine), ["Lunch", "Study physics"]); // not the dentist, which can't be done later, and not the nap, which is under way
+    const next = plain(Plan.catchUp(mine, date, now, [id("a")])), day = Plan.day(next, date, now);
+    assert.ok(Isles.isFull(day.shown.find(r => r.id === id("a")).thing));
+    assert.deepEqual([slot(day, "Lunch"), slot(day, "Dentist"), slot(day, "Nap")], [[at(13), at(13, 30)], [at(13, 30), at(14)], [at(15, 45), at(16, 15)]]);
+    const study = slot(day, "Study"), call = slot(day, "Call");
+    assert.ok(study[0] >= now && call[0] >= now && (study[1] <= call[0] || call[1] <= study[0]));
+    assert.deepEqual(list(next), []);
+    assert.deepEqual(plain(Plan.passed(next, date, study[1]).map(p => p.name)).includes("Study physics"), true); // and again, once its new time has passed
+    const all = plain(Plan.catchUp(mine, date, now, [id("a"), id("b")]));
+    assert.equal(Plan.startOf(all, date), null); // all done: nothing moves
+    assert.deepEqual(slot(Plan.day(all, date, now), "Call"), [at(16, 15), at(16, 35)]);
+    const back = Plan.day(plain(Plan.putBack(next, date, now)), date, now);
+    assert.deepEqual([slot(back, "Study"), slot(back, "Nap")], [[at(14), at(15)], [at(15, 45), at(16, 15)]]);
+  });
+});
+
+ok("what came along from yesterday is asked about once a day, and a yes counts for yesterday", () => {
+  const date = "2026-12-28", next = "2026-12-29", mine = [own("b", { name: "Study physics", on: date, at: "19:00", long: 60, course: "phys" }), own("c", { name: "Nap", on: date, at: "20:30", long: 30 })];
+  on(next, () => {
+    assert.deepEqual(plain(Plan.passed(mine, next, at(9)).map(p => [p.name, p.note])), [["Study physics", "Yesterday, 7:00 to 8:00"], ["Nap", "Yesterday, 8:30 to 9:00"]]);
+    const after = plain(Plan.catchUp(mine, next, at(9), [`own.${date}.b`]));
+    assert.equal(after.find(e => e.block === `own.${date}.b`).date, date);
+    assert.ok(xpByBranch(after).academics > (xpByBranch(mine).academics ?? 0));
+    assert.deepEqual([Plan.passed(after, next, at(9)).length, Plan.startOf(after, next)], [0, null]);
+    assert.deepEqual(plain(Plan.day(after, next, at(9)).shown.map(r => r.brief)), ["Nap"]);
+    assert.deepEqual(plain(Plan.passed(after, next, at(21, 30)).map(p => p.name)), ["Nap"]);
+  });
+  on("2026-11-19", () => { const names = Plan.passed([], "2026-11-19", at(7)).map(p => p.name); assert.ok(names.length > 0 && names.every(n => !/Dishes/.test(n))); });
+});
+
+ok("late in the evening, what no longer fits can wait until tomorrow", () => {
+  const date = "2026-12-28", mine = ["a", "b", "c", "d"].map((k, i) => own(k, { name: `Task ${k}`, on: date, at: `${17 + i}:00`, long: 60 }));
+  on(date, () => {
+    const next = plain(Plan.catchUp(mine, date, at(22, 30), [])), day = Plan.day(next, date, at(22, 30));
+    assert.ok(day.shown.length < 4 && day.shown.length + day.loose.filter(t => t.waits).length === 4);
+    assert.equal(Plan.passed(next, date, at(22, 30)).length, 0);
+  });
+});

@@ -168,6 +168,18 @@ const Sheets = (() => {
     },
     clear: (model, id) => ({ step: list => Plan.removeOwn(list, id), words: `${byId(model.events, id).name} removed` }),
   };
+  // What had its time and isn't ticked: asked when the app or the Planner opens (js/isles/app.js).
+  const passed = {
+    ask: ({ events, today, now }) => {
+      const list = Plan.passed(events, today, now), one = list.length === 1;
+      return { title: one ? "Did you do this one?" : "Did you do these?", say: "Tick what you did. The rest moves on from now.", save: "Save", done: "Ask me later", fields: [{ name: "did-", type: "rows", label: "", options: list.map(p => ({ id: p.id, name: p.name, notes: [p.note], off: true })) }] };
+    },
+    answer: ({ events, today, now }, id, values) => {
+      const list = Plan.passed(events, today, now), did = list.filter(p => values[`did-${p.id}`]).map(p => p.id), left = list.filter(p => !did.includes(p.id)), step = then => Plan.catchUp(then, today, now, did), { shown } = Plan.day(step(events), today, now);
+      const where = left.map(p => { const r = shown.find(r => r.id === p.id), name = r?.brief ?? Plan.brief(p.name); return r ? `${name} is at ${clock12(r.at).slice(0, -3)}` : p.today ? `${name} can wait until tomorrow` : `${name} is on your list`; });
+      return { step, up: did.length > 0, branch: list.find(p => did.includes(p.id))?.branch, words: [did.length && `${did.length} done`, ...where.slice(0, 2), where.length > 2 && `${where.length - 2} more moved`].filter(Boolean).join(". ") };
+    },
+  };
   // Classes read from a file (js/class-file.js). model.asking.found = { classes, notes: [what couldn't be read] }.
   const dayWords = (date, today) => dayLabel(date, { weekday: "short", month: "short", day: "numeric", ...(date.slice(0, 4) === today.slice(0, 4) || daysBetween(today, date) < 200 ? {} : { year: "numeric" }) });
   const hours = (at, long) => { const from = toMinutes(at), say = m => clock12(m).slice(0, -3); return `${say(from)} to ${clock12(from + long)}`; };
@@ -204,5 +216,5 @@ const Sheets = (() => {
     answer: ({ events, today }, id, { branch }) => ({ file: branchFile(events, branch, today), words: `${BRANCHES.find(b => b.id === branch).name} saved as a spreadsheet.` }),
   };
 
-  return { own: ownPlan, classes, "new-reward": newReward, reward: oneReward, spreadsheet, goal: setGoal, budget: setBudget, "edit-spend": editSpend, "one-deposit": oneDeposit, people: newPeople, "edit-person": editPerson, "new-date": newDate, date: oneDate, "new-chore": newChore, chore: editChore, "new-book": newBook, book: oneBook };
+  return { own: ownPlan, classes, passed, "new-reward": newReward, reward: oneReward, spreadsheet, goal: setGoal, budget: setBudget, "edit-spend": editSpend, "one-deposit": oneDeposit, people: newPeople, "edit-person": editPerson, "new-date": newDate, date: oneDate, "new-chore": newChore, chore: editChore, "new-book": newBook, book: oneBook };
 })();

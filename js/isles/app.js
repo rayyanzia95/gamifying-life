@@ -92,6 +92,7 @@ const IslesApp = (() => {
   function scrollHome(to) { $(".front").scrollTo({ top: to, behavior: isCalm() ? "auto" : "smooth" }); }
   let drawnAsking = null; // the question on screen, so a redraw from sync keeps what is typed in it
   function draw(arrive) {
+    if (state.asking?.kind === "passed" && !passedIds()) state.asking = null; // ticked on another device meanwhile
     const draft = state.asking ? (state.asking === drawnAsking ? "#ui .over form, #ui .low form" : null) : "#ui :is(form[data-note], form[data-plan])", note = $("#ui form[data-note]")?.dataset.note, sync = $("#sync-body"), at = sync?.contains(document.activeElement) && document.activeElement;
     const form = draft && $(draft), typed = form && [...new FormData(form)], typing = form?.contains(document.activeElement) && document.activeElement.name;
     const focus = focusMark(), page = scroller(), was = page && { css: page.className, top: page.scrollTop }, stood = $(".day") && model?.dayAt === (state.dayAt ?? model.today) && IslesPull.places();
@@ -186,6 +187,7 @@ const IslesApp = (() => {
     if ($(".front")) { $(".front").scrollTop = top; onScroll(); }
     aim();
     if ($(".planner")) toTop();
+    askPassed();
   }
   const toTop = () => { $(".page").scrollTop = 0; };
   function change(next) { // the same place, seen another way
@@ -297,6 +299,7 @@ const IslesApp = (() => {
   }
   function close() {
     const back = askedFrom;
+    if (state.asking?.kind === "passed") later = { ids: passedIds(), until: Date.now() + LATER };
     askedFrom = null;
     change({ asking: null });
     $(back)?.focus({ preventScroll: true });
@@ -343,10 +346,10 @@ const IslesApp = (() => {
     if (form.dataset.plan !== undefined) return addTyped(form.elements.line);
     const { kind, thing, category } = model.asking, date = thing.date ?? model.today, wrong = (words, field = "value") => { $("#ui .wrong").textContent = words; form.elements[field].focus(); };
     if (Sheets[kind]) {
-      const { step, words, up = false, id = null, field, file, day, wrong: why } = Sheets[kind].answer(model, model.asking.id, Object.fromEntries(new FormData(form)));
+      const { step, words, up = false, id = null, field, file, day, branch = thing.branch, wrong: why } = Sheets[kind].answer(model, model.asking.id, Object.fromEntries(new FormData(form)));
       if (file) { close(); saveFile(file.name, file.text, file.type); return say(words); }
       if (day) Object.assign(state, { dayAt: day, pull: undefined, earlier: false }); // the first day something new is on
-      return why ? wrong(why, field) : answer(step, { branch: thing.branch, words, up, id, from: form });
+      return why ? wrong(why, field) : answer(step, { branch, words, up, id, from: form });
     }
     const text = form.elements.value.value;
     if (kind === "page") {
@@ -364,13 +367,13 @@ const IslesApp = (() => {
 
   // The bar is being pulled: work the day out again, and slide what is there.
   function pullTo(minutes) {
-    const at = Math.min(Plan.latest(model.now), Math.round(minutes / 5) * 5), start = at < model.now + 5 ? null : at;
+    const at = Math.min(Plan.latest(model.now), Math.round(minutes / 5) * 5), was = Plan.startOf(model.events, model.today), start = at >= model.now + 5 ? at : was !== null && was <= model.now ? was : null; // back at now: as it was before the pull
     if (start === model.plan.start) return;
     state.pull = start;
     model = { ...model, plan: Plan.day(model.events, model.today, model.now, start) };
     showHeld();
   }
-  const showHeld = () => IslesPull.patch($(".day"), DayView.band(IslesDraw.kit(model.look), model), { bar: DayView.barAt(model), words: DayView.barWords(model), on: model.plan.start !== null, story: Plan.story(model.plan) || (state.hold ? undefined : ""), upNext: DayView.nextUp(model), holding: state.hold?.id });
+  const showHeld = () => IslesPull.patch($(".day"), DayView.band(IslesDraw.kit(model.look), model), { bar: DayView.barAt(model), words: DayView.barWords(model), on: DayView.isAhead(model), story: Plan.story(model.plan) || (state.hold ? undefined : ""), upNext: DayView.nextUp(model), holding: state.hold?.id });
   // One thing is lifted. { at, slides, bin }: where it is now, whether it can have another time, and what the trash does with it. null when it stays (then this says why).
   function pickUp(id) {
     const { plan, now, today, dayAt } = model, row = plan.shown.find(r => r.id === id), { from, to, per } = DayView.band(IslesDraw.kit(model.look), model);
@@ -395,6 +398,16 @@ const IslesApp = (() => {
     model = { ...model, plan: Plan.day(model.events, model.dayAt, model.now, undefined, state.hold) };
     showHeld();
     return at;
+  }
+  // ---- Did you do these? Asked when the app opens, when you come back to it, and when you go to the Planner ----
+
+  const LATER = 10 * 60 * 1000;
+  let later = { ids: "", until: 0 }; // "Ask me later" about the same things holds for a while
+  const passedIds = () => Plan.passed(loadEvents(), todayString(), Isles.clock()).map(p => p.id).join();
+  function askPassed() {
+    if (state.asking || state.branch || !["home", "planner"].includes(state.tab) || sliding || state.playing || bar.held) return;
+    const ids = passedIds();
+    if (ids && !(later.ids === ids && Date.now() < later.until)) open("passed", { branch: "overall" });
   }
   function putDown(id, stuck) {
     const still = stuck && model.plan.shown.find(r => r.id === id);
@@ -656,7 +669,7 @@ const IslesApp = (() => {
   const keepUp = () => { if (document.visibilityState === "visible" && !state.asking && !sliding && !state.playing && state.pull === undefined && !bar.held && drawKey() !== drawnAt) refresh(); };
   addEventListener("hashchange", route);
   addEventListener("storage", event => { if (event.key === null || event.key === STORAGE_KEY) refresh(); });
-  document.addEventListener("visibilitychange", keepUp);
+  document.addEventListener("visibilitychange", () => { keepUp(); if (document.visibilityState === "visible") askPassed(); });
   setInterval(keepUp, 20 * 1000);
 
   function startWorld() { // once three.js and the island files are in (they load deferred)
