@@ -2,7 +2,7 @@
 // than planned, puts loose things into the gaps, and keeps what you add yourself. No DOM, no saving: events in, events or rows out (tests/plan.test.js).
 //
 // What is saved, both without any XP:
-//   config "planDay" = { date, start, pins: { id: [at, to] }, waits: [id] }   one value, about one day; tomorrow it is empty again
+//   config "planDay" = { date, start, pins: { id: [at, to, nth?] }, waits: [id] }   one value, about one day; tomorrow it is empty again
 //     start  "I haven't started yet, I will at ...", in minutes, or null     pins   where a thing was put, or stood when it was ticked
 //     waits  blocks that found no room, so they can wait until tomorrow
 //   { date, activity: "plan", name, on, at: "16:00", long: 60, stays?, course?, days?: [1, 3], until?, skip?: [date] }   something you typed
@@ -87,22 +87,24 @@ const Plan = (() => {
 
   // ---- The day ----
 
-  // { rows, shown, start, prayers, due, loose, placed }. rows: as meant, or as put by hand. shown: what follows from the bar. start: another place for the bar, while it is pulled.
-  function day(events, date, now, start) {
+  // { rows, shown, start, prayers, due, loose, placed, moved }. rows: as meant, or as put by hand. shown: what follows from the bar. moved: something was slid to another time.
+  // While the bar is pulled, start is where it is now; while one thing is slid, hold is { id, at }. A row that slides may be given another time.
+  function day(events, date, now, start, hold) {
     const today = todayString(), live = date === today, state = live ? saved(events, today) : { start: null, pins: {}, waits: [] }, all = Isles.dayRows(events, date, now);
     const prayers = all.filter(r => r.kind === "prayer");
     const breaks = scheduleFor(date).filter(b => b.kind === "break").map(b => ({ at: toMinutes(b.from), to: toMinutes(b.to) })); // food and Jumu'ah: not drawn, but nothing is moved into them
     const busy = [...breaks, ...prayers.map(p => ({ at: p.at, to: p.at + (p.part === 1 && shortWeekday(date) === "Fri" ? JUMUAH_LONG : PRAYER_LONG) }))];
+    const pinOf = (id, long) => (hold?.id === id ? [hold.at, hold.at + long, Infinity] : state.pins[id]);
     const every = all.filter(r => !["prayer", "due"].includes(r.kind) && r.at < MINUTES_PER_DAY).map(r => {
-      const id = r.thing?.id ?? `${r.kind}-${r.at}`, pin = r.block && state.pins[id], done = r.thing && Isles.isFull(r.thing);
-      return { ...r, id, brief: brief(r.name), at: pin ? pin[0] : r.at, to: pin ? pin[1] : r.to ?? r.at + EXAM_LONG, open: !r.to, still: !MOVES.includes(r.kind) || Boolean(done), first: ["study", "own-moves"].includes(r.kind) && /midterm|final|exam/i.test(r.name) };
+      const id = r.thing?.id ?? `${r.kind}-${r.at}`, pin = r.block && pinOf(id, (r.to ?? r.at) - r.at), may = MOVES.includes(r.kind), done = r.thing && Isles.isFull(r.thing);
+      return { ...r, id, brief: brief(r.name), at: pin ? pin[0] : r.at, to: pin ? pin[1] : r.to ?? r.at + EXAM_LONG, open: !r.to, still: !may || Boolean(done), hand: (may && !done && pin?.[2]) || 0, slides: Boolean(date >= today && r.thing && !done && ((live && may) || (r.own && !r.repeats))), first: ["study", "own-moves"].includes(r.kind) && /midterm|final|exam/i.test(r.name) };
     }), { plain, over } = settle(every, busy, r => state.pins[r.id]);
     const free = live ? loose(events, today, now, state.waits, over) : { list: [], find: () => null };
-    const put = Object.entries(state.pins).filter(([id]) => !plain.some(r => r.id === id)).map(([id, [at, to]]) => { const thing = free.find(id); return thing && { id, at, to, name: thing.name, brief: brief(thing.name), branch: thing.branch, kind: "loose", note: "", still: Isles.isFull(thing), first: false, thing }; }).filter(Boolean);
-    const rows = [...plain, ...put].sort(byTime);
+    const put = Object.entries(state.pins).filter(([id]) => !plain.some(r => r.id === id)).map(([id, was]) => { const thing = free.find(id), [at, to, hand] = pinOf(id, was[1] - was[0]), done = thing && Isles.isFull(thing); return thing && { id, at, to, hand: (!done && hand) || 0, slides: !done, name: thing.name, brief: brief(thing.name), branch: thing.branch, kind: "loose", note: "", still: done, first: false, thing }; }).filter(Boolean);
+    const rows = makeRoom([...plain, ...put], busy).sort(byTime);
     const bar = start === undefined ? state.start : start, shown = (bar === null ? rows : follow(rows, busy, bar)).map(r => (live && r.thing ? { ...r, thing: stepAt(r, now) } : r));
     const placed = new Set(shown.map(r => r.id));
-    return { live, rows, shown, busy, start: bar, prayers, due: all.filter(r => r.kind === "due"), loose: free.list.filter(t => !placed.has(t.id)), placed: put.filter(r => placed.has(r.id) && !r.still) };
+    return { live, rows, shown, busy, start: bar, prayers, due: all.filter(r => r.kind === "due"), loose: free.list.filter(t => !placed.has(t.id)), placed: put.filter(r => placed.has(r.id) && !r.still), moved: rows.some(r => r.hand && r.kind !== "loose") };
   }
 
   // What came over from an earlier day keeps its time if nothing is there, or takes the first gap after it, or the first in the day. over: no room at all.
@@ -114,6 +116,17 @@ const Plan = (() => {
       if (slot) plain = [...plain, { ...r, at: slot[0], to: slot[0] + long }]; else over.push(r.id);
     }
     return { plain, over };
+  }
+
+  // What was slid to a time has that time; what it landed on and can move goes to the first gap after. hand: how manieth it was slid, so the last one wins.
+  function makeRoom(rows, busy) {
+    const under = rows.filter(r => !r.still && rows.some(h => h.hand > (r.hand || 0) && h.at < r.to && h.to > r.at));
+    let plan = rows.filter(r => !under.includes(r));
+    for (const r of under) {
+      const long = r.to - r.at, slot = gaps(plan, busy, r.at, endFor(r.at)).find(([a, b]) => b - a >= long);
+      plan = [...plan, slot ? { ...r, at: slot[0], to: slot[0] + long } : r];
+    }
+    return plan;
   }
 
   // Free time from `at` until `end`, as [from, to] pairs.
@@ -140,7 +153,7 @@ const Plan = (() => {
   const pick = (list, n) => (n === 0 ? [[]] : list.flatMap((r, i) => pick(list.slice(i + 1), n - 1).map(rest => [r, ...rest])));
   // Everything, if it fits; if not, a bit shorter; if not, as few as possible wait. Exam prep is never made shorter, and waits last of all.
   function follow(rows, busy, start) {
-    const set = rows.filter(r => r.still), moving = rows.filter(r => !r.still), can = moving.filter(r => !r.first);
+    const set = rows.filter(r => r.still || (r.hand && r.at >= start)), moving = rows.filter(r => !set.includes(r)), can = moving.filter(r => !r.first);
     for (let n = 0; n <= can.length; n++) for (const size of SIZES) for (const out of pick(can, n)) {
       const plan = place(set, moving.filter(r => !out.includes(r)), busy, start, size);
       if (plan) return plan.sort(byTime);
@@ -152,7 +165,7 @@ const Plan = (() => {
     const { thing, id, at, to, block } = row, today = todayString();
     if (thing.sheet || !MOVES.includes(row.kind)) return thing;
     const tick = block ? list => logToggleBlock(list, today, { ...block, from: minutesToHhmm(at), to: minutesToHhmm(to) }) : thing.step;
-    return { ...thing, step: list => { const next = tick(list), { pins } = saved(next, today), { [id]: was, ...rest } = pins; return Isles.isFull(thing) ? (block && was ? write(next, today, now, { pins: rest }) : next) : at === toMinutes(block?.from ?? "00:00") && !was ? next : write(next, today, now, { pins: { ...pins, [id]: [at, to] } }); } };
+    return { ...thing, step: list => { const next = tick(list), { pins } = saved(next, today), { [id]: was, ...rest } = pins; return Isles.isFull(thing) ? (block && was && !was[2] ? write(next, today, now, { pins: rest }) : next) : at === toMinutes(block?.from ?? "00:00") && !was ? next : write(next, today, now, { pins: { ...pins, [id]: [at, to, ...(was?.[2] ? [was[2]] : [])] } }); } };
   }
 
   // One or two sentences about what the bar did. Nothing here is ever a reproach.
@@ -181,6 +194,17 @@ const Plan = (() => {
     return slot ? [slot[0], slot[0] + thing.long] : null;
   }
   const put = (events, today, now, id, slot) => write(events, today, now, { pins: { ...saved(events, today).pins, [id]: slot } });
+  // One thing gets another time. Today that is only for today; a thing of your own that is fixed, or on a day to come, simply has its time changed.
+  function move(events, today, now, date, id, at) {
+    const row = day(events, date, now).rows.find(r => r.id === id), nth = 1 + Math.max(0, ...Object.values(saved(events, today).pins).map(pin => pin[2] ?? 0));
+    return date === today && (MOVES.includes(row.kind) || row.kind === "loose") ? put(events, today, now, id, [at, at + row.to - row.at, nth]) : editOwn(events, row.own, { at: minutesToHhmm(at) });
+  }
+  const slidTo = (events, today, id) => { const pin = saved(events, today).pins[id]; return pin ? minutesToHhmm(pin[0]) : null; }; // "18:30", when today it stands somewhere else than its own time
+  // Everything back to its own time. What was fitted in stays where it was put.
+  function putBack(events, today, now) {
+    const loose = new Set(day(events, today, now).rows.filter(r => r.kind === "loose" || r.still).map(r => r.id));
+    return write(events, today, now, { start: null, pins: Object.fromEntries(Object.entries(saved(events, today).pins).filter(([id, pin]) => !pin[2] || loose.has(id))) });
+  }
   function takeOut(events, today, now, id) {
     const { [id]: _was, ...pins } = saved(events, today).pins;
     return write(events, today, now, { pins });
@@ -250,5 +274,5 @@ const Plan = (() => {
     return { name, on: at === null && when === today ? null : when, at: at === null ? null : minutesToHhmm(at), long: long ?? (at === null ? LONG.errand : LONG.own), ...(course ? { course } : {}), ...(days ? { days } : {}), ...(days && until ? { until } : {}) };
   }
 
-  return { DAY_END, latest, endFor, mayMove, OWN_LONG: LONG.own, roundUp, isOwn, ownOn, dayOf, brief, day, story, late, startAt, gapFor, put, takeOut, addOwn, editOwn, skipOwn, removeOwn, courseOf, read };
+  return { DAY_END, latest, endFor, mayMove, OWN_LONG: LONG.own, roundUp, isOwn, ownOn, dayOf, brief, day, story, late, startAt, gapFor, put, move, slidTo, putBack, takeOut, addOwn, editOwn, skipOwn, removeOwn, courseOf, read };
 })();

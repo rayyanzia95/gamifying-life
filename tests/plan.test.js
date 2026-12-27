@@ -240,3 +240,44 @@ ok("study from the timetable that wasn't done waits in the next day's list, but 
   assert.equal(new Set(loose("2026-11-19")).size, loose("2026-11-19").length);
   assert.deepEqual([loose("2026-12-23"), loose("2026-12-27")], [[], []]);
 });
+
+ok("one thing can be slid to another time: it holds that time, what was there makes room, and nothing else moves", () => {
+  const events = [own("n", { name: "Nap", at: "20:00", long: 30 }), own("c", { name: "Call mom", at: "20:30", long: 20 }), own("d", { at: "21:00", long: 30 })], date = "2026-12-28", mine = events.map(e => ({ ...e, on: date }));
+  on(date, () => {
+    const id = `own.${date}.n`, before = Plan.day(mine, date, at(12)), held = Plan.day(mine, date, at(12), undefined, { id, at: at(20, 30) }), saved = plain(Plan.move(mine, date, at(12), date, id, at(20, 30))), day = Plan.day(saved, date, at(12));
+    assert.equal(before.moved, false);
+    assert.deepEqual(plain(held.shown.map(r => [r.id, r.at, r.to])), plain(day.shown.map(r => [r.id, r.at, r.to]))); // what is seen while sliding is what is saved
+    assert.deepEqual([slot(day, "Nap"), slot(day, "Call mom"), slot(day, "Dentist")], [[at(20, 30), at(21)], [at(21, 30), at(21, 50)], [at(21), at(21, 30)]]);
+    assert.equal(day.moved, true);
+    const twice = Plan.day(plain(Plan.move(saved, date, at(12), date, `own.${date}.c`, at(20, 45))), date, at(12)); // the last one slid has its time, also over one that was slid before
+    assert.deepEqual([slot(twice, "Call mom"), slot(twice, "Nap")], [[at(20, 45), at(21, 5)], [at(21, 30), at(22)]]);
+    const back = Plan.day(plain(Plan.putBack(saved, date, at(12))), date, at(12));
+    assert.deepEqual([back.moved, slot(back, "Nap"), slot(back, "Call mom")], [false, [at(20), at(20, 30)], [at(20, 30), at(20, 50)]]);
+  });
+});
+
+ok("a slid thing keeps its time when the bar is pulled to before it, follows when the bar passes it, and stays put through a tick", () => {
+  const date = "2026-12-28", id = `own.${date}.n`, mine = [own("n", { name: "Nap", on: date, at: "15:30", long: 30 })];
+  on(date, () => {
+    const slid = plain(Plan.move(mine, date, at(12), date, id, at(20)));
+    assert.deepEqual(slot(Plan.day(slid, date, at(12), at(18)), "Nap"), [at(20), at(20, 30)]);
+    assert.ok(slot(Plan.day(slid, date, at(12), at(20, 45)), "Nap")[0] >= at(20, 45));
+    const step = events => plain(Plan.day(events, date, at(12)).shown.find(r => r.id === id).thing.step(events)), ticked = step(slid), un = step(ticked);
+    for (const events of [ticked, un]) assert.deepEqual(slot(Plan.day(events, date, at(12)), "Nap"), [at(20), at(20, 30)]);
+    assert.equal(Plan.day(ticked, date, at(12)).shown.find(r => r.id === id).slides, false);
+  });
+});
+
+ok("what can be slid: study and what you typed, also on a day to come; not classes, exams, weekly things or a day gone by", () => {
+  const next = shiftDate(TODAY, 1), last = shiftDate(TODAY, -1), all = [own("d"), own("n", { name: "Nap", on: next, at: "21:00", long: 20 }), own("w", { name: "Chai", days: [3], at: "20:00" }), own("p", { on: last })];
+  const day = Plan.day(all, TODAY, at(8)), of = name => day.shown.find(r => r.brief.startsWith(name));
+  assert.deepEqual([of("Dentist").slides, of("Chai").slides, day.shown.some(r => r.kind === "class" && r.slides), day.shown.filter(r => r.kind === "study").every(r => r.slides)], [true, false, false, true]);
+  assert.equal(Plan.day(all, last, at(8)).shown.some(r => r.slides), false);
+  assert.deepEqual(slot(Plan.day(plain(Plan.move(all, TODAY, at(8), TODAY, of("Dentist").id, at(20, 30))), TODAY, at(8)), "Dentist"), [at(20, 30), at(21, 30)]);
+  const later = plain(Plan.move(all, TODAY, at(8), next, `own.${next}.n`, at(17)));
+  assert.deepEqual(slot(Plan.day(later, next, at(8)), "Nap"), [at(17), at(17, 20)]);
+  on(next, () => assert.deepEqual(slot(Plan.day(later, next, at(8)), "Nap"), [at(17), at(17, 20)]));
+  assert.equal(xpByBranch(later).overall, xpByBranch(all).overall);
+  const free = Plan.day([], TODAY, at(8)).loose[0].id, fitted = plain(Plan.put([], TODAY, at(8), free, [at(20), at(20, 30)])), moved = plain(Plan.move(fitted, TODAY, at(8), TODAY, free, at(21))); // what was fitted in can be slid too
+  assert.equal(Plan.day(moved, TODAY, at(8)).shown.find(r => r.id === free).at, at(21));
+});

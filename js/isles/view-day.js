@@ -1,7 +1,7 @@
 // One day of the Planner: the hours across the top with the prayers hung from them, and everything else as a pill as long as it lasts,
 // stepping down like stairs with its name beside it. On a phone today shows only what is left of it, so the hours fill the width and nothing
-// has to be swiped; a wide screen, and any other day, shows the whole day. The bar stands at now and can be pulled on (js/isles/pull.js).
-// Pure: a function of the model. It needs model.plan (js/plan.js) and model.space: { room, em, measure(text, weight, size) }, what the screen has.
+// has to be swiped; a wide screen, and any other day, shows the whole day. The bar stands at now and can be pulled on, and one pill can be slid to another time (js/isles/pull.js).
+// While something slides, model.frame = { from, to } keeps the hours where they are. Pure: a function of the model. It needs model.plan (js/plan.js) and model.space: { room, em, measure(text, weight, size) }, what the screen has.
 const DayView = (() => {
   const { icon, esc } = IslesDraw, ROW = 46, LAMP = 62, WIDE = 700, STEPS = 5, LONGEST = 190, SHOWN = 4; // px at the usual text size; SHOWN: loose things before "more"
   const clock = m => clock12(m).slice(0, -3), px = n => n.toFixed(1);
@@ -10,11 +10,14 @@ const DayView = (() => {
   const isWhole = model => !model.plan.live || model.space.room >= WIDE;
   const barAt = ({ plan, now }) => plan.start ?? now, barWords = ({ plan, now }) => (plan.start === null ? `Now, ${clock(now)}` : `Start ${clock(plan.start)}`);
 
-  // Where everything goes: { W, x, from, per, tall, pills, aside, html }. aside: how far the bar's label steps off its arrow to stay on the screen.
+  // How it works, until it has been done once.
+  const howTo = ({ plan, hint }) => [hint.bar && "Haven’t started yet? Pull the arrow to when you will.", hint.slide && plan.shown.some(r => r.slides) && "To move one thing, slide it sideways."].filter(Boolean).join(" ");
+
+  // Where everything goes: { W, x, from, to, per, tall, pills, aside, html }. aside: how far the bar's label steps off its arrow to stay on the screen.
   function band(kit, model) {
     const { plan, now, space: { room, em, measure } } = model, { live, prayers } = plan, whole = isWhole(model), row = ROW * em;
     const rows = whole ? plan.shown : plan.shown.filter(r => r.to > now), W = room - 40, first = Math.min(prayers[0].at, ...rows.map(r => r.at));
-    const from = whole ? Math.floor((first - 15) / 60) * 60 : Math.max(0, Math.floor((now - 40) / 60) * 60), to = Math.min(MINUTES_PER_DAY, Math.max(Plan.DAY_END, prayers.at(-1).at + 30, live ? Plan.endFor(Plan.latest(now)) - 20 : 0, ...rows.map(r => r.to))) + 20;
+    const from = model.frame ? model.frame.from : whole ? Math.floor((first - 15) / 60) * 60 : Math.max(0, Math.floor((now - 40) / 60) * 60), to = model.frame ? model.frame.to : Math.min(MINUTES_PER_DAY, Math.max(Plan.DAY_END, prayers.at(-1).at + 30, live ? Plan.endFor(Plan.latest(now)) - 20 : 0, ...rows.map(r => r.to))) + 20;
     const per = W / (to - from), x = m => (m - from) * per, used = [];
     let last = -1;
     const pills = rows.map(r => {
@@ -26,8 +29,8 @@ const DayView = (() => {
       last = order.find(n => sides.some(([, taken]) => free(n, taken)));
       const [side, taken] = sides.find(([, t]) => free(last, t)), full = lit(r);
       (used[last] ??= []).push(taken);
-      const does = !r.thing ? `data-about="${esc(r.id)}"` : `data-log="${esc(r.id)}" ${r.thing.closed ? "disabled" : r.thing.sheet ? 'aria-haspopup="dialog"' : `aria-pressed="${full}"`}`;
-      return `<button type="button" class="pill ${side} ${full ? "lit" : ""} ${r.thing ? "" : "set"} ${live && r.to <= now ? "past" : ""} ${r.kind === "exam" ? "exam" : ""}" data-land="${r.branch ?? "academics"}" data-id="${esc(r.id)}" ${does} aria-label="${esc([r.name, times(r), r.note].filter(Boolean).join(", "))}" style="top: ${px(last * row)}px; left: ${px(taken[0])}px; width: ${px(w + words)}px; --w: ${px(w)}px; --words: ${px(words - gap)}px"><span class="length">${full ? icon("check", 18) : ""}</span><span class="what"><b>${esc(r.brief)}</b><small>${times(r)}</small></span></button>`;
+      const does = !r.thing || r.thing.closed ? `data-about="${esc(r.id)}"` : `data-log="${esc(r.id)}" ${r.thing.sheet ? 'aria-haspopup="dialog"' : `aria-pressed="${full}"`}`;
+      return `<button type="button" class="pill ${side} ${full ? "lit" : ""} ${r.thing ? "" : "set"} ${live && r.to <= now ? "past" : ""} ${r.kind === "exam" ? "exam" : ""} ${r.slides ? "slides" : ""}" data-land="${r.branch ?? "academics"}" data-id="${esc(r.id)}" ${does} aria-label="${esc([r.name, times(r), r.note].filter(Boolean).join(", "))}" style="top: ${px(last * row)}px; left: ${px(taken[0])}px; width: ${px(w + words)}px; --w: ${px(w)}px; --words: ${px(words - gap)}px"><span class="length">${full ? icon("check", 18) : ""}</span><span class="what"><b>${esc(r.brief)}</b><small>${times(r)}</small></span></button>`;
     });
     // Prayers can stand so close, on a small phone or a long summer day, that their names would touch: the next one then hangs its name lower.
     const lamps = prayers.filter(p => p.at >= from), low = [], reach = [-99, -99, -99];
@@ -38,7 +41,7 @@ const DayView = (() => {
     const line = live ? `<div class="then ${started ? "on" : ""}" style="left: ${px(x(now))}px"></div><div class="barline" style="left: ${px(x(bar))}px"></div>${inPull
       ? `<div class="grip" role="slider" tabindex="0" data-grip="bar" aria-label="When you will start" aria-valuemin="${now}" aria-valuemax="${Plan.latest(now)}" aria-valuenow="${bar}" aria-valuetext="${barWords(model)}" style="left: ${px(x(bar))}px; --aside: ${px(aside)}px"><i>${icon("back", 18)}</i><b class="${started ? "on" : ""}">${barWords(model)}</b></div>` : `<i class="nowdot" style="left: ${px(x(now))}px"></i>`}` : "";
     const html = `<div class="band" style="--head: ${px(head)}px; --tall: ${px(tall)}px"><div class="hours-line" aria-hidden="true">${hours.filter(h => h % every === 0).map(h => `<b style="left: ${px(x(h * 60))}px">${h % 12 || 12}</b>`).join("")}</div><div class="rail"></div><div class="grid" aria-hidden="true">${hours.map(h => `<i style="left: ${px(x(h * 60))}px"></i>`).join("")}</div>${line}<div class="lamps">${lamps.map(lamp).join("")}</div><div class="stairs">${pills.join("") || (live ? "" : '<p class="empty">Nothing planned.</p>')}</div></div>`;
-    return { W, x, from, per, tall, pills: pills.join(""), aside, html };
+    return { W, x, from, to, per, tall, pills: pills.join(""), aside, html };
   }
 
   // "PHYS 124 lecture in 20 min, CCIS 1-440"
@@ -67,8 +70,8 @@ const DayView = (() => {
   // help: the pieces of views.js it shares, { dueRow, comingUp }.
   function day(kit, model, help) {
     const { plan, now, earlier, hint } = model, { live, start } = plan, whole = isWhole(model), late = Plan.late(plan, now).length;
-    const button = start !== null && !late ? '<button type="button" class="quiet" data-putback>Put it back</button>' : late ? '<button type="button" class="go" data-late>I overslept</button>' : "";
-    const gone = whole ? [] : plan.shown.filter(r => r.to <= now), story = Plan.story(plan) || (hint && canPull(model) ? "Haven’t started yet? Pull the arrow to when you will." : "");
+    const button = (start !== null || plan.moved) && !late ? '<button type="button" class="quiet" data-putback>Put it back</button>' : late ? '<button type="button" class="go" data-late>I overslept</button>' : "";
+    const gone = whole ? [] : plan.shown.filter(r => r.to <= now), story = Plan.story(plan) || (canPull(model) ? howTo(model) : "");
     const before = r => { const does = r.thing ? `data-log="${esc(r.id)}" aria-pressed="${lit(r)}"` : `data-about="${esc(r.id)}"`; return `<li><button type="button" data-land="${r.branch ?? "academics"}" class="${lit(r) ? "lit" : ""} ${r.thing ? "" : "set"}" ${does}><i>${lit(r) ? icon("check", 16) : ""}</i><span>${esc(r.name)}</span><small>${clock(r.at)}</small></button></li>`; };
     const due = plan.due.length ? `<section class="fit"><h2>To hand in ${live ? "today" : "that day"}</h2><ul>${plan.due.map(r => help.dueRow(kit, r.thing)).join("")}</ul></section>` : "";
     // With nothing planned, adding something comes first, and so does the word that a class can come back every week.

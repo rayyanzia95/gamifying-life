@@ -13,7 +13,7 @@ const IslesApp = (() => {
   const fresh = () => ({ shownWeek: null, open: null, editing: false, exam: null, course: null, kind: null, dropped: new Set() }); // the pages under More, as you first see them
   const state = { tab: "home", branch: null, part: null, week: false, view: "day", dayAt: null, asking: null, night: null, // part and dayAt: null is now
     full: false, day: null, month: null, term: null, until: null, recent: false, playing: 0, folds: new Set(), // a branch's own page: which day, month and term it shows (null is now)
-    pull: undefined, earlier: false, moreLoose: false, // the Planner's day: where the bar is while it is held (undefined: not held), and what is folded out
+    pull: undefined, hold: undefined, earlier: false, moreLoose: false, // hold: the one thing that is being slid; the Planner's day: where the bar is while it is held (undefined: not held), and what is folded out
     ...fresh() };
   let model = null, world = null, lamp = null, undo = null, drawnAt = "", just = null, backTo = "#home", homeTop = 0; // just: the id of what was ticked, for the one drawing after it. homeTop: how far Home was scrolled
 
@@ -47,11 +47,15 @@ const IslesApp = (() => {
     if (state.tab === "study") all.page = Pages.study(events, today, state);
     if (state.tab === "rewards") all.page = Pages.rewards(events, all.levels, state.dropped);
     if (state.tab === "settings") all.settings = loadSettings();
-    if (state.tab === "planner" && !state.branch && state.view === "day") Object.assign(all, { plan: Plan.day(events, all.dayAt, now, state.pull), space: space(), hint: !barKnown() });
+    if (state.tab === "planner" && !state.branch && state.view === "day") Object.assign(all, { plan: Plan.day(events, all.dayAt, now, state.pull, state.hold), space: space(), hint: { bar: !known(BAR_KEY), slide: !known(SLIDE_KEY) } });
     if (all.asking?.kind === "more") all.asking = state.asking = { ...all.asking, thing: things(all).get(all.asking.thing.id) ?? all.asking.thing };
     return all;
   }
   // What the Planner's day needs to know of the screen: its width, how large the text is set, and how wide words are.
+  // On this device: a hint that has done its work.
+  const BAR_KEY = "gamifying-life-bar-pulled", SLIDE_KEY = "gamifying-life-pill-slid";
+  function known(key) { try { return Boolean(localStorage.getItem(key)); } catch { return false; } }
+  function learned(key) { try { localStorage.setItem(key, "1"); } catch { /* private browsing: the hint stays */ } }
   const roomFor = () => Math.min(1040, $("#app").clientWidth);
   const pen = document.createElement("canvas").getContext("2d");
   function space() {
@@ -73,7 +77,7 @@ const IslesApp = (() => {
     const key = KEYS.find(k => el.dataset[k] !== undefined), part = el.closest(".whole") ? "#ui .whole" : "#ui";
     return key ? `${part} [data-${key}="${CSS.escape(el.dataset[key])}"]` : el.hash ? `${part} a[href="${el.hash}"]` : null;
   }
-  const focusMark = () => markOf(document.activeElement?.closest?.("#ui button, #ui a"));
+  const focusMark = () => markOf(document.activeElement?.closest?.("#ui button, #ui a, #ui .grip"));
 
   // ---- Home, scrolled: the islands rest once the day covers them ----
 
@@ -175,7 +179,7 @@ const IslesApp = (() => {
     const full = Boolean(branch && more === "full" && look() === "tile");
     if (full) backTo = `#${branch}`;
     else if (branch !== state.branch || !branch) backTo = !branch ? backTo : look() === "lantern" && state.tab === "more" && !state.branch ? "#more" : "#home";
-    Object.assign(state, { branch, tab: branch || !TABS.includes(to) ? "home" : to, part: null, week: false, view: "day", dayAt: null, asking: null, night: null, full, day: null, month: null, term: null, until: null, recent: false, pull: undefined, earlier: false, moreLoose: false }, fresh());
+    Object.assign(state, { branch, tab: branch || !TABS.includes(to) ? "home" : to, part: null, week: false, view: "day", dayAt: null, asking: null, night: null, full, day: null, month: null, term: null, until: null, recent: false, pull: undefined, hold: undefined, earlier: false, moreLoose: false }, fresh());
     hush();
     const top = homeTop;
     draw(true);
@@ -357,22 +361,53 @@ const IslesApp = (() => {
 
   // ---- The Planner's day ----
 
-  const BAR_KEY = "gamifying-life-bar-pulled"; // on this device: the hint about the bar has done its work
-  function barKnown() { try { return Boolean(localStorage.getItem(BAR_KEY)); } catch { return false; } }
-  function barLearned() { try { localStorage.setItem(BAR_KEY, "1"); } catch { /* private browsing: the hint stays */ } }
   // The bar is being pulled: work the day out again, and slide what is there.
   function pullTo(minutes) {
     const at = Math.min(Plan.latest(model.now), Math.round(minutes / 5) * 5), start = at < model.now + 5 ? null : at;
     if (start === model.plan.start) return;
     state.pull = start;
     model = { ...model, plan: Plan.day(model.events, model.today, model.now, start) };
-    IslesPull.patch($(".day"), DayView.band(IslesDraw.kit(model.look), model), { bar: DayView.barAt(model), words: DayView.barWords(model), on: start !== null, story: Plan.story(model.plan), upNext: DayView.nextUp(model) });
+    showHeld();
+  }
+  const showHeld = () => IslesPull.patch($(".day"), DayView.band(IslesDraw.kit(model.look), model), { bar: DayView.barAt(model), words: DayView.barWords(model), on: model.plan.start !== null, story: Plan.story(model.plan) || (state.hold ? undefined : ""), upNext: DayView.nextUp(model), holding: state.hold?.id });
+  // One thing is being slid to another time. Where it is now in minutes, or null when it stays (then this says why).
+  function pickUp(id) {
+    const { plan, now, today, dayAt } = model, row = plan.shown.find(r => r.id === id), { from, to, per } = DayView.band(IslesDraw.kit(model.look), model);
+    if (!row?.slides) {
+      if (row && dayAt >= today) say(row.thing && Isles.isFull(row.thing) ? `${row.brief} is done.` : row.repeats ? `${row.brief} comes back every week. Its time is under Change.` : `${row.brief} stays at ${DayView.clock(row.at)}.`);
+      return null;
+    }
+    const whole = plan.rows.find(r => r.id === id), long = whole.to - whole.at, others = plan.shown.filter(r => r.id !== id);
+    const least = Math.max(plan.live ? Plan.roundUp(now) : 0, plan.start ?? 0, Math.ceil(from / 15) * 15), most = to - 20 - long;
+    if (most < least) { say(`${row.brief} has nowhere later to go today.`); return null; }
+    // On a phone five minutes is too fine for a finger: it goes by the quarter, and to where another thing ends or begins.
+    model = { ...model, frame: { from, to }, slip: { was: row.at, least, most, step: per * 5 >= 7 ? 5 : 15, marks: others.flatMap(r => [Plan.roundUp(r.to), Math.floor((r.at - long) / 5) * 5]).filter(m => m >= least && m <= most) } };
+    return row.at;
+  }
+  function slideTo(id, minutes) {
+    const { least, most, step, marks } = model.slip, near = Math.min(most, Math.max(least, minutes)), grid = Math.min(most, Math.max(least, Math.round(near / step) * step));
+    const at = marks.reduce((best, m) => (Math.abs(m - near) < Math.abs(best - near) ? m : best), grid);
+    if (at === (state.hold?.at ?? model.slip.was)) return at;
+    state.hold = { id, at };
+    model = { ...model, plan: Plan.day(model.events, model.dayAt, model.now, undefined, state.hold) };
+    showHeld();
+    return at;
+  }
+  function putDown() {
+    const { hold } = state, { today, now, dayAt, slip } = model;
+    state.hold = undefined;
+    if (!hold || hold.at === slip.was || !$(".day")) return draw();
+    learned(SLIDE_KEY);
+    const before = new Map(Plan.day(model.events, dayAt, now).shown.map(r => [r.id, r.at])), { shown } = model.plan, row = shown.find(r => r.id === hold.id);
+    const over = shown.find(r => r !== row && r.at < row.to && r.to > row.at), others = shown.filter(r => r !== row && before.has(r.id) && before.get(r.id) !== r.at).map(r => r.brief);
+    const also = others.length > 2 ? `, and ${others.length} others made room` : others.length ? `, and ${others.join(" and ")} made room` : "";
+    save(list => Plan.move(list, today, now, dayAt, hold.id, hold.at), { branch: "overall", words: `${row.brief} is at ${DayView.clock(row.at)}${over ? `, at the same time as ${over.brief}` : also}` });
   }
   function letGo() {
     const start = state.pull;
     state.pull = undefined;
     if (start === undefined || !$(".day")) return;
-    barLearned();
+    learned(BAR_KEY);
     saveStart(start);
   }
   const saveStart = start => save(list => Plan.startAt(list, model.today, model.now, start), { branch: "overall", words: start === null ? "Back to how it was" : `Starting at ${DayView.clock(start)}` });
@@ -544,7 +579,7 @@ const IslesApp = (() => {
     had: id => save(list => logTogglePerk(list, id, model.today), { branch: "overall", words: "Enjoy it" }),
     idea: i => { state.dropped[state.dropped.has(Number(i)) ? "delete" : "add"](Number(i)); draw(); }, ideas: keepIdeas,
     set, copy: saveCopy, by: stepBy,
-    late: () => { barLearned(); saveStart(Plan.roundUp(model.now)); showBand(); }, putback: () => saveStart(null), fit: fitIn, out: id => { const { name } = model.plan.placed.find(r => r.id === id); save(list => Plan.takeOut(list, model.today, model.now, id), { branch: "overall", words: `${name} is back on the list` }); }, about,
+    late: () => { learned(BAR_KEY); saveStart(Plan.roundUp(model.now)); showBand(); }, putback: () => save(list => Plan.putBack(list, model.today, model.now), { branch: "overall", words: "Back to how it was" }), fit: fitIn, out: id => { const { name } = model.plan.placed.find(r => r.id === id); save(list => Plan.takeOut(list, model.today, model.now, id), { branch: "overall", words: `${name} is back on the list` }); }, about,
     earlier: () => change({ earlier: !state.earlier }), loose: () => change({ moreLoose: !state.moreLoose }),
     move: n => { change({ dayAt: shiftDate(model.dayAt, Number(n)) }); toTop(); },
   };
@@ -561,7 +596,7 @@ const IslesApp = (() => {
   });
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
   IslesSwipe.listen($("#ui"), ".islands", () => world && $("#world canvas"));
-  const bar = IslesPull.listen($("#ui"), { geometry: () => DayView.band(IslesDraw.kit(model.look), model), bar: () => DayView.barAt(model), move: pullTo, done: letGo });
+  const bar = IslesPull.listen($("#ui"), { geometry: () => DayView.band(IslesDraw.kit(model.look), model), bar: () => DayView.barAt(model), move: pullTo, done: letGo, pick: pickUp, slide: slideTo, drop: putDown });
   document.addEventListener("submit", event => { event.preventDefault(); submit(event.target); });
   document.addEventListener("input", event => { if (event.target.name === "until") { if (state.playing) { stopGrowing(); $("[data-play]").textContent = "Watch it grow"; } regrow(shiftDate(model.place.term.from, Number(event.target.value))); } });
   document.addEventListener("change", event => {
@@ -587,6 +622,7 @@ const IslesApp = (() => {
   // ---- Start, and keeping up with the clock, other tabs and other devices ----
 
   function refresh() {
+    if (bar.held) return; // under a finger nothing is drawn again; letting go does
     const before = model?.levels;
     draw();
     if (before) settle(before);

@@ -7,7 +7,7 @@
 .up-next .go { flex: none; padding: 0 16px; } .day .quiet { min-height: 46px; padding: 0; font-weight: 600; text-decoration-color: var(--cord, var(--soft)); text-decoration-thickness: 1.5px; } .up-next .quiet { flex: none; }
 
 /* ---- The hours and what hangs from them ---- */
-.band { position: relative; padding: 12px 20px 8px; overflow: hidden; } .band:has(.grip) { touch-action: pan-y; } /* sideways it pulls the bar */
+.band { position: relative; padding: 12px 20px 8px; overflow: hidden; } .band { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } /* sideways it slides one thing, or pulls the bar */
 .hours-line { position: relative; height: 1.5rem; } .hours-line b { position: absolute; transform: translateX(-50%); font-size: 0.9375rem; font-weight: 500; color: var(--page-soft); font-variant-numeric: tabular-nums; }
 .rail { height: 2px; margin: 0 -20px; background: var(--cord, var(--ink)); }
 .grid, .barline, .then { position: absolute; top: calc(12px + 1.5rem + 2px); height: calc(var(--head) + var(--tall) + 4px); } .grid { left: 20px; right: 20px; } .grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: currentColor; opacity: 0.13; }
@@ -24,7 +24,7 @@
 
 /* ---- What is planned ---- */
 .stairs { position: relative; height: var(--tall); } .stairs .empty { padding: 6px 0; font-size: 1.0625rem; color: var(--page-soft); }
-.pill { position: absolute; z-index: 1; display: flex; align-items: center; gap: 0.4375rem; height: 2.875rem; text-align: left; white-space: nowrap; transition: left 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; } .pill.l { flex-direction: row-reverse; text-align: right; } .pill.off { opacity: 0; pointer-events: none; }
+.pill { position: absolute; z-index: 1; display: flex; align-items: center; gap: 0.4375rem; height: 2.875rem; text-align: left; white-space: nowrap; transition: left 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; } .pill.l { flex-direction: row-reverse; text-align: right; } .pill.held { z-index: 3; transition-duration: 0.09s; } .pill.held .length { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold, var(--ink)) 70%, transparent); } [data-look="tile"] .pill.held .length { box-shadow: none; filter: brightness(1.15); } .pill.held .what small { font-weight: 700; color: var(--gold, var(--ink)); } @media (hover: hover) { .pill.slides { cursor: grab; } } :is(.pulling, .sliding) .pill { cursor: grabbing; } .pill.off { opacity: 0; pointer-events: none; }
 .pill .what { flex: 0 1 auto; min-width: 0; max-width: var(--words); } .pill .what b { max-width: 100%; overflow: hidden; font-size: 1rem; font-weight: 600; text-overflow: ellipsis; } .pill .what small { margin: 0; line-height: 1.15; }
 .length { flex: none; display: grid; place-items: center; width: var(--w); height: 1.875rem; border-radius: 1rem; transition: background 0.25s, box-shadow 0.25s; } .pill:not(:disabled):active .length { scale: 0.95; }
 [data-look="lantern"] .length { color: #2b1b06; border: 1.5px solid color-mix(in srgb, var(--top) 85%, #fff); background: color-mix(in srgb, var(--top) 30%, transparent); } [data-look="lantern"] .lit .length { background: var(--top); box-shadow: 0 0 16px color-mix(in srgb, var(--top) 65%, transparent); } [data-look="lantern"] .set .length { border-color: transparent; background: #d3cab6; }
