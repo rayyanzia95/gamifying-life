@@ -8,10 +8,12 @@ const IslesApp = (() => {
   const matches = query => matchMedia(query).matches;
   const isShort = () => matches("(orientation: landscape) and (max-height: 560px)"), isWide = () => matches("(min-width: 860px)") || isShort();
   const isCalm = () => matches("(prefers-reduced-motion: reduce)") || root.dataset.motion === "none";
-  const BRANCH_IDS = new Set(BRANCHES.map(b => b.id)), TABS = ["home", "planner", "more"];
+  const BRANCH_IDS = new Set(BRANCHES.map(b => b.id)), PAGES = ["review", "study", "rewards", "settings"], TABS = ["home", "planner", "more", ...PAGES]; // PAGES: what More links to
 
+  const fresh = () => ({ shownWeek: null, open: null, editing: false, exam: null, course: null, kind: null, dropped: new Set() }); // the pages under More, as you first see them
   const state = { tab: "home", branch: null, part: null, week: false, view: "day", dayAt: null, asking: null, night: null, // part and dayAt: null is now
-    full: false, day: null, month: null, term: null, until: null, recent: false, playing: 0, folds: new Set() }; // a branch's own page: which day, month and term it shows (null is now)
+    full: false, day: null, month: null, term: null, until: null, recent: false, playing: 0, folds: new Set(), // a branch's own page: which day, month and term it shows (null is now)
+    ...fresh() };
   let model = null, world = null, lamp = null, undo = null, drawnAt = "", just = null, backTo = "#home", homeTop = 0; // just: the id of what was ticked, for the one drawing after it. homeTop: how far Home was scrolled
 
   const SKY = IslesSky.create({ calm: isCalm });
@@ -40,6 +42,10 @@ const IslesApp = (() => {
       all.days = history(events, today);
       all.place.turned = just === "read" && Scenes.hills(all.place.share) > Scenes.hills(model.place.share);
     }
+    if (state.tab === "review") all.page = Pages.review(events, today, state.shownWeek);
+    if (state.tab === "study") all.page = Pages.study(events, today, state);
+    if (state.tab === "rewards") all.page = Pages.rewards(events, all.levels, state.dropped);
+    if (state.tab === "settings") all.settings = loadSettings();
     if (all.asking?.kind === "more") all.asking = state.asking = { ...all.asking, thing: things(all).get(all.asking.thing.id) ?? all.asking.thing };
     return all;
   }
@@ -52,7 +58,7 @@ const IslesApp = (() => {
   }
   const drawKey = () => { const now = Isles.clock(); return [todayString(), Isles.dayNow(todayString(), now).part, state.tab === "planner" ? now : Math.floor(now / 15)].join(); };
 
-  const KEYS = ["log", "pick", "ask", "date", "month", "term", "gap", "rest", "play", "recent", "session", "part", "week", "view", "day", "move", "knob", "sleep", "close", "clear"];
+  const KEYS = ["log", "pick", "ask", "date", "month", "term", "gap", "rest", "play", "recent", "session", "part", "week", "view", "day", "move", "knob", "sleep", "close", "clear", "wk", "open", "jump", "edit", "exam", "course", "had", "idea", "ideas", "set", "copy"];
   function markOf(el) { // a selector that finds it again after a drawing. At Home a thing can be both in the window and in the list below
     if (!el) return null;
     const key = KEYS.find(k => el.dataset[k] !== undefined), part = el.closest(".whole") ? "#ui .whole" : "#ui";
@@ -73,7 +79,8 @@ const IslesApp = (() => {
   function scrollHome(to) { $(".front").scrollTo({ top: to, behavior: isCalm() ? "auto" : "smooth" }); }
   let drawnAsking = null; // the question on screen, so a redraw from sync keeps what is typed in it
   function draw(arrive) {
-    const form = state.asking && state.asking === drawnAsking ? $("#ui form") : null, typed = form && [...new FormData(form)], typing = form?.contains(document.activeElement) && document.activeElement.name;
+    const draft = state.asking ? (state.asking === drawnAsking ? "#ui .over form, #ui .low form" : null) : "#ui form[data-note]", note = $("#ui form[data-note]")?.dataset.note, sync = $("#sync-body"), at = sync?.contains(document.activeElement) && document.activeElement;
+    const form = draft && $(draft), typed = form && [...new FormData(form)], typing = form?.contains(document.activeElement) && document.activeElement.name;
     const focus = focusMark(), page = scroller(), was = page && { css: page.className, top: page.scrollTop };
     model = buildModel();
     drawnAt = drawKey();
@@ -84,7 +91,8 @@ const IslesApp = (() => {
     ui.innerHTML = IslesViews.screen(model);
     $("#world").inert = Boolean($(".page"));
     root.dataset.deep = "false";
-    world?.cover(Boolean(model.sky));
+    world?.cover(Boolean($(".page")));
+    keepSync(sync, at);
     if (model.sky) SKY.show({ days: model.sky.shown, levels: model.levels }, arrive === true);
     if (model.sky && !state.branch) greetDay();
     if (was && scroller()?.className === was.css) scroller().scrollTop = was.top;
@@ -92,14 +100,23 @@ const IslesApp = (() => {
     if ($(".cordline")) paintDay();
     if (focus) $(focus)?.focus({ preventScroll: true });
     drawnAsking = state.asking;
-    if (typed && $("#ui form")) {
-      for (const [name, value] of typed) $("#ui form").elements[name].value = value;
-      if (typing) [$("#ui form").elements[typing]].flat().find(el => el.focus)?.focus({ preventScroll: true });
+    const again = typed && $(draft);
+    if (again && again.dataset.note === (state.asking ? undefined : note)) {
+      for (const [name, value] of typed) again.elements[name].value = value;
+      if (typing) [again.elements[typing]].flat().find(el => el.focus)?.focus({ preventScroll: true });
     }
-    document.title = `${state.branch ? BRANCHES.find(b => b.id === state.branch).name : state.tab === "planner" ? "Planner" : state.tab === "more" ? "All branches" : FARDS[model.part].name} · Gamifying Life`;
+    document.title = `${state.branch ? BRANCHES.find(b => b.id === state.branch).name  : { planner: "Planner", more: "All branches", review: "Weekly review", study: "Study guides", rewards: "Rewards", settings: "Settings" }[state.tab] ?? FARDS[model.part].name} · Gamifying Life`;
     $('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--behind").trim();
     world?.setSky(sky, true);
     measure();
+  }
+
+  // Settings holds the sign-in card, which js/sync.js draws and types into. It moves from one drawing to the next, so a half-typed email or code stays.
+  function keepSync(was, focused) {
+    const place = $("#sync-body");
+    if (!place) return;
+    if (was) place.replaceWith(was); else if (typeof drawSyncCard === "function") drawSyncCard(); // on the very first drawing sync.js isn't in yet, and draws it when it is
+    if (focused) focused.focus({ preventScroll: true });
   }
 
   // The first look at the sky on a new day: yesterday has become a star.
@@ -156,7 +173,7 @@ const IslesApp = (() => {
     const full = Boolean(branch && more === "full" && look() === "tile");
     if (full) backTo = `#${branch}`;
     else if (branch !== state.branch || !branch) backTo = !branch ? backTo : look() === "lantern" && state.tab === "more" && !state.branch ? "#more" : "#home";
-    Object.assign(state, { branch, tab: branch || !TABS.includes(to) ? "home" : to, part: null, week: false, view: "day", dayAt: null, asking: null, night: null, full, day: null, month: null, term: null, until: null, recent: false });
+    Object.assign(state, { branch, tab: branch || !TABS.includes(to) ? "home" : to, part: null, week: false, view: "day", dayAt: null, asking: null, night: null, full, day: null, month: null, term: null, until: null, recent: false }, fresh());
     hush();
     const top = homeTop;
     draw(true);
@@ -242,6 +259,7 @@ const IslesApp = (() => {
     const { events, today, now, dayAt, place } = on;
     const list = state.tab === "planner"
       ? [...Isles.dayRows(events, dayAt, now).map(r => r.thing && { ...r.thing, name: r.name }), ...Object.values(Isles.comingUp(events, today)).flat().flatMap(g => g.things), ...Isles.comingUp(events, weekStart(dayAt), 7).next.flatMap(g => g.things)]
+      : state.tab === "review" ? on.page.due.days.flatMap(g => g.things)
       : state.branch ? [...Isles.thingsOn(state.branch, events, today, now), ...(place ? pageThings(on) : [])] : [...TodayViews.things(on), ...Isles.partOfDay(on.part, events, today, now)];
     return new Map(list.filter(Boolean).map(t => [t.id, t]));
   }
@@ -272,7 +290,7 @@ const IslesApp = (() => {
   function openAsk(what, from) {
     const [kind, ...id] = what.split(":");
     askedFrom = markOf(from);
-    open(kind, { branch: state.branch ?? from.closest("[data-land]").dataset.land }, { id: id.join(":") });
+    open(kind, { branch: state.branch ?? from.closest("[data-land]")?.dataset.land ?? "overall" }, { id: id.join(":") });
   }
   function close() {
     const back = askedFrom;
@@ -317,9 +335,12 @@ const IslesApp = (() => {
     else answer(thing.step, { branch: thing.branch, words: `${thing.name} unticked` });
   }
   function submit(form) {
+    if (form.closest("#sync-body")) return; // js/sync.js sends that one
+    if (form.dataset.note) return saveNote(form.dataset.note, form.elements.note.value);
     const { kind, thing, category } = model.asking, date = thing.date ?? model.today, wrong = (words, field = "value") => { $("#ui .wrong").textContent = words; form.elements[field].focus(); };
     if (Sheets[kind]) {
-      const { step, words, up = false, id = null, field, wrong: why } = Sheets[kind].answer(model, model.asking.id, Object.fromEntries(new FormData(form)));
+      const { step, words, up = false, id = null, field, file, wrong: why } = Sheets[kind].answer(model, model.asking.id, Object.fromEntries(new FormData(form)));
+      if (file) { close(); saveFile(file.name, file.text, file.type); return say(words); }
       return why ? wrong(why, field) : answer(step, { branch: thing.branch, words, up, id, from: form });
     }
     const text = form.elements.value.value;
@@ -334,6 +355,37 @@ const IslesApp = (() => {
     answer(list => logAddSpend(list, date, cents, category.id, form.elements.note?.value), { branch: "money", up: true, words: `${dollars(cents)}, ${category.name.toLowerCase()}`, from: form });
   }
 
+  // ---- The pages under More ----
+
+  function saveNote(week, text) {
+    const was = reviewNote(model.events, week), note = text.trim();
+    if (note === was) { if (!was) return say("Type a line first."); return change({ editing: false }); }
+    state.editing = false;
+    document.activeElement?.blur();
+    save(list => logReviewNote(list, week, note), { branch: "overall", words: note ? "Note saved" : "Note removed" });
+  }
+  function keepIdeas(which) {
+    const ideas = which === "keep" ? PERK_STARTERS.filter((_, i) => !state.dropped.has(i)) : [];
+    save(list => logKeepStarters(list, ideas, model.today), { branch: "overall", words: ideas.length ? `${Pages.plural(ideas.length, "reward")} added` : "Started empty" });
+  }
+  // "look:tile". It is saved, and synced, at once; Classic has its own pages, so render() leaves for them.
+  function set(what) {
+    const [key, value] = what.split(":");
+    saveSetting(key, value);
+    render();
+    aim();
+  }
+  function saveCopy() {
+    const events = loadEvents(), { name, text, type } = backupFile(events, model.today);
+    saveFile(name, text, type);
+    say(`${Pages.plural(events.length, "entry", "entries")} saved in one file.`);
+  }
+  // A level in a question, one up or down. Typing it works too.
+  function stepBy(what) {
+    const [name, by] = what.split(":"), input = $(`#ui form [name="${name}"]`), { min, max } = input.dataset;
+    input.value = Math.max(min, Math.min(max, (Number(input.value) || Number(min)) + Number(by)));
+  }
+
   // ---- A quiet line of words, with Undo ----
 
   let quiet = 0;
@@ -341,7 +393,7 @@ const IslesApp = (() => {
     const box = $("#say"), masjid = prayer && !Isles.prayerThing(model.events, prayer, model.today, model.now).gold && Isles.isFull(Isles.prayerThing(model.events, prayer, model.today, model.now));
     box.innerHTML = `<span role="status"></span>${masjid ? `<button type="button" data-masjid="${prayer.id}">At the masjid</button>` : ""}${canUndo ? '<button type="button" data-undo>Undo</button>' : ""}`;
     box.firstChild.textContent = text;
-    box.classList.toggle("top", Boolean($(".place, .planner")) || isDeep()); // in the strip at the top, where it covers nothing to tap
+    box.classList.toggle("top", Boolean($(".place, .planner, .leaf")) || isDeep()); // in the strip at the top, where it covers nothing to tap
     box.classList.add("on");
     clearTimeout(quiet);
     quiet = setTimeout(hush, canUndo ? 6000 : 2200);
@@ -439,6 +491,14 @@ const IslesApp = (() => {
     part: n => change({ part: Number(n), asking: null }), week: () => change({ week: !state.week, asking: null }),
     view: view => { change({ view, dayAt: null }); view === "day" ? toNow() : ($(".page").scrollTop = 0); },
     day: dayAt => { change({ view: "day", dayAt }); toNow(); },
+    wk: week => { change({ shownWeek: week, open: null, editing: false }); $(".page").scrollTop = 0; },
+    open: id => change({ open: state.open === id ? null : id }),
+    jump: id => { change({ open: id }); $(`[data-open="${id}"]`).scrollIntoView({ behavior: isCalm() ? "auto" : "smooth", block: "center" }); },
+    edit: () => { change({ editing: true }); const box = $("[data-note] textarea"); box.focus(); box.setSelectionRange(box.value.length, box.value.length); },
+    exam: exam => change({ exam, course: null, kind: null }), course: course => change({ course, kind: null }),
+    had: id => save(list => logTogglePerk(list, id, model.today), { branch: "overall", words: "Enjoy it" }),
+    idea: i => { state.dropped[state.dropped.has(Number(i)) ? "delete" : "add"](Number(i)); draw(); }, ideas: keepIdeas,
+    set, copy: saveCopy, by: stepBy,
     move: n => { change({ dayAt: shiftDate(model.dayAt, Number(n)) }); if (state.view === "day") toNow(); },
   };
   document.addEventListener("click", event => {
@@ -456,6 +516,11 @@ const IslesApp = (() => {
   IslesSwipe.listen($("#ui"), ".window, .low", () => world && $("#world canvas"));
   document.addEventListener("submit", event => { event.preventDefault(); submit(event.target); });
   document.addEventListener("input", event => { if (event.target.name === "until") { if (state.playing) { stopGrowing(); $("[data-play]").textContent = "Watch it grow"; } regrow(shiftDate(model.place.term.from, Number(event.target.value))); } });
+  document.addEventListener("change", event => {
+    const { name, value, form } = event.target;
+    if (name === "guide-kind") change({ kind: value || null });
+    if (state.asking && form && Sheets[state.asking.kind]?.follow) for (const [other, to] of Object.entries(Sheets[state.asking.kind].follow(model, name, value))) form.elements[other].value = to;
+  });
   document.addEventListener("toggle", event => { const { fold } = event.target.dataset ?? {}; if (fold) state.folds[event.target.open ? "add" : "delete"](fold); }, true); // stays open when the page is drawn again
   document.addEventListener("keydown", event => {
     const knob = event.target.closest?.(".knob"), by = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10 }[event.key];
@@ -467,6 +532,7 @@ const IslesApp = (() => {
     } else if (event.key === "Escape") {
       if (state.asking) close();
       else if (state.branch) location.hash = backTo;
+      else if (PAGES.includes(state.tab)) location.hash = "#more";
     }
   });
 
@@ -489,7 +555,7 @@ const IslesApp = (() => {
       world = IslandWorld.create(stage, { phone: matches("(hover: none), (max-width: 859px)"), calm: isCalm(), onLost: lost, onPick: id => { location.hash = id; }, onMoved: () => { $("#stray").hidden = false; } });
       world.setLayout("tall");
       world.show(IslesLand.plans(model.levels), false);
-      world.cover(Boolean(model.sky));
+      world.cover(Boolean($(".page")));
       onScroll();
       world.setSky(root.dataset.sky, false);
       lamp = IslesLand.lamps(world);

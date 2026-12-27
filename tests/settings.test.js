@@ -29,12 +29,13 @@ ok("parked layouts are listed", () => assert.deepEqual([...settingsWith({}).EXPE
 
 ok("a page lives on the islands in Lanterns and Tiles, and stays itself in Classic", () => {
   assert.equal(settingsWith({ look: "tile" }).pageInLook("deen.html"), "islands.html#deen");
-  assert.equal(settingsWith({}).pageInLook("review.html"), "review.html");
+  assert.equal(settingsWith({}).pageInLook("review.html"), "islands.html#review");
+  assert.equal(settingsWith({}).pageInLook("appearance.html"), "appearance.html");
   assert.equal(settingsWith({ look: "classic" }).pageInLook("deen.html"), "deen.html");
 });
 ok("an islands link has a classic page, or Home", () => {
   const { classicPage } = settingsWith({});
-  assert.deepEqual(["#deen", "#planner", "#home", "#more", ""].map(classicPage), ["deen.html", "planner.html", "index.html", "index.html", "index.html"]);
+  assert.deepEqual(["#deen", "#planner", "#rewards", "#home", "#more", ""].map(classicPage), ["deen.html", "planner.html", "rewards.html", "index.html", "index.html", "index.html"]);
 });
 
 ok("branch colours default to the palette's own", () => {

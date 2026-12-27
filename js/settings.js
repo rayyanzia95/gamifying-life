@@ -416,9 +416,9 @@ function isFirstPageThisVisit() {
 
 const firstPageThisVisit = isFirstPageThisVisit();
 
-// Where a page lives in the chosen look: with Lanterns or Tiles, Home, the Planner and the branches are places on islands.html.
+// Where a page lives in the chosen look: with Lanterns or Tiles, every page but Appearance (the colours of Classic) is a place on islands.html.
 const onIslands = () => loadSettings().look !== "classic";
-const ISLANDS_PAGES = ["index.html", "planner.html", ...BRANCH_IDS.map(id => `${id}.html`)];
+const ISLANDS_PAGES = ["index.html", "planner.html", "review.html", "study.html", "rewards.html", "settings.html", ...BRANCH_IDS.map(id => `${id}.html`)];
 function pageInLook(page) {
   if (!onIslands() || !ISLANDS_PAGES.includes(page)) return page;
   return `islands.html#${page === "index.html" ? "home" : page.replace(".html", "")}`;

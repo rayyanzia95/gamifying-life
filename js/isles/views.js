@@ -98,9 +98,10 @@ const IslesViews = (() => {
     if (kind === "deposit") return { title: `How much for ${currentGoal(model.events)?.name ?? "savings"}?`, picks: [], field: { before: "$", mode: "decimal", label: "Dollars", hint: "20" }, done: "Never mind" };
     return { title: `What page of ${thing.book.title}?`, picks: [], field: { before: "", mode: "numeric", label: "Page", hint: String(currentPage(model.events, thing.book.id)) }, done: "Never mind" };
   }
-  function formLine({ name, type, label, value = "", hint = "", options, max = 40 }) {
+  function formLine({ name, type, label, value = "", hint = "", options, min, max: most, max = 40 }) {
     const is = `name="${name}" aria-label="${esc(label)}" placeholder="${esc(hint)}" autocomplete="off"`;
     if (type === "choice") return `<fieldset><legend>${esc(label)}</legend><div>${options.map(o => `<label><input type="radio" name="${name}" value="${esc(o.id)}" ${o.id === value ? "checked" : ""}>${IslesDraw.kit("lantern").bead}<span>${esc(o.name)}</span></label>`).join("")}</div></fieldset>`;
+    if (type === "step") return `<div class="step-by"><span>${esc(label)}</span><div><button type="button" data-by="${name}:-1" aria-label="Lower">${icon("minus", 22)}</button><input ${is} value="${esc(value)}" inputmode="numeric" maxlength="2" data-min="${min}" data-max="${most}"><button type="button" data-by="${name}:1" aria-label="Higher">${icon("plus", 22)}</button></div></div>`;
     const input = type === "list" ? `<select name="${name}">${options.map(o => `<option value="${esc(o.id)}" ${o.id === value ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select>`
       : type === "lines" ? `<textarea ${is} rows="3">${esc(value)}</textarea>` : `<input ${is} value="${esc(value)}" ${{ money: 'inputmode="decimal"', number: 'inputmode="numeric"', date: 'type="date"', text: `maxlength="${max}"` }[type]}>`;
     return `<label class="${type}"><span>${esc(label)}</span>${input}</label>`;
@@ -159,7 +160,7 @@ const IslesViews = (() => {
   // ---- More: every branch at a glance, then the other pages (Tiles; in Lanterns it is the sky) ----
 
   const FLOWER = { deen: [0, 0.866], health: [0, 1.732], academics: [0.75, 1.299], money: [0.75, 0.433], people: [0, 0], chores: [-0.75, 0.433], personal: [-0.75, 1.299] };
-  const LINKS = [["review.html", "Weekly review", "How last week went, and a note to yourself"], ["study.html", "Study guides", "By exam and course"], ["rewards.html", "Rewards", "What your levels have earned"], ["settings.html", "Settings", "Look, sync and backup"]];
+  const LINKS = [["#review", "Weekly review", "How last week went, and a note to yourself"], ["#study", "Study guides", "By exam and course"], ["#rewards", "Rewards", "What your levels have earned"], ["#settings", "Settings", "Look, sync and backup"]];
   function more(kit, model) {
     const one = ({ id, name }) => place => { const { level, into, cost } = model.levels[id], share = into / cost; return kit.object({ tag: "a", attrs: `href="#${id}" aria-label="${name}, level ${level}, ${Math.round(share * 100)}% of the way to level ${level + 1}"`, branch: id, level: Math.min(0.97, share), icon: BRANCH_ICON[id], name, note: `Level ${level}`, css: "share" }, place); };
     const order = Object.keys(FLOWER).map(id => BRANCHES.find(b => b.id === id)), all = order.map(one);
@@ -171,7 +172,7 @@ const IslesViews = (() => {
 
   const TABS = [["home", "Home"], ["deen", "Deen"], ["planner", "Planner"], ["health", "Health"], ["more", "More"]];
   function tabs(model) {
-    const here = model.branch ? (["deen", "health"].includes(model.branch) ? model.branch : "more") : model.tab;
+    const here = model.branch ? (["deen", "health"].includes(model.branch) ? model.branch : "more") : PageViews[model.tab] ? "more" : model.tab;
     return `<nav class="pages" aria-label="Pages">${TABS.map(([id, name]) => `<a href="#${id}" ${id === here ? 'aria-current="page"' : ""}>${name}</a>`).join("")}</nav>`;
   }
   function whenPrayer(model) {
@@ -192,8 +193,8 @@ const IslesViews = (() => {
     return `<div class="front"><div class="window">${header(kit, model)}<div class="low">${asking ? ask(kit, model) : `${partOfDay(kit, model)}<div class="onward"><button type="button" class="quiet" data-all>All of today${icon("back", 20)}</button></div>`}</div></div>${asking ? "" : TodayViews.whole(kit, model, help)}</div>${model.asking?.deep ? `<div class="low over">${ask(kit, model)}</div>` : ""}${tabs(model)}`;
   }
   function screen(model) {
-    const help = { draw, attrs: thingAttrs, week: weekTable, sleepCord, dueRow, LINKS }, kit = IslesDraw.kit(model.look), own = page => (k, m) => page(k, m, help); // a page of the Lanterns look's own
-    const page = model.branch ? !kit.tile && own(PlaceViews.place) : model.tab === "planner" ? planner : model.tab === "more" ? (kit.tile ? more : own(PlaceViews.sky)) : null;
+    const help = { draw, attrs: thingAttrs, week: weekTable, sleepCord, dueRow, dueDays, FLOWER, LINKS }, kit = IslesDraw.kit(model.look), own = page => (k, m) => page(k, m, help); // a page of the Lanterns look's own
+    const page = model.branch ? !kit.tile && own(PlaceViews.place) : PageViews[model.tab] ? own(PageViews[model.tab]) : model.tab === "planner" ? planner : model.tab === "more" ? (kit.tile ? more : own(PlaceViews.sky)) : null;
     if (page) return page(kit, model) + (model.asking ? `<div class="low over">${ask(kit, model)}</div>` : "") + tabs(model);
     if (!model.branch) return home(kit, model, help);
     return `${header(kit, model)}<div class="low">${model.asking ? ask(kit, model) : model.week ? weekTable(kit, model) : island(kit, model)}</div>${tabs(model)}`;

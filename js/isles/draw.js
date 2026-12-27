@@ -43,8 +43,11 @@ const IslesDraw = (() => {
     hands: '<path d="M11 21V9.5L8.7 4.7a1.5 1.5 0 0 0-2.8 1.1L7 10l-3 3.5V21M13 21V9.5l2.3-4.8a1.5 1.5 0 0 1 2.8 1.1L17 10l3 3.5V21"/>',
     moon: '<path d="M19.8 14.6A8.2 8.2 0 1 1 9.9 4.1a6.6 6.6 0 0 0 9.9 10.5z"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+    crash: '<path d="M13 2.5L5 13.5h6l-1 8 8.5-11.5h-6z"/>', mock: '<path d="M5.5 3h13v18h-13zM8.5 8.5l1.3 1.3 2.2-2.4M8.5 14.5l1.3 1.3 2.2-2.4M14.5 9h1.5M14.5 15h1.5"/>', visual: '<path d="M3.5 5h17v14h-17zM3.5 16l5-5 4 4 3-3 5 5"/>',
+    lab: '<path d="M9.5 3v6.5L4.5 19a1.4 1.4 0 0 0 1.3 2h12.4a1.4 1.4 0 0 0 1.3-2l-5-9.5V3M8 3h8M7.2 14.5h9.6"/>', cheat: '<path d="M4 5h16v14H4zM7.5 9.5h9M7.5 14.5h5"/>', plan: '<path d="M4 6h2M4 12h2M4 18h2M9.5 6H20M9.5 12H20M9.5 18H16"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
   };
+  Object.assign(ICON, { practice: ICON.study, guide: ICON.quran, notes: ICON.journal }); // kinds of study guide that look like something above
   const BRANCH_ICON = { deen: "prayer", health: "workout", academics: "quran", money: "saving", people: "family", chores: "laundry", personal: "read" };
   const icon = (id, size = 24) => `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
   const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -88,8 +91,8 @@ const IslesDraw = (() => {
         : `${open} class="lantern ${state} ${gold ? "gold" : ""} ${css}" style="${place}--shine: ${shine};"><span class="hang">${paper(branch, level)}${o.icon ? icon(o.icon) : ""}</span>${words}</${tag}>`;
     }
 
-    // The same object small, on the planner's cord.
-    const small = (branch, level, name) => `<span class="on-cord">${tile ? plot(level >= 1 ? 0 : level) : paper(branch, level)}${icon(level >= 1 ? "check" : name, tile ? 20 : 17)}</span>`;
+    // The same object small, on the planner's cord. Lit, it shows a tick, or keeps its own icon (own: true).
+    const small = (branch, level, name, own = false) => `<span class="on-cord">${tile ? plot(level >= 1 ? 0 : level) : paper(branch, level)}${icon(level >= 1 && !own ? "check" : name, tile ? 20 : 17)}</span>`;
 
     // ---- Arrangements: a sagging string of lanterns, or tiles in a honeycomb ----
 

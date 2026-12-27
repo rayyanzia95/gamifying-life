@@ -324,7 +324,7 @@ function drawSyncDot(state) {
   if (!dot.isConnected) corner.prepend(dot);
 }
 
-// ---- Sync card (settings.html only) ----
+// ---- Sync card (settings.html, and Settings in the new looks) ----
 
 let pendingEmail = null; // set between "Send code" and "Sign in"
 
@@ -421,7 +421,7 @@ function sendStatusText() {
 }
 
 function signedInParts(email) {
-  return [syncText(`Signed in as ${email}.`), syncText(sendStatusText()), syncButton("Sign out", signOut)];
+  return [syncText(`Signed in as ${email}.`), syncText(sendStatusText()), syncButton("Sync now", syncEvents), syncButton("Sign out", signOut)];
 }
 
 async function drawSyncCard() {

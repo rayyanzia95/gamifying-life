@@ -1,5 +1,5 @@
 // Settings → Backup → "Export CSV": one branch's events as a spreadsheet file.
-// Pure helpers (tests/export.test.js); settings-page.js does the clicking and downloading.
+// Pure helpers (tests/export.test.js), and saveFile, which hands any text over as a download. Used by settings-page.js and the new looks (js/isles/app.js).
 
 const CSV_COLUMNS = ["date", "activity", "xp", "details"];
 
@@ -35,3 +35,14 @@ function branchCsvRows(events, branchId) {
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+
+// Download text as a file: a Blob is a chunk of data in memory, createObjectURL gives it a URL, and a temporary link to that is clicked.
+function saveFile(name, text, type) {
+  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000); // give the download a moment to start
+}
+
+// { name, text, type } for saveFile: everything as one backup file, or one branch as a spreadsheet.
+const backupFile = (events, today) => ({ name: `gamifying-life-events-${today}.json`, text: JSON.stringify(events, null, 2), type: "application/json" });
+const branchFile = (events, branch, today) => ({ name: `gamifying-life-${branch}-${today}.csv`, text: eventsToCsv(branchCsvRows(events, branch)), type: "text/csv" });

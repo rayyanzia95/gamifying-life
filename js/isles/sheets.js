@@ -1,7 +1,8 @@
-// The questions behind the words on a branch's own page: a goal, a budget, one spend, a person, a date, a chore, a book. Each is
+// The questions behind the words on a branch's own page: a goal, a budget, one spend, a person, a date, a chore, a book, a reward. Each is
 // { ask(model, id) → { title, fields, save, clear?, done }, answer(model, id, values) → { step, words, up? } | { wrong, field }, clear? }.
 // All pure (tests/isles-details.test.js): js/isles/views.js draws them, js/isles/app.js saves the step with an undo.
-// fields: { name, type: "text" | "lines" | "money" | "number" | "date" | "choice", label, value?, hint?, options? [{ id, name }] }.
+// fields: { name, type: "text" | "lines" | "money" | "number" | "step" | "date" | "choice" | "list", label, value?, hint?, options? [{ id, name }] }.
+// follow(model, name, value) → { otherName: value }, when changing one field sets another. An answer can be { file, words } instead of a step.
 const Sheets = (() => {
   const wrong = (field, words) => ({ wrong: words, field }), typed = cents => (cents ? (cents / 100).toFixed(2) : "");
   const money = (values, say) => { const cents = parseCents(values.amount); return cents === null ? wrong("amount", "Type an amount, like 25.00") : say(cents); };
@@ -108,5 +109,35 @@ const Sheets = (() => {
     clear: ({ events }, id) => ({ step: list => logRemoveBook(list, id), words: `${books(events).find(b => b.id === id).title} removed` }),
   };
 
-  return { goal: setGoal, budget: setBudget, "edit-spend": editSpend, "one-deposit": oneDeposit, people: newPeople, "edit-person": editPerson, "new-date": newDate, date: oneDate, "new-chore": newChore, chore: editChore, "new-book": newBook, book: oneBook };
+  // A reward: what it is, and the level that earns it. Picking another branch moves the level to the next one there.
+  const rewardFields = ({ levels }, perk) => [
+    { name: "text", type: "text", label: "The reward", value: perk?.text ?? "", hint: "A day off with friends", max: MAX_PERK_LENGTH },
+    { name: "branch", type: "list", label: "When this reaches", value: perk?.branch ?? "overall", options: ["overall", ...BRANCHES.map(b => b.id)].map(id => ({ id, name: `${perkBranchName(id)}, now ${levels[id].level}` })) },
+    { name: "level", type: "step", label: "Level", value: perk?.level ?? nextLevel(levels.overall), min: MIN_PERK_LEVEL, max: MAX_PERK_LEVEL },
+  ];
+  const nextLevel = ({ level }) => Math.min(MAX_PERK_LEVEL, level + 1);
+  const readReward = (values, save) => {
+    const text = values.text.trim(), level = Number(values.level);
+    if (!text) return wrong("text", "Say what it is first");
+    return Number.isInteger(level) && level >= MIN_PERK_LEVEL && level <= MAX_PERK_LEVEL ? save({ text, branch: values.branch, level }) : wrong("level", `Type a level from ${MIN_PERK_LEVEL} to ${MAX_PERK_LEVEL}`);
+  };
+  const follow = ({ levels }, name, value) => (name === "branch" ? { level: nextLevel(levels[value]) } : {});
+  const newReward = {
+    ask: model => ({ title: "What would you like?", fields: rewardFields(model), save: "Add it" }), follow,
+    answer: ({ today }, id, values) => readReward(values, perk => ({ step: list => logAddPerk(list, perk, today), words: `${perk.text} added` })),
+  };
+  const oneReward = {
+    ask: (model, id) => {
+      const { perk, claimed, claim } = perkStates(model.events, branch => model.levels[branch]).find(s => s.perk.id === id);
+      return claimed ? { title: perk.text, say: `You had this on ${dayLabel(claim.date, { month: "long", day: "numeric" })}.`, fields: [], done: "Close", clear: "I haven’t had it yet" } : { title: "Change this", fields: rewardFields(model, perk), save: "Save", clear: "Take it off" };
+    }, follow,
+    answer: (model, id, values) => readReward(values, perk => ({ step: list => logEditPerk(list, id, perk), words: `${perk.text} saved` })),
+    clear: ({ events, today }, id) => { const had = events.some(e => isClaim(e) && e.perk === id), { text } = byId(events, id); return had ? { step: list => logTogglePerk(list, id, today), words: `${text} is waiting for you again` } : { step: list => logRemovePerk(list, id), words: `${text} taken off` }; },
+  };
+  const spreadsheet = { // the answer is a file, not a change
+    ask: () => ({ title: "Which branch?", fields: [{ name: "branch", type: "choice", label: "Everything you logged there, with its XP", value: BRANCHES[0].id, options: BRANCHES }], save: "Save the spreadsheet" }),
+    answer: ({ events, today }, id, { branch }) => ({ file: branchFile(events, branch, today), words: `${BRANCHES.find(b => b.id === branch).name} saved as a spreadsheet.` }),
+  };
+
+  return { "new-reward": newReward, reward: oneReward, spreadsheet, goal: setGoal, budget: setBudget, "edit-spend": editSpend, "one-deposit": oneDeposit, people: newPeople, "edit-person": editPerson, "new-date": newDate, date: oneDate, "new-chore": newChore, chore: editChore, "new-book": newBook, book: oneBook };
 })();
