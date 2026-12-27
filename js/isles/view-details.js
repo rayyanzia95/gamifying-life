@@ -195,5 +195,5 @@ const DetailViews = (() => {
     return (model.branch === "academics" ? island(model) : "") + table + streaks(model) + curtain(model);
   }
 
-  return { now, before, island, askFor, xpWords };
+  return { now, before, island, askFor, xpWords, spends };
 })();

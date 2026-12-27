@@ -11,29 +11,31 @@
   };
   T.on();
   T.WORDS = { long: [["person", "Aunt Shaheena"], ["person", "Muhammad Abdurrahman"], ["person", "Amina"], ["person", "Zain"], ["person", "Uncle Farooq"], ["person", "Hassan"]].map(([activity, name], i) => ({ id: "p" + i, date: "2026-10-01", activity, name, group: "family", rhythm: "weekly" })) };
-  const SCREENS = [["home"], ["deen"], ["deen", "week"], ["health"], ["health", "week"], ["health", "lunch"], ["academics"], ["academics", "week"], ["money"], ["money", "spending"], ["money", "food"], ["people"], ["people", "week"], ["chores"], ["chores", "week"], ["personal"], ["planner"], ["planner", "week"], ["planner", "next"], ["more"], ["deen", "isha"], ["deen-full"], ["money", "?goal"], ["money", "?budget"], ["money", "?edit-spend"], ["money", "?one-deposit"], ["people", "?people"], ["people", "?edit-person"], ["people", "?new-date"], ["people", "?date"], ["chores", "?new-chore"], ["chores", "?chore"], ["personal", "?new-book"], ["personal", "?book"], ["health", "yesterday"], ["academics", "exams"]];
+  const SCREENS = [["home"], ["home", "today"], ["home", "further"], ["home", "furthest"], ["home", "over"], ["deen"], ["deen", "week"], ["health"], ["health", "week"], ["health", "lunch"], ["academics"], ["academics", "week"], ["money"], ["money", "spending"], ["money", "food"], ["people"], ["people", "week"], ["chores"], ["chores", "week"], ["personal"], ["planner"], ["planner", "week"], ["planner", "next"], ["more"], ["deen", "isha"], ["deen-full"], ["money", "?goal"], ["money", "?budget"], ["money", "?edit-spend"], ["money", "?one-deposit"], ["people", "?people"], ["people", "?edit-person"], ["people", "?new-date"], ["people", "?date"], ["chores", "?new-chore"], ["chores", "?chore"], ["personal", "?new-book"], ["personal", "?book"], ["health", "yesterday"], ["academics", "exams"]];
   T.go = async (to, extra) => {
     if (location.hash === "#" + to) $(`.pages a[href="#${to}"]`)?.click(); else location.hash = to;
     await nap(30); if (location.hash === "#" + to) dispatchEvent(new Event("hashchange"));
     if (!extra) return;
-    if (extra[0] === "?") $(`[data-ask^="${extra.slice(1)}"]`)?.click(); else if (extra === "yesterday") $(".today [data-date]")?.click(); else if (extra === "exams") $("details > summary")?.click();
+    const down = { today: 1, further: 1.8, furthest: 9, over: 1 }[extra]; // Home, scrolled: "over" also asks a question from there
+    if (down) { $(".front").scrollTop = $(".front").clientHeight * down; await nap(20); if (extra === "over") $('.whole [data-log="dinner"]').click(); }
+    else if (extra[0] === "?") $(`[data-ask^="${extra.slice(1)}"]`)?.click(); else if (extra === "yesterday") $(".today [data-date]")?.click(); else if (extra === "exams") $("details > summary")?.click();
     else if (extra === "week" && to !== "planner") $("[data-week]")?.click(); else if (to === "planner") $(`[data-view="${extra}"]`).click();
     else if (extra === "food") { $('[data-log="spending"]').click(); $('[data-pick="food"]').click(); }
     else if (extra === "isha") { const at = Isles.clock; Isles.clock = () => 1400; render(); if (!Isles.isFull(Isles.prayerThing(store, Isles.FARDS[4], todayString(), 1400))) $('[data-log="isha"]').click(); $('[data-log="isha"]').click(); Isles.clock = at; }
     else $(`[data-log="${extra}"]`).click();
   };
   T.looks = () => {
-    const out = [], app = $("#app").getBoundingClientRect(), page = $(".page"), bottom = $(".pages").getBoundingClientRect().top;
+    const out = [], app = $("#app").getBoundingClientRect(), page = $(".page") ?? ($(".front")?.scrollTop > 60 ? $(".front") : null), bottom = $(".pages").getBoundingClientRect().top;
     for (const el of $$("#ui :is(button, a, input, textarea, select, summary)")) {
       const r = el.getBoundingClientRect(), t = (el.getAttribute("aria-label") ?? el.textContent).trim().slice(0, 22);
       if (!r.width) continue;
       if (r.width < 43.5 || r.height < 43.5) out.push(`small ${t} ${r.width.toFixed()}x${r.height.toFixed()}`);
       if (r.left < app.left - 1 || r.right > app.right + 1) out.push(`off side ${t}`);
-      if (!page && (r.top < app.top - 1 || r.bottom > app.bottom + 1)) out.push(`off ${t}`);
+      if (!page && !el.closest(".whole") && (r.top < app.top - 1 || r.bottom > app.bottom + 1)) out.push(`off ${t}`);
       const f = el.querySelector(".face"); if (f && f.scrollHeight > f.clientHeight + 6) out.push(`clipped ${t}`);
       for (const b of el.querySelectorAll("b, small")) if (el.matches(".lantern") && b.scrollWidth > el.clientWidth + 1) out.push(`wide ${t}`);
       const over = el.closest(".over");
-      if (!el.disabled && !($(".over") && !over && !el.closest(".pages")) && r.top > (page && !over && !el.closest("header, .pages") ? Math.max(app.top, ($(".page > header")?.getBoundingClientRect().bottom ?? app.top)) : app.top) && r.bottom < (page && !el.closest(".pages") ? bottom : app.bottom)) { const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (hit && !el.contains(hit) && !hit.contains(el)) out.push(`covered ${t} by ${hit.className?.baseVal ?? hit.className}`); }
+      if (!el.disabled && !($(".over") && !over && !el.closest(".pages")) && r.top > (page && !over && !el.closest("header, .pages") ? Math.max(app.top, ((page.matches(".front") ? $(".bar") : $(".page > header"))?.getBoundingClientRect().bottom ?? app.top)) : app.top) && r.bottom < ((page || el.closest(".whole")) && !el.closest(".pages") ? bottom : app.bottom)) { const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (hit && !el.contains(hit) && !hit.contains(el)) out.push(`covered ${t} by ${hit.className?.baseVal ?? hit.className}`); }
     }
     for (const tile of $$(".piece")) { // words over a tile's slanted sides, and answers with no tile to be seen
       const land = tile.querySelector(".land").getBoundingClientRect(), k = land.width / 100, name = tile.querySelector("b").textContent;

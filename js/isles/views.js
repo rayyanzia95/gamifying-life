@@ -185,11 +185,18 @@ const IslesViews = (() => {
     const all = levels.overall.level, side = branch ? `<button type="button" class="swap" data-week>${model.week ? "Today" : "This week"}</button>` : `<a class="level" href="#more" aria-label="Level ${all}, all branches">${kit.tile ? `${IslesDraw.HEX}<b>${all}</b>` : `Level ${all}`}</a>`;
     return `<header class="high">${branch ? `<a class="back" href="#home" aria-label="All islands">${icon("back", 28)}</a>` : ""}<div class="now"><h1>${title}</h1><p>${line}</p></div>${side}</header>`;
   }
+  // Home: a window onto the islands with this part of the day, then all of the day under it. A question takes the lanterns' place, or, from
+  // further down (deep), comes up over the page.
+  function home(kit, model, help) {
+    const asking = model.asking && !model.asking.deep;
+    return `<div class="front"><div class="window">${header(kit, model)}<div class="low">${asking ? ask(kit, model) : `${partOfDay(kit, model)}<div class="onward"><button type="button" class="quiet" data-all>All of today${icon("back", 20)}</button></div>`}</div></div>${asking ? "" : TodayViews.whole(kit, model, help)}</div>${model.asking?.deep ? `<div class="low over">${ask(kit, model)}</div>` : ""}${tabs(model)}`;
+  }
   function screen(model) {
-    const kit = IslesDraw.kit(model.look), own = page => (k, m) => page(k, m, { draw, attrs: thingAttrs, week: weekTable, sleepCord, dueRow, LINKS }); // a page of the Lanterns look's own
+    const help = { draw, attrs: thingAttrs, week: weekTable, sleepCord, dueRow, LINKS }, kit = IslesDraw.kit(model.look), own = page => (k, m) => page(k, m, help); // a page of the Lanterns look's own
     const page = model.branch ? !kit.tile && own(PlaceViews.place) : model.tab === "planner" ? planner : model.tab === "more" ? (kit.tile ? more : own(PlaceViews.sky)) : null;
     if (page) return page(kit, model) + (model.asking ? `<div class="low over">${ask(kit, model)}</div>` : "") + tabs(model);
-    return `${header(kit, model)}<div class="low">${model.asking ? ask(kit, model) : !model.branch ? partOfDay(kit, model) : model.week ? weekTable(kit, model) : island(kit, model)}</div>${tabs(model)}`;
+    if (!model.branch) return home(kit, model, help);
+    return `${header(kit, model)}<div class="low">${model.asking ? ask(kit, model) : model.week ? weekTable(kit, model) : island(kit, model)}</div>${tabs(model)}`;
   }
 
   return { screen, sleepCord };

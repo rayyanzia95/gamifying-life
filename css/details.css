@@ -61,8 +61,23 @@
   .place > .two { display: flex; flex-direction: column; } :is(.picture, .now-part) { display: contents; } .two > .before-part { order: 4; } .now-part > .sec { order: 3; } .now-part > .today { order: 1; padding-top: 14px; } .picture > .under { order: 2; padding-top: 24px; } .two .stage { flex: none; }
 }
 
+/* ---- Home: a window onto the islands, then all of today ---- */
+.front { position: absolute; z-index: 2; inset: 0 0 calc(51px + env(safe-area-inset-bottom)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; } .front::-webkit-scrollbar { display: none; }
+.window { position: relative; height: 100%; touch-action: pan-y; } #app .window .low { bottom: 0 !important; } #ui .window > :is(.high, .low) { pointer-events: none; } #ui .window > * > * { pointer-events: auto; }
+@media (hover: hover) and (pointer: fine) { #ui > .front > .window { pointer-events: none; } }
+.onward { display: grid; justify-items: center; margin-top: -4px; } .onward .quiet { min-height: 44px; gap: 6px; text-decoration: none; font-weight: 600; } .onward svg { rotate: -90deg; }
+.whole { position: relative; overflow-x: clip; min-height: 100%; padding-bottom: 30px; color: var(--page-ink); background: var(--night, var(--sheet)); }
+.bar { position: sticky; z-index: 3; top: 0; display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 0 10px 0 20px; background: color-mix(in oklab, var(--night, var(--sheet)) 58%, #04060f); } [data-look="tile"] .bar { background: var(--sheet); border-bottom: 1px solid var(--hair); }
+.bar h2 { font-size: 1.5rem; font-weight: 600; } .bar button { width: 44px; height: 44px; } .bar svg { margin: auto; rotate: 90deg; stroke-width: 2.3; }
+.whole .sec { padding-bottom: 6px; } .whole .hang { animation: none; } /* forty lanterns swaying at once would be neither calm nor cheap */ #app .whole .strings { margin-inline: -20px; padding-inline: 8px; } #app .whole .strings > * { margin-inline: 0; } .whole h2 a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; } .whole h2 a svg { rotate: 180deg; opacity: 0.7; } .whole .night { margin-inline: -8px; } .due-soon .row.due { padding: 5px 0; }
+.whole .string :is(b, small) { padding-inline: 4px; } .whole .strings .string:not(:has(> :nth-child(3))) .lantern { flex: 0 1 33.3%; margin-inline: auto; }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; } .row.two-up { grid-template-columns: 48px minmax(0, 1fr); column-gap: 10px; min-height: 64px; padding: 4px 0; } .two-up .what b { font-size: 1.0625rem; overflow-wrap: anywhere; } .two-up:disabled { color: var(--page-soft); } .two-up:disabled .on-cord { opacity: 0.55; }
+
 /* What just happened, with Undo: on a page that scrolls it takes the strip at the top, so no lantern is ever under it. */
 [data-look="lantern"] #say { color: #1f2640; background: #f3efe6; }
 #say.top { inset: 6px 8px auto; width: auto; max-width: none; min-height: 48px; transform: translateY(-6px); } #say.top span { flex: 1; } #say.top button { align-self: stretch; } [data-view="place"] #say.top { left: 52px; min-height: 74px; } [data-view="planner"] #say.top { min-height: 58px; } #say.top.on { transform: none; }
 
-@media (min-width: 860px), (orientation: landscape) and (max-height: 560px) { #say.top { inset-inline: max(8px, calc(50% - 500px)); } [data-view="place"] #say.top { left: max(60px, calc(50% - 450px)); } }
+@media (min-width: 860px), (orientation: landscape) and (max-height: 560px) {
+  .branch-list { columns: 2; column-gap: 56px; max-width: 1080px; margin: 0 auto; } .whole .sec { break-inside: avoid; } .bar { padding-inline: max(20px, calc(50% - 520px)); } .whole .night { width: auto !important; } #say.top { inset-inline: max(8px, calc(50% - 500px)); } [data-view="place"] #say.top { left: max(60px, calc(50% - 450px)); }
+  #app .whole .strings { margin-inline: -12px; padding-inline: 0; }
+}

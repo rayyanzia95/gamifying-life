@@ -12,7 +12,7 @@ const IslesApp = (() => {
 
   const state = { tab: "home", branch: null, part: null, week: false, view: "day", dayAt: null, asking: null, night: null, // part and dayAt: null is now
     full: false, day: null, month: null, term: null, until: null, recent: false, playing: 0, folds: new Set() }; // a branch's own page: which day, month and term it shows (null is now)
-  let model = null, world = null, lamp = null, undo = null, drawnAt = "", just = null, backTo = "#home"; // just: the id of what was ticked, for the one drawing after it
+  let model = null, world = null, lamp = null, undo = null, drawnAt = "", just = null, backTo = "#home", homeTop = 0; // just: the id of what was ticked, for the one drawing after it. homeTop: how far Home was scrolled
 
   const SKY = IslesSky.create({ calm: isCalm });
 
@@ -53,16 +53,28 @@ const IslesApp = (() => {
   const drawKey = () => { const now = Isles.clock(); return [todayString(), Isles.dayNow(todayString(), now).part, state.tab === "planner" ? now : Math.floor(now / 15)].join(); };
 
   const KEYS = ["log", "pick", "ask", "date", "month", "term", "gap", "rest", "play", "recent", "session", "part", "week", "view", "day", "move", "knob", "sleep", "close", "clear"];
-  function focusMark() {
-    const el = document.activeElement?.closest?.("#ui button, #ui a");
+  function markOf(el) { // a selector that finds it again after a drawing. At Home a thing can be both in the window and in the list below
     if (!el) return null;
-    const key = KEYS.find(k => el.dataset[k] !== undefined);
-    return key ? `#ui [data-${key}="${CSS.escape(el.dataset[key])}"]` : el.hash ? `#ui a[href="${el.hash}"]` : null;
+    const key = KEYS.find(k => el.dataset[k] !== undefined), part = el.closest(".whole") ? "#ui .whole" : "#ui";
+    return key ? `${part} [data-${key}="${CSS.escape(el.dataset[key])}"]` : el.hash ? `${part} a[href="${el.hash}"]` : null;
   }
+  const focusMark = () => markOf(document.activeElement?.closest?.("#ui button, #ui a"));
+
+  // ---- Home, scrolled: the islands rest once the day covers them ----
+
+  const scroller = () => $(".page, .front"), isDeep = () => ($(".front")?.scrollTop ?? 0) > 60;
+  function onScroll() {
+    const front = $(".front");
+    if (!front) return;
+    homeTop = front.scrollTop;
+    root.dataset.deep = String(isDeep());
+    world?.cover(front.scrollTop > front.clientHeight - 20);
+  }
+  function scrollHome(to) { $(".front").scrollTo({ top: to, behavior: isCalm() ? "auto" : "smooth" }); }
   let drawnAsking = null; // the question on screen, so a redraw from sync keeps what is typed in it
   function draw(arrive) {
     const form = state.asking && state.asking === drawnAsking ? $("#ui form") : null, typed = form && [...new FormData(form)], typing = form?.contains(document.activeElement) && document.activeElement.name;
-    const focus = focusMark(), page = $(".page"), was = page && { css: page.className, top: page.scrollTop };
+    const focus = focusMark(), page = scroller(), was = page && { css: page.className, top: page.scrollTop };
     model = buildModel();
     drawnAt = drawKey();
     const sky = FARDS[state.branch || state.tab !== "home" ? Isles.dayNow(model.today, model.now).part : model.part].id;
@@ -71,10 +83,12 @@ const IslesApp = (() => {
     ui.style.setProperty("--clock", `${-(performance.now() / 1000 % 10)}s`); // the lanterns go on swaying from where they were
     ui.innerHTML = IslesViews.screen(model);
     $("#world").inert = Boolean($(".page"));
+    root.dataset.deep = "false";
     world?.cover(Boolean(model.sky));
     if (model.sky) SKY.show({ days: model.sky.shown, levels: model.levels }, arrive === true);
     if (model.sky && !state.branch) greetDay();
-    if (was && $(".page")?.className === was.css) $(".page").scrollTop = was.top;
+    if (was && scroller()?.className === was.css) scroller().scrollTop = was.top;
+    onScroll();
     if ($(".cordline")) paintDay();
     if (focus) $(focus)?.focus({ preventScroll: true });
     drawnAsking = state.asking;
@@ -115,21 +129,21 @@ const IslesApp = (() => {
   const cover = px => root.style.setProperty("--covered", `${Math.round(px)}px`);
   function measure() {
     const app = $("#app").getBoundingClientRect(), nav = $(".pages").getBoundingClientRect();
-    if ($(".page")) return cover(app.bottom - ($(".low.over")?.getBoundingClientRect().top ?? nav.top));
-    const high = $(".high").getBoundingClientRect(), low = $(".low").getBoundingClientRect(), side = root.dataset.side === "true", wide = isWide();
-    cover(app.bottom - (side ? nav.top : low.top));
+    if ($(".page, .front + .over")) return cover(app.bottom - ($(".low.over")?.getBoundingClientRect().top ?? nav.top));
+    const high = $(".high").getBoundingClientRect(), low = $(".low").getBoundingClientRect(), down = $(".front")?.scrollTop ?? 0, side = root.dataset.side === "true", wide = isWide();
+    cover(app.bottom - (side ? nav.top : low.top + down));
     if (!world) return;
     const inset = side
       ? { top: isShort() ? 34 : 60, left: low.right - app.left + 24, right: 24, bottom: app.bottom - nav.top + 12 }
-      : { top: (wide ? 0 : high.bottom - app.top) + (state.branch ? 8 : wide ? 60 : 50), left: wide ? 40 : 10, right: wide ? 40 : 10, bottom: app.bottom - low.top + (model.look === "tile" ? 16 : -10) };
+      : { top: (wide ? 0 : high.bottom + down - app.top) + (state.branch ? 8 : wide ? 60 : 50), left: wide ? 40 : 10, right: wide ? 40 : 10, bottom: app.bottom - low.top - down + (model.look === "tile" ? 16 : -10) };
     const free = { w: app.width - inset.left - inset.right, h: app.height - inset.top - inset.bottom };
     if (!state.branch) world.setLayout(free.w > free.h * 1.8 ? "rows" : app.width > app.height ? "wide" : free.h > free.w * 1.35 ? "tower" : "tall");
     world.setInset(inset);
   }
   function aim() {
     measure();
+    if (!world || $(".page") || isDeep()) return; // further down, the islands stay as they were left
     $("#stray").hidden = true;
-    if (!world || $(".page")) return;
     state.branch ? world.flyTo(state.branch) : world.overview();
   }
 
@@ -144,7 +158,9 @@ const IslesApp = (() => {
     else if (branch !== state.branch || !branch) backTo = !branch ? backTo : look() === "lantern" && state.tab === "more" && !state.branch ? "#more" : "#home";
     Object.assign(state, { branch, tab: branch || !TABS.includes(to) ? "home" : to, part: null, week: false, view: "day", dayAt: null, asking: null, night: null, full, day: null, month: null, term: null, until: null, recent: false });
     hush();
+    const top = homeTop;
     draw(true);
+    if ($(".front")) { $(".front").scrollTop = top; onScroll(); }
     aim();
     if ($(".planner")) toNow();
   }
@@ -162,7 +178,7 @@ const IslesApp = (() => {
 
   // Its light leaves the lantern (or the tile leaves the hand) and goes to the island it belongs to.
   function send(from, branch) {
-    if (!from || !world || isCalm() || $(".page")) return;
+    if (!from || !world || isCalm() || $(".page") || isDeep()) return;
     const tile = model.look === "tile", shape = from.querySelector(".paper, .land"), app = $("#app").getBoundingClientRect(), box = (shape ?? from).getBoundingClientRect(), [x, y] = world.screen(branch, [0, 1, 2]);
     const el = tile && shape ? shape.cloneNode(true) : document.createElement("i"), w = tile ? box.width : 22, h = tile ? box.height : 22;
     el.classList.add(tile ? "flying" : "ember");
@@ -213,19 +229,20 @@ const IslesApp = (() => {
   }
 
   function tick(id, from) {
-    const thing = things().get(id);
+    const thing = things().get(id), mark = from?.closest("#ui button") && markOf(from);
     if (!thing || thing.closed) return;
+    askedFrom = mark;
     if (thing.sheet) return open(thing.sheet, thing);
     const taken = !thing.id.startsWith("pile-") && Isles.isFull(thing); // a pile of books takes any number; anything else that is full is taken back, or asks what more
     if (taken && thing.more) return open("more", thing);
     save(thing.step, { branch: thing.branch, up: !taken, words: thing.pileFrom ? `The ${thing.name} pile starts ${thing.pileFrom}. Added to your island` : `${thing.name} ${taken ? "taken back" : thing.prayer ? "prayed" : thing.of > 1 ? "added" : "done"}`, from, prayer: (thing.date ?? model.today) === model.today && !thing.prayer?.bonus ? thing.prayer : null, id });
-    if (!taken && !isCalm()) $(`#ui [data-log="${CSS.escape(id)}"] .hang`)?.animate([{ rotate: "0deg" }, { rotate: "7deg" }, { rotate: "-5deg" }, { rotate: "3deg" }, { rotate: "0deg" }], { duration: 1100, easing: "ease-out" });
+    if (!taken && !isCalm()) $(mark ?? `#ui [data-log="${CSS.escape(id)}"]`)?.querySelector(".hang")?.animate([{ rotate: "0deg" }, { rotate: "7deg" }, { rotate: "-5deg" }, { rotate: "3deg" }, { rotate: "0deg" }], { duration: 1100, easing: "ease-out" });
   }
   function things(on = model) { // everything that can be tapped on this screen, by id
     const { events, today, now, dayAt, place } = on;
     const list = state.tab === "planner"
       ? [...Isles.dayRows(events, dayAt, now).map(r => r.thing && { ...r.thing, name: r.name }), ...Object.values(Isles.comingUp(events, today)).flat().flatMap(g => g.things), ...Isles.comingUp(events, weekStart(dayAt), 7).next.flatMap(g => g.things)]
-      : state.branch ? [...Isles.thingsOn(state.branch, events, today, now), ...(place ? pageThings(on) : [])] : Isles.partOfDay(on.part, events, today, now);
+      : state.branch ? [...Isles.thingsOn(state.branch, events, today, now), ...(place ? pageThings(on) : [])] : [...TodayViews.things(on), ...Isles.partOfDay(on.part, events, today, now)];
     return new Map(list.filter(Boolean).map(t => [t.id, t]));
   }
 
@@ -242,20 +259,20 @@ const IslesApp = (() => {
   function open(kind, thing, more = {}) {
     askedFrom ??= focusMark() ?? `#ui [data-log="${CSS.escape(thing.id)}"]`;
     if (kind === "deposit" && !currentGoal(model.events)) { // a goal comes first
-      if (!state.branch || !model.place) return location.assign("#money-full");
+      if (state.branch && !model.place) return location.assign("#money-full");
       kind = "goal";
     }
     hush();
-    change({ asking: { kind: SHEET[kind] ?? kind, thing, ...more } });
+    change({ asking: { kind: SHEET[kind] ?? kind, thing, deep: isDeep(), ...more } });
     const first = $("#ui form")?.elements[0];
     (first ?? $("#ui [data-pick], #ui [data-close]"))?.focus({ preventScroll: !first });
     if (first?.value && first.select && first.type !== "radio") first.select();
   }
   // "book:b123", from a button's data-ask: one of the questions in sheets.js, about the thing with that id.
-  function openAsk(what) {
+  function openAsk(what, from) {
     const [kind, ...id] = what.split(":");
-    askedFrom = `#ui [data-ask="${CSS.escape(what)}"]`;
-    open(kind, { branch: state.branch }, { id: id.join(":") });
+    askedFrom = markOf(from);
+    open(kind, { branch: state.branch ?? from.closest("[data-land]").dataset.land }, { id: id.join(":") });
   }
   function close() {
     const back = askedFrom;
@@ -324,7 +341,7 @@ const IslesApp = (() => {
     const box = $("#say"), masjid = prayer && !Isles.prayerThing(model.events, prayer, model.today, model.now).gold && Isles.isFull(Isles.prayerThing(model.events, prayer, model.today, model.now));
     box.innerHTML = `<span role="status"></span>${masjid ? `<button type="button" data-masjid="${prayer.id}">At the masjid</button>` : ""}${canUndo ? '<button type="button" data-undo>Undo</button>' : ""}`;
     box.firstChild.textContent = text;
-    box.classList.toggle("top", Boolean($(".place, .planner"))); // in the strip at the top, where it covers nothing to tap
+    box.classList.toggle("top", Boolean($(".place, .planner")) || isDeep()); // in the strip at the top, where it covers nothing to tap
     box.classList.add("on");
     clearTimeout(quiet);
     quiet = setTimeout(hush, canUndo ? 6000 : 2200);
@@ -418,6 +435,7 @@ const IslesApp = (() => {
     unsleep: () => { state.night = null; save(list => logClearSleep(list, model.today), { branch: "health", words: "Last night cleared" }); },
     rest: id => save(list => logToggleRest(list, id), { branch: state.branch, words: model.events.some(e => isRest(e) && e.streak === id && e.date === model.today) ? "Rest day taken back" : "Rest day used for yesterday" }),
     session: () => save(logToggleSession, { branch: "personal", words: Details.session(model.events, model.today) ? "Taken back" : "Session done", up: true }), ramadan: () => save(logToggleRamadan, { branch: "deen", words: ramadanDone(model.events) ? "Taken back" : "Ramadan completed", up: true }),
+    all: () => scrollHome($(".whole").offsetTop), islands: () => scrollHome(0),
     part: n => change({ part: Number(n), asking: null }), week: () => change({ week: !state.week, asking: null }),
     view: view => { change({ view, dayAt: null }); view === "day" ? toNow() : ($(".page").scrollTop = 0); },
     day: dayAt => { change({ view: "day", dayAt }); toNow(); },
@@ -425,6 +443,7 @@ const IslesApp = (() => {
   };
   document.addEventListener("click", event => {
     const tab = event.target.closest(".pages a");
+    if (tab) homeTop = 0;
     if (tab && tab.hash === (location.hash || "#home")) return route(); // the tab you are on starts it over
     if (event.target.closest("#stray")) return aim();
     const star = event.target.closest("[data-fly]"), drawn = event.target.closest(".stage [data-tap]");
@@ -433,6 +452,8 @@ const IslesApp = (() => {
     const button = event.target.closest("#ui button, #say button"), action = button && !button.disabled && Object.keys(ACTIONS).find(name => button.dataset[name] !== undefined);
     if (action) ACTIONS[action](button.dataset[action], button);
   });
+  document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+  IslesSwipe.listen($("#ui"), ".window, .low", () => world && $("#world canvas"));
   document.addEventListener("submit", event => { event.preventDefault(); submit(event.target); });
   document.addEventListener("input", event => { if (event.target.name === "until") { if (state.playing) { stopGrowing(); $("[data-play]").textContent = "Watch it grow"; } regrow(shiftDate(model.place.term.from, Number(event.target.value))); } });
   document.addEventListener("toggle", event => { const { fold } = event.target.dataset ?? {}; if (fold) state.folds[event.target.open ? "add" : "delete"](fold); }, true); // stays open when the page is drawn again
@@ -469,6 +490,7 @@ const IslesApp = (() => {
       world.setLayout("tall");
       world.show(IslesLand.plans(model.levels), false);
       world.cover(Boolean(model.sky));
+      onScroll();
       world.setSky(root.dataset.sky, false);
       lamp = IslesLand.lamps(world);
       lightLamps();

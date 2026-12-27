@@ -8,8 +8,9 @@ const ctx = { console, crypto, localStorage: { getItem: () => null, setItem() {}
 vm.createContext(ctx);
 const files = ["config.js", "config-academics.js", "prayer-times.js", "scoring.js", "score-chores.js", "score-health.js", "score-academics.js", "score-money.js",
   "score-personal.js", "score-people.js", "score-levels.js", "storage.js", "history.js", "sun.js", "prayer-calc.js", "streak.js", "dua.js", "quran.js", "log-deen.js", "log-health.js",
-  "log-money.js", "log-people.js", "sleep-dial.js", "log-chores.js", "log-study.js", "log-personal.js", "schedule.js", "study-world/plan.js", "isles/things.js", "isles/places.js", "isles/details.js", "isles/sheets.js"];
-vm.runInContext(files.map(f => load("js/" + f)).join("\n") + `\nfunction todayString() { return "${TODAY}"; }\nthis.api = { Isles, Places, Details, Sheets, BRANCHES, CHORES, DEADLINES, isBoss, shiftDate, withIds, books, peopleList, currentGoal, moneyWeek, weekStart, choreList, logAddPeople, logAddDate, logSaveSleep, logAddSpend, logAddDeposit, logAddBook, logSetTodayAmount, logToggleToday, isPersonalDua };`, ctx);
+  "log-money.js", "log-people.js", "sleep-dial.js", "log-chores.js", "log-study.js", "log-personal.js", "schedule.js", "study-world/plan.js", "isles/things.js", "isles/places.js", "isles/details.js", "isles/sheets.js",
+  "isles/draw.js", "isles/view-details.js", "isles/view-today.js"];
+vm.runInContext(files.map(f => load("js/" + f)).join("\n") + `\nfunction todayString() { return "${TODAY}"; }\nthis.api = { TodayViews, IslesDraw, paceLabel, Isles, Places, Details, Sheets, BRANCHES, CHORES, DEADLINES, isBoss, shiftDate, withIds, books, peopleList, currentGoal, moneyWeek, weekStart, choreList, logAddPeople, logAddDate, logSaveSleep, logAddSpend, logAddDeposit, logAddBook, logSetTodayAmount, logToggleToday, isPersonalDua };`, ctx);
 const A = ctx.api, { Isles, Places, Details, Sheets, BRANCHES, CHORES, shiftDate } = A;
 const plain = value => JSON.parse(JSON.stringify(value));
 const day = n => shiftDate(TODAY, n), model = events => ({ events: A.withIds(events), today: TODAY, now: AT });
@@ -163,4 +164,22 @@ ok("the term's island can be looked at as it was", () => {
   assert.ok(term({ until: "2026-10-05" }).shown < term({}).shown);
   assert.equal(term({ until: "2026-10-05" }).tiles.length, term({}).tiles.length);
   assert.equal(term({ recent: true }).old, term({ until: "2026-10-05" }).shown);
+});
+
+ok("Home lists all of today, and everything drawn there can be found again by its id", () => {
+  const events = A.withIds(A.logAddSpend(A.logAddPeople([], ["Ammi"], "lahore", "weekly", TODAY), TODAY, 850, "food", "Lunch")), m = { ...model(events), night: null };
+  const attrs = t => `data-log="${t.id}"`, help = { attrs, draw: (kit, t) => () => `<button ${attrs(t)}></button>`, dueRow: (kit, t) => `<li ${attrs(t)}></li>`, sleepCord: () => "" };
+  for (const look of ["lantern", "tile"]) {
+    const html = A.TodayViews.whole(A.IslesDraw.kit(look), m, help), drawn = [...html.matchAll(/data-log="([^"]+)"/g)].map(x => x[1]), known = new Set(A.TodayViews.things(m).map(t => t.id));
+    assert.ok(drawn.length > 30, look);
+    assert.deepEqual(drawn.filter(id => !known.has(id)), []);
+    for (const id of ["fajr", "dinner", "spending", "person-Ammi", "journal"]) assert.ok(drawn.includes(id), id);
+    assert.match(html, /edit-spend:/);
+  }
+});
+
+ok("the pace to Ramadan reads as a sentence", () => {
+  assert.equal(A.paceLabel(30, 44), "1 juz a day to finish");
+  assert.equal(A.paceLabel(30, 90), "1 juz every 3 days to finish");
+  assert.equal(A.paceLabel(30, 20), "1.5 juz a day to finish");
 });
