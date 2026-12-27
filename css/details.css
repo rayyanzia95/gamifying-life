@@ -44,7 +44,7 @@
 .tickbox { gap: 12px; } .tickbox .mini { flex: none; } .tickbox[aria-pressed="true"] .mini .body { fill: #ffdf94; }
 
 /* ---- Questions with more than one line ---- */
-#app .over { max-height: calc(100% - 20px); overflow: hidden auto; overscroll-behavior: contain; } .over .say { padding: 0 20px 10px; }
+#app .over { max-height: calc(100% - 20px); overflow: hidden auto; } .over .say { padding: 0 20px 10px; }
 .field { flex-wrap: wrap; } #app .field .note { word-spacing: inherit; flex: 0 0 min(300px, 86%); width: auto; height: 48px; margin-top: 4px; font-size: 1.125rem; border-bottom-width: 1.5px; }
 .sheet { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 16px; max-width: 440px; margin: 0 auto; padding: 0 14px; text-align: left; } .sheet > * { grid-column: 1 / -1; min-width: 0; } .sheet > .number:not(:only-of-type) { grid-column: span 2; display: grid; align-content: space-between; }
 .sheet label > span:first-child, .sheet legend { display: block; padding: 0; font-size: 1rem; line-height: 1.25; color: var(--page-soft); } .sheet :is(input:not([type="radio"]), textarea, select) { display: block; width: 100%; min-width: 0; min-height: 46px; padding: 4px 0; font: inherit; word-spacing: inherit; font-size: 1.25rem; color: inherit; background: none; border: 0; border-bottom: 1.5px solid var(--cord); border-radius: 0; } .sheet textarea { resize: none; line-height: 1.35; } .sheet select { appearance: none; -webkit-appearance: none; } .sheet option { color: #1d2a30; background: #fff; } .sheet ::placeholder { color: inherit; opacity: 0.6; } .sheet :is(input, textarea, select):focus-visible { outline: none; border-color: var(--gold); } .sheet input[type="date"] { color-scheme: dark; }
@@ -62,7 +62,7 @@
 }
 
 /* ---- Home: a window onto the islands, then all of today ---- */
-.front { position: absolute; z-index: 2; inset: 0 0 calc(51px + env(safe-area-inset-bottom)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; } .front::-webkit-scrollbar { display: none; }
+.front { position: absolute; z-index: 2; inset: 0 0 calc(51px + env(safe-area-inset-bottom)); overflow: hidden auto; scrollbar-width: none; } .front::-webkit-scrollbar { display: none; }
 /* A finger on the islands turns them and never scrolls; from the lanterns down it scrolls. touch-action can't be given back inside a box that took it away, so the islands' part is a box of its own, behind the rest. */
 .window { position: relative; display: flex; flex-direction: column; height: 100%; } .islands { position: absolute; inset: 0; } :is(.islands, .window .high .level) { touch-action: none; } .window .low { touch-action: pan-y; }
 /* The words on top stay put while the lanterns come up under them, and leave with them: .lid ends where the lanterns begin, and holds them until then. */
