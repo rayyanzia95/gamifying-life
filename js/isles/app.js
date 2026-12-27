@@ -71,7 +71,7 @@ const IslesApp = (() => {
   }
   const drawKey = () => { const now = Isles.clock(); return [todayString(), Isles.dayNow(todayString(), now).part, state.tab === "planner" ? now : Math.floor(now / 15)].join(); };
 
-  const KEYS = ["log", "pick", "ask", "date", "month", "term", "gap", "rest", "play", "recent", "session", "part", "week", "view", "day", "move", "knob", "sleep", "close", "clear", "wk", "open", "jump", "edit", "exam", "course", "had", "idea", "ideas", "set", "copy", "about", "late", "putback", "fit", "out", "earlier", "loose", "grip"];
+  const KEYS = ["log", "pick", "ask", "date", "month", "term", "gap", "rest", "play", "recent", "session", "part", "week", "view", "day", "move", "knob", "sleep", "close", "clear", "wk", "open", "jump", "edit", "exam", "course", "had", "idea", "ideas", "set", "copy", "about", "late", "putback", "fit", "out", "earlier", "loose", "grip", "csv"];
   function markOf(el) { // a selector that finds it again after a drawing. At Home a thing can be both in the window and in the list below
     if (!el) return null;
     const key = KEYS.find(k => el.dataset[k] !== undefined), part = el.closest(".whole") ? "#ui .whole" : "#ui";
@@ -343,8 +343,9 @@ const IslesApp = (() => {
     if (form.dataset.plan !== undefined) return addTyped(form.elements.line);
     const { kind, thing, category } = model.asking, date = thing.date ?? model.today, wrong = (words, field = "value") => { $("#ui .wrong").textContent = words; form.elements[field].focus(); };
     if (Sheets[kind]) {
-      const { step, words, up = false, id = null, field, file, wrong: why } = Sheets[kind].answer(model, model.asking.id, Object.fromEntries(new FormData(form)));
+      const { step, words, up = false, id = null, field, file, day, wrong: why } = Sheets[kind].answer(model, model.asking.id, Object.fromEntries(new FormData(form)));
       if (file) { close(); saveFile(file.name, file.text, file.type); return say(words); }
+      if (day) Object.assign(state, { dayAt: day, pull: undefined, earlier: false }); // the first day something new is on
       return why ? wrong(why, field) : answer(step, { branch: thing.branch, words, up, id, from: form });
     }
     const text = form.elements.value.value;
@@ -422,6 +423,20 @@ const IslesApp = (() => {
     save(list => Plan.bin(list, today, now, dayAt, id).events, { branch: "overall", words });
   }
 
+  // Classes from a file (js/class-file.js). The box that picks files is kept, or a phone forgets it before the answer comes.
+  let filePicker = null;
+  function askFile() {
+    filePicker ??= Object.assign(document.createElement("input"), { type: "file", accept: ".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain", multiple: true, onchange: () => { const files = [...filePicker.files]; filePicker.value = ""; if (files.length) readFiles(files); } });
+    filePicker.click();
+  }
+  async function readFiles(files) {
+    const read = await Promise.all(files.map(async f => ({ name: f.name, ...(f.size > 2e6 ? { classes: [], skipped: [], why: "That file is too big to be a list of classes." } : ClassFile.read(await f.text(), todayString())) }))).catch(() => null);
+    if (!read) return say("That file couldn’t be opened. Try saving it again.");
+    const many = read.length > 1, classes = [...new Map(read.flatMap(r => r.classes).map(c => [JSON.stringify(c), c])).values()], left = read.flatMap(r => r.skipped), over = read.reduce((n, r) => n + (r.over ?? 0), 0);
+    const notes = [...read.filter(r => r.why).map(r => (many ? `${r.name}: ${r.why}` : r.why)), ...left.slice(0, 4).map(s => `Left out: ${s.name ? `${s.name}, ` : ""}row ${s.row}, ${s.why}.`), ...(left.length > 4 ? [`And ${left.length - 4} more rows.`] : []), ...(over ? [over === 1 ? "One is over already, so it stays out." : `${over} are over already, so they stay out.`] : [])];
+    if (!classes.length) return say(notes.slice(0, 2).join(" "));
+    open("classes", { branch: "academics" }, { found: { classes, notes } });
+  }
   function fitIn(id) {
     const { name } = model.plan.loose.find(t => t.id === id), slot = Plan.gapFor(model.events, model.today, model.now, id);
     if (!slot) return say(`No room for ${name} today. It stays on the list.`);
@@ -590,7 +605,7 @@ const IslesApp = (() => {
     had: id => save(list => logTogglePerk(list, id, model.today), { branch: "overall", words: "Enjoy it" }),
     idea: i => { state.dropped[state.dropped.has(Number(i)) ? "delete" : "add"](Number(i)); draw(); }, ideas: keepIdeas,
     set, copy: saveCopy, by: stepBy,
-    late: () => { learned(BAR_KEY); saveStart(Plan.roundUp(model.now)); showBand(); }, putback: () => save(list => Plan.putBack(list, model.today, model.now), { branch: "overall", words: "Back to how it was" }), fit: fitIn, out: id => { const { name } = model.plan.placed.find(r => r.id === id); save(list => Plan.takeOut(list, model.today, model.now, id), { branch: "overall", words: `${name} is back on the list` }); }, about,
+    late: () => { learned(BAR_KEY); saveStart(Plan.roundUp(model.now)); showBand(); }, putback: () => save(list => Plan.putBack(list, model.today, model.now), { branch: "overall", words: "Back to how it was" }), csv: askFile, fit: fitIn, out: id => { const { name } = model.plan.placed.find(r => r.id === id); save(list => Plan.takeOut(list, model.today, model.now, id), { branch: "overall", words: `${name} is back on the list` }); }, about,
     earlier: () => change({ earlier: !state.earlier }), loose: () => change({ moreLoose: !state.moreLoose }),
     move: n => { change({ dayAt: shiftDate(model.dayAt, Number(n)) }); toTop(); },
   };
@@ -609,7 +624,7 @@ const IslesApp = (() => {
   IslesSwipe.listen($("#ui"), ".islands", () => world && $("#world canvas"));
   const bar = IslesPull.listen($("#ui"), { geometry: () => DayView.band(IslesDraw.kit(model.look), model), bar: () => DayView.barAt(model), move: pullTo, done: letGo, pick: pickUp, slide: slideTo, drop: putDown, toss });
   document.addEventListener("submit", event => { event.preventDefault(); submit(event.target); });
-  document.addEventListener("input", event => { if (event.target.name === "until") { if (state.playing) { stopGrowing(); $("[data-play]").textContent = "Watch it grow"; } regrow(shiftDate(model.place.term.from, Number(event.target.value))); } });
+  document.addEventListener("input", event => { if (event.target.name === "until" && model.place?.term) { if (state.playing) { stopGrowing(); $("[data-play]").textContent = "Watch it grow"; } regrow(shiftDate(model.place.term.from, Number(event.target.value))); } });
   document.addEventListener("change", event => {
     const { name, value, form } = event.target;
     if (name === "guide-kind") change({ kind: value || null });

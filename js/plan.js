@@ -5,9 +5,10 @@
 //   config "planDay" = { date, start, pins: { id: [at, to, nth?] }, waits: [id] }   one value, about one day; tomorrow it is empty again
 //     start  "I haven't started yet, I will at ...", in minutes, or null     pins   where a thing was put, or stood when it was ticked
 //     waits  blocks that found no room, so they can wait until tomorrow
-//   { date, activity: "plan", name, on, at: "16:00", long: 60, stays?, course?, days?: [1, 3], until?, skip?: [date] }   something you typed
+//   { date, activity: "plan", name, on, at: "16:00", long: 60, stays?, course?, days?: [1, 3], until?, skip?: [date], file?, place? }   something you typed
 //     on      its day, or for one that repeats the first day it can be on; null is any day. at is null for an errand: something to do with no time yet
 //     days    the weekdays it comes back on, 0 is Sunday     stays   true: the bar never moves it, like a class; false: it may, like study. Not chosen: mayMove goes by the name
+//     file    true: it came from a file with your classes (js/class-file.js)     place   where it is
 //   config "planOff" = [id]   blocks of the timetable you threw away, each for its own day; kept until they can't come along anymore
 // What isn't done goes on to the next day by itself, and is worked out from what was ticked, so nothing more is saved: a thing you typed stands in
 // the new day at its own time, or in the first gap after it; study from the timetable waits under "Not placed yet" for CARRY_DAYS. An appointment
@@ -122,8 +123,9 @@ const Plan = (() => {
   }
 
   // What was slid to a time has that time; what it landed on and can move goes to the first gap after. hand: how manieth it was slid, so the last one wins.
+  // A class from a file does the same to what was not slid there on purpose.
   function makeRoom(rows, busy, earliest) {
-    const under = rows.filter(r => !r.still && rows.some(h => h.hand > (r.hand || 0) && h.at < r.to && h.to > r.at));
+    const under = rows.filter(r => !r.still && rows.some(h => (h.hand > (r.hand || 0) || (h.file && !r.hand)) && h.at < r.to && h.to > r.at));
     let plan = rows.filter(r => !under.includes(r));
     for (const r of under) {
       const long = r.to - r.at, fits = at => gaps(plan, busy, at, endFor(r.at)).find(([a, b]) => b - a >= long), slot = fits(r.at) ?? fits(Math.min(r.at, earliest));

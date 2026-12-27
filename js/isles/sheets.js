@@ -1,7 +1,7 @@
 // The questions behind the words on a branch's own page: a goal, a budget, one spend, a person, a date, a chore, a book, a reward. Each is
 // { ask(model, id) → { title, fields, save, clear?, done }, answer(model, id, values) → { step, words, up? } | { wrong, field }, clear? }.
 // All pure (tests/isles-details.test.js): js/isles/views.js draws them, js/isles/app.js saves the step with an undo.
-// fields: { name, type: "text" | "lines" | "money" | "number" | "step" | "date" | "time" | "days" (weekdays, saved as name0 to name6) | "choice" | "list", label, value?, hint?, options? [{ id, name }] }.
+// fields: { name, type: "text" | "lines" | "money" | "number" | "step" | "date" | "time" | "days" (weekdays, saved as name0 to name6) | "choice" | "list" | "rows" (each ticked, saved as name0, name1; options have notes), label, value?, hint?, options? [{ id, name }] }.
 // follow(model, name, value) → { otherName: value }, when changing one field sets another. An answer can be { file, words } instead of a step.
 const Sheets = (() => {
   const wrong = (field, words) => ({ wrong: words, field }), typed = cents => (cents ? (cents / 100).toFixed(2) : "");
@@ -168,10 +168,41 @@ const Sheets = (() => {
     },
     clear: (model, id) => ({ step: list => Plan.removeOwn(list, id), words: `${byId(model.events, id).name} removed` }),
   };
+  // Classes read from a file (js/class-file.js). model.asking.found = { classes, notes: [what couldn't be read] }.
+  const dayWords = (date, today) => dayLabel(date, { weekday: "short", month: "short", day: "numeric", ...(date.slice(0, 4) === today.slice(0, 4) || daysBetween(today, date) < 200 ? {} : { year: "numeric" }) });
+  const hours = (at, long) => { const from = toMinutes(at), say = m => clock12(m).slice(0, -3); return `${say(from)} to ${clock12(from + long)}`; };
+  const some = (list, most, say) => [...list.slice(0, most).map(say), ...(list.length > most ? [`And ${list.length - most} more like that.`] : [])];
+  const room = ({ moves, clashes }, today) => [...some(moves, 3, m => `${m.name} moves to ${clock12(m.at)} on ${dayWords(m.date, today)} to make room.`), ...some(clashes, 3, c => `${c.name} is at the same time as ${c.other} on ${dayWords(c.date, today)}.`)];
+  const classes = {
+    ask: ({ events, today, asking: { found } }) => {
+      const { list, gone } = ClassFile.match(events, found.classes, today), rows = list.map((item, id) => ({ ...item, id })).filter(item => item.state !== "same"), there = list.length - rows.length, weekly = rows.filter(({ c }) => c.days), noStart = weekly.some(({ c }) => !c.on), noEnd = weekly.some(({ c }) => !c.until);
+      const known = [there && (rows.length ? `${there === 1 ? "One more is" : `${there} more are`} already in your planner.` : null), ...found.notes].filter(Boolean);
+      if (!rows.length && !gone.length) return { title: "It’s all in your planner already", say: known, fields: [], done: "Good" };
+      const about = ({ c, state, was }) => [`${c.days ? c.days.map(d => WEEK[d].name).join(", ") : dayWords(c.on, today)}, ${hours(c.at, c.long)}`, [c.place, c.days && c.on && `${dayWords(c.on, today).replace(/^\w+, /, "")}${c.until ? ` to ${dayWords(c.until, today).replace(/^\w+, /, "")}` : " on"}`].filter(Boolean).join(", "), state === "change" && (was.at !== c.at || was.long !== c.long ? `Was ${hours(was.at, was.long)}` : "Changed since your last file")].filter(Boolean);
+      return {
+        title: rows.length === 1 ? "One class to add" : rows.length ? `${rows.length} classes to add` : "No new classes", save: rows.length ? "Put them in" : "Save",
+        say: [...(noStart ? [] : room(ClassFile.around(events, ClassFile.put(events, found.classes, today), today), today)), ...known],
+        fields: [
+          ...(rows.length ? [{ name: "row", type: "rows", label: "Untick what you don’t want", options: rows.map(item => ({ id: item.id, name: item.c.name, notes: about(item) })) }] : []),
+          ...(noStart ? [{ name: "from", type: "date", label: "First day of classes", value: today }] : []), ...(noEnd ? [{ name: "until", type: "date", label: "Last day of classes", value: "" }] : []),
+          ...(gone.length ? [{ name: "gone", type: "choice", label: `Not in this file: ${gone.map(e => e.name).join(", ")}`, value: "keep", options: [{ id: "keep", name: "Keep" }, { id: "remove", name: "Remove" }] }] : []),
+        ],
+      };
+    },
+    answer: ({ events, today, asking: { found } }, id, values) => {
+      const { list } = ClassFile.match(events, found.classes, today), without = list.map((_, i) => i).filter(i => list[i].state !== "same" && !values[`row${i}`]), from = values.from || today, tidyUp = values.gone === "remove";
+      if (values.until && values.until < from) return wrong("until", "The last day is before the first");
+      const step = now => ClassFile.put(now, found.classes, today, { from, until: values.until || null, without, tidyUp }), next = step(events), n = list.filter(({ state }, i) => state !== "same" && !without.includes(i)).length;
+      if (!n && !tidyUp) return { ...wrong("row", "Tick at least one, or choose Never mind"), field: list.map((_, i) => `row${i}`)[without[0]] };
+      const old = new Set(events), first = next.filter(e => e.file && !old.has(e)).map(e => { const day = e.on > today ? e.on : today; return e.days ? [0, 1, 2, 3, 4, 5, 6].map(i => shiftDate(day, i)).find(d => e.days.includes(dayOfWeek(d))) : day; }).sort()[0], { moves, clashes } = ClassFile.around(events, next, today);
+      const words = [n ? `${n} ${n === 1 ? "class" : "classes"} in your planner` : "Removed", moves.length && `${[...new Set(moves.map(m => m.name))].slice(0, 2).join(" and ")} made room`, clashes.length && `${clashes[0].name} is at the same time as ${clashes[0].other} on ${dayWords(clashes[0].date, today)}`].filter(Boolean).join(". ");
+      return { step, words, day: first };
+    },
+  };
   const spreadsheet = { // the answer is a file, not a change
     ask: () => ({ title: "Which branch?", fields: [{ name: "branch", type: "choice", label: "Everything you logged there, with its XP", value: BRANCHES[0].id, options: BRANCHES }], save: "Save the spreadsheet" }),
     answer: ({ events, today }, id, { branch }) => ({ file: branchFile(events, branch, today), words: `${BRANCHES.find(b => b.id === branch).name} saved as a spreadsheet.` }),
   };
 
-  return { own: ownPlan, "new-reward": newReward, reward: oneReward, spreadsheet, goal: setGoal, budget: setBudget, "edit-spend": editSpend, "one-deposit": oneDeposit, people: newPeople, "edit-person": editPerson, "new-date": newDate, date: oneDate, "new-chore": newChore, chore: editChore, "new-book": newBook, book: oneBook };
+  return { own: ownPlan, classes, "new-reward": newReward, reward: oneReward, spreadsheet, goal: setGoal, budget: setBudget, "edit-spend": editSpend, "one-deposit": oneDeposit, people: newPeople, "edit-person": editPerson, "new-date": newDate, date: oneDate, "new-chore": newChore, chore: editChore, "new-book": newBook, book: oneBook };
 })();

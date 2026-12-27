@@ -179,6 +179,7 @@ const LOCAL_FILES = [
   "js/people-setup.js",
   "js/deadline-import.js",
   "js/export-csv.js",
+  "js/class-file.js",
   "js/personal-page.js",
   "js/planner-deadlines.js",
   "js/planner-month.js",
