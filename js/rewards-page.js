@@ -1,54 +1,14 @@
 // Renders rewards.html: the overall level, your perks (real-life rewards you type in, each
-// tied to an overall or a branch level) and your rest days. Perks are events:
-//   { date, activity: "perk", id, text, branch: "overall" | "<branch id>", level }
-//   { date, activity: "perk-claimed", perk: <perk id> }   (ticked once you've had it)
-//   { date, activity: "perk-starters-done" }              (the example perks were kept or skipped; no XP)
-// Rest-day logic is in streak.js (restDaysHeld); levels in scoring.js (branchLevel).
+// tied to an overall or a branch level) and your rest days.
+// What a perk is and how it is saved: perks.js. Rest-day logic is in streak.js (restDaysHeld); levels in scoring.js (branchLevel).
 
-const MAX_PERK_LENGTH = 60;
-const MAX_PERK_LEVEL = 99;
-
-const isPerk = e => e.activity === "perk";
-const isClaim = e => e.activity === "perk-claimed";
-
-function perkBranchName(branch) {
-  return branch === "overall" ? "Overall" : BRANCHES.find(b => b.id === branch)?.name ?? branch;
-}
-
-// Each perk with where it stands: unlocked, claimed, and levels still to go.
-// totals = xpByBranch(events), scored once per render (scoring is the slow part).
-function perkStates(events, totals) {
-  const claimed = new Set(events.filter(isClaim).map(e => e.perk));
-  return events.filter(isPerk).map(perk => {
-    const now = levelOf(totals, perk.branch === "overall" ? null : perk.branch).level;
-    return { perk, claimed: claimed.has(perk.id), togo: Math.max(perk.level - now, 0) };
-  });
-}
-
-// Unlocked ones first, then the closest, and the ones you've already had last.
-function perkOrder(a, b) {
-  const rank = s => (s.claimed ? 2 : s.togo === 0 ? 0 : 1);
-  return rank(a) - rank(b) || a.togo - b.togo || a.perk.date.localeCompare(b.perk.date);
-}
-
-// The "Some ideas to start" card shows only to a page that has no perk and hasn't dealt with the ideas yet.
-const perkStartersOpen = events => !events.some(e => e.activity === "perk" || e.activity === "perk-starters-done");
-
-function saveAdded(event) {
-  saveEvents([...loadEvents(), { date: todayString(), ...event }]);
-  render();
-}
-
-function toggleClaim(perk, claimed) {
-  const events = loadEvents();
-  saveEvents(claimed
-    ? events.filter(e => !(isClaim(e) && e.perk === perk.id))
-    : [...events, { date: todayString(), activity: "perk-claimed", perk: perk.id }]);
+function toggleClaim(perk) {
+  saveEvents(logTogglePerk(loadEvents(), perk.id, todayString()));
   render();
 }
 
 function removePerk(perk) {
-  saveEvents(loadEvents().filter(e => e.id !== perk.id && !(isClaim(e) && e.perk === perk.id)));
+  saveEvents(logRemovePerk(loadEvents(), perk.id));
   render();
 }
 
@@ -64,7 +24,7 @@ function perkRow({ perk, claimed, togo }) {
 
   // Only an unlocked perk can be ticked (or a ticked one unticked); a locked one can be removed.
   if (togo === 0) {
-    row.append(makeCheckbox(text, claimed, () => toggleClaim(perk, claimed)), level);
+    row.append(makeCheckbox(text, claimed, () => toggleClaim(perk)), level);
   } else {
     const remove = Object.assign(document.createElement("button"),
       { type: "button", className: "money-remove", textContent: "×" });
@@ -101,21 +61,16 @@ function perkForm() {
     e.preventDefault();
     const goal = Math.round(Number(level.value));
     if (!text.value.trim() || !(goal >= 2 && goal <= MAX_PERK_LEVEL)) return;
-    saveAdded({ activity: "perk", id: crypto.randomUUID(), text: text.value.trim(), branch: branch.value, level: goal });
+    saveEvents(logAddPerk(loadEvents(), { text: text.value, branch: branch.value, level: goal }, todayString()));
+    render();
   });
   form.append(text, branch, level, add);
   return form;
 }
 
-// A perk event in the exact shape the add form saves.
-const newPerk = ({ text, branch, level }) =>
-  ({ date: todayString(), activity: "perk", id: crypto.randomUUID(), text, branch, level });
-
-// Save the kept rows (if any) and the done marker as one step, so one Undo takes them all back.
 function keepStarters(rows) {
-  const kept = rows.map(r => ({ ...r, text: r.text.trim(), level: Math.min(Math.max(Math.round(r.level), 2), MAX_PERK_LEVEL) }))
-    .filter(r => r.text && Number.isFinite(r.level)).map(newPerk);
-  const undo = commitWithUndo(all => [...all, ...kept, { date: todayString(), activity: "perk-starters-done" }]);
+  const kept = rows.filter(r => r.text.trim());
+  const undo = commitWithUndo(all => logKeepStarters(all, kept, todayString()));
   showUndo(kept.length ? "Ideas kept" : "Started empty", undo, render);
   render();
 }
@@ -169,7 +124,7 @@ function drawOverall(totals) {
 function drawPerks(events, totals) {
   const section = document.getElementById("perks");
   const title = Object.assign(document.createElement("div"), { className: "card-title", textContent: "Perks" });
-  const states = perkStates(events, totals).sort(perkOrder);
+  const states = perkStates(events, branch => levelOf(totals, branch === "overall" ? null : branch)).sort(perkOrder);
   const empty = Object.assign(document.createElement("p"), { className: "muted",
     textContent: "Nothing yet. Add something you'd like, and the level that earns it." });
   section.replaceChildren(title, ...(states.length ? states.map(perkRow) : [empty]), perkForm());

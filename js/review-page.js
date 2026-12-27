@@ -4,39 +4,14 @@
 // day it opens on this week so far. ‹ › step a week at a time.
 // The note is one event per week: { date: <that week's Sunday>, activity: "review", note }. It earns no XP
 // (scoreEvent has no rule for it) and syncs like every other event.
-// Needs history.js (xpByDay), quran.js and dua.js (streaks), ui.js (showUndo, streakBadge).
+// Needs review.js (the week's numbers and the note), history.js (xpByDay), quran.js and dua.js (streaks), ui.js (showUndo, streakBadge).
 
 const REVIEW = { centre: 110, radius: 74, labelRadius: 96 };
 
-let reviewWeek = defaultReviewWeek();
+let reviewWeek = latestReviewWeek(todayString());
 
-function defaultReviewWeek() {
-  const today = todayString();
-  const thisWeek = weekStart(today);
-  return today === thisWeek ? shiftDate(thisWeek, -7) : thisWeek;
-}
-
-const isReviewNote = event => event.activity === "review";
-const weekDays = week => Array.from({ length: 7 }, (_, d) => shiftDate(week, d));
 const shortDate = date => new Date(`${date}T12:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const weekName = week => `${shortDate(week)} – ${shortDate(shiftDate(week, 6))}`;
-
-// XP per branch for a week, from the days up to today: { deen: 640, ... } plus weekly bonuses where one was earned.
-function reviewWeekXp(events, week) {
-  const end = shiftDate(week, 6);
-  const days = xpByDay(events, week, end);
-  const totals = Object.fromEntries(BRANCHES.map(b => [b.id, 0]));
-  Object.values(days).forEach(day => Object.entries(day).forEach(([branch, xp]) => { if (branch in totals) totals[branch] += xp; }));
-  if (choreWeekFull(events, week)) totals[CHORES.branch] += CHORES.weekBonus;
-  if (week < weekStart(todayString())) totals[MONEY.branch] += moneyWeek(events, week).banked; // paid when the week closes
-  return totals;
-}
-
-// How many of the week's days (so far) each branch earned anything on.
-function reviewActiveDays(events, week) {
-  const days = xpByDay(events, week, shiftDate(week, 6));
-  return Object.fromEntries(BRANCHES.map(b => [b.id, weekDays(week).filter(d => (days[d]?.[b.id] || 0) > 0).length]));
-}
 
 // ---- Cards ----
 
@@ -118,7 +93,7 @@ function drawReviewBalance(events) {
 }
 
 function reviewFacts(events) {
-  const week = reviewWeek, end = shiftDate(week, 7), days = weekDays(week);
+  const week = reviewWeek, end = shiftDate(week, 7), days = daysOfWeek(week);
   const inWeek = events.filter(e => e.date >= week && e.date < end);
   const fard = inWeek.filter(e => e.prayer && PRAYERS.some(p => p.id === e.prayer && !p.bonus && mainSet(p).id === e.set));
   const upTo = days.filter(d => d <= todayString()).length;
@@ -175,23 +150,19 @@ function drawReviewAhead(events) {
 function saveReviewNote(text) {
   const note = text.trim();
   const week = reviewWeek;
-  if ((loadEvents().find(e => isReviewNote(e) && e.date === week)?.note ?? "") === note) return;
+  if (reviewNote(loadEvents(), week) === note) return;
   // commitWithUndo (storage.js) saves what the function returns and hands back a function that undoes it.
-  const undo = commitWithUndo(events => {
-    const old = events.find(e => isReviewNote(e) && e.date === week);
-    if (!note) return events.filter(e => e !== old);
-    return old ? events.map(e => (e === old ? { ...e, note } : e)) : [...events, { date: week, activity: "review", note }];
-  });
+  const undo = commitWithUndo(events => logReviewNote(events, week, note));
   render();
   showUndo(note ? "Note saved" : "Note removed", undo, render);
 }
 
 function drawReviewNote(events) {
-  const saved = events.find(e => isReviewNote(e) && e.date === reviewWeek)?.note ?? "";
+  const saved = reviewNote(events, reviewWeek);
   const form = document.createElement("form");
   form.className = "review-note";
   form.innerHTML = `<label class="card-title" for="review-note-text">What I'll change next week</label>
-    <textarea id="review-note-text" rows="3" maxlength="400" placeholder="One line is enough."></textarea>
+    <textarea id="review-note-text" rows="3" maxlength="${MAX_REVIEW_NOTE}" placeholder="One line is enough."></textarea>
     <div class="card-row"><span class="muted">${saved ? "Saved for this week. Edit and save again to change it." : "Kept with this week, synced like everything else."}</span>
       <button class="filter-button primary" type="submit">Save</button></div>`;
   form.querySelector("textarea").value = saved;
@@ -200,7 +171,7 @@ function drawReviewNote(events) {
 }
 
 function drawReviewPast(events) {
-  const notes = events.filter(e => isReviewNote(e) && e.note && e.date !== reviewWeek).sort((a, b) => b.date.localeCompare(a.date));
+  const notes = otherReviewNotes(events, reviewWeek);
   const box = document.getElementById("review-past");
   box.hidden = notes.length === 0;
   if (!notes.length) return;
