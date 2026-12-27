@@ -6,7 +6,7 @@
 //   label is a shorter name for the button, when there is one;
 //   sheet names a question to ask instead of saving at once ("meal", "prayer", "spend"...); closed means its time hasn't come;
 //   more is what can still be changed once it is full, [{ id, name, icon, step }]: a tap then asks which, instead of taking it back.
-// Needs config*.js, scoring + score-*.js, storage.js, sun.js, prayer-calc.js, quran.js, dua.js, log-*.js, schedule.js.
+// Needs config*.js, scoring + score-*.js, storage.js, sun.js, prayer-calc.js, quran.js, dua.js, log-*.js, schedule.js, plan.js.
 const Isles = {};
 
 (() => {
@@ -113,9 +113,9 @@ const Isles = {};
   // ---- Academics ----
 
   const hour = ACADEMICS.blockMinutes / 60;
-  const studyBlocks = date => scheduleFor(date).filter(b => b.kind === "study");
+  const studyBlocks = (events, date) => [...scheduleFor(date), ...Plan.ownOn(events, date).map(o => o.block)].filter(b => b.kind === "study");
   function academics(events, date) {
-    const planned = studyBlocks(date), ticked = tickedDeadlines(events);
+    const planned = studyBlocks(events, date), ticked = tickedDeadlines(events);
     const courses = ACADEMICS.courses.map(({ id, name }) => {
       const blocks = planned.filter(b => b.course === id).reduce((sum, b) => sum + blockCount(b), 0), made = events.filter(e => isStudy(e) && e.course === id && e.date === date).length;
       return { id: `study-${id}`, branch: "academics", name, icon: courseIcon(id), planned: blocks > 0, of: blocks || 1, done: made,
@@ -237,11 +237,14 @@ const Isles = {};
     const blocks = scheduleFor(date).filter(b => !["break", "flex"].includes(b.kind) && !(b.kind === "exam" && exams.has(b.course))).map(b => {
       const [, name, place, rest] = /^(.*?) \((.*?)\)(.*)$/.exec(b.title) ?? [null, b.title, "", ""], tickable = b.kind === "study" || b.kind === "chore" || b.kind === "msa", done = ticked.has(b.id);
       const branch = b.kind === "chore" ? "chores" : b.course === "msa" ? "deen" : "academics";
-      return { at: toMinutes(b.from), to: toMinutes(b.to), kind: b.kind, name: curly(name), note: curly([place + (rest ?? ""), b.note].filter(Boolean).join(", ")), branch,
+      return { at: toMinutes(b.from), to: toMinutes(b.to), kind: b.kind, name: curly(name), note: curly([place + (rest ?? ""), b.note].filter(Boolean).join(", ")), branch, block: tickable ? b : null,
         thing: tickable ? { id: b.id, branch, name: curly(name), icon: b.kind === "chore" ? "dishes" : b.kind === "msa" ? "friend" : courseIcon(b.course), of: 1, done: done ? 1 : 0, note: "", closed: late < 0, step: list => logToggleBlock(list, date, b) } : null };
     });
-    const due = dues.map(d => { const thing = dueThing(d, tickedDeadlines(events)); return { at: timeOf(d.time), kind: d.kind === "exam" ? "exam" : "due", name: `${courseShort(d.course)} ${thing.name}`, note: d.kind === "exam" ? d.note ?? "Exam" : timeOf(d.time) < NO_TIME ? "due" : `due ${thing.note}`, thing }; });
-    return [...prayers, ...blocks, ...due].sort((a, b) => a.at - b.at);
+    const own = Plan.ownOn(events, date).map(({ event, block, branch, attend }) => ({ at: toMinutes(block.from), to: toMinutes(block.to), kind: event.moves ? "own-moves" : "own", own: event.id, name: event.name, note: "", branch, block, // typed into the Planner (js/plan.js)
+      thing: attend ? null : { id: block.id, branch, name: event.name, icon: event.course ? courseIcon(event.course) : "journal", of: 1, done: ticked.has(block.id) ? 1 : 0, note: "", closed: late < 0, step: list => logToggleBlock(list, date, block) } }));
+    const sitting = d => (d.kind === "exam" ? scheduleFor(date).find(b => b.kind === "exam" && b.course === d.course) : null); // the timetable knows when an exam really starts and ends
+    const due = dues.map(d => { const thing = dueThing(d, tickedDeadlines(events)), block = sitting(d); return { at: block ? toMinutes(block.from) : timeOf(d.time), to: block ? toMinutes(block.to) : undefined, kind: d.kind === "exam" ? "exam" : "due", name: `${courseShort(d.course)} ${thing.name}`, note: d.kind === "exam" ? d.note ?? "Exam" : timeOf(d.time) < NO_TIME ? "due" : `due ${thing.note}`, thing }; });
+    return [...prayers, ...blocks, ...own, ...due].sort((a, b) => a.at - b.at);
   }
 
   // Deadlines still open from before, then the next three weeks, grouped by day.

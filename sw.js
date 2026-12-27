@@ -195,6 +195,7 @@ const LOCAL_FILES = [
   "js/review-page.js",
   "js/rewards-page.js",
   "js/schedule.js",
+  "js/plan.js",
   "js/score-academics.js",
   "js/score-chores.js",
   "js/score-health.js",

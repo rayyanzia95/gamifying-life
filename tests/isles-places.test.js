@@ -8,7 +8,7 @@ const ctx = { console, localStorage: { getItem: () => null, setItem() {} } };
 vm.createContext(ctx);
 const files = ["config.js", "config-academics.js", "prayer-times.js", "scoring.js", "score-chores.js", "score-health.js", "score-academics.js", "score-money.js",
   "score-personal.js", "score-people.js", "score-levels.js", "storage.js", "sun.js", "prayer-calc.js", "streak.js", "dua.js", "quran.js", "log-deen.js", "log-health.js",
-  "log-money.js", "log-people.js", "sleep-dial.js", "log-chores.js", "log-study.js", "log-personal.js", "schedule.js", "study-world/plan.js", "isles/things.js", "isles/places.js"];
+  "log-money.js", "log-people.js", "sleep-dial.js", "log-chores.js", "log-study.js", "log-personal.js", "schedule.js", "plan.js", "study-world/plan.js", "isles/things.js", "isles/places.js"];
 vm.runInContext(files.map(f => load("js/" + f)).join("\n") + `\nfunction todayString() { return "${TODAY}"; }\nthis.api = { Isles, Places, BRANCHES, shiftDate };`, ctx);
 const { Isles, Places, BRANCHES, shiftDate } = ctx.api;
 const plain = value => JSON.parse(JSON.stringify(value));
