@@ -147,12 +147,12 @@ const IslesApp = (() => {
   function measure() {
     const app = $("#app").getBoundingClientRect(), nav = $(".pages").getBoundingClientRect();
     if ($(".page, .front + .over")) return cover(app.bottom - ($(".low.over")?.getBoundingClientRect().top ?? nav.top));
-    const high = $(".high").getBoundingClientRect(), low = $(".low").getBoundingClientRect(), down = $(".front")?.scrollTop ?? 0, side = root.dataset.side === "true", wide = isWide();
+    const high = $(".high").offsetHeight, low = $(".low").getBoundingClientRect(), down = $(".front")?.scrollTop ?? 0, side = root.dataset.side === "true", wide = isWide();
     cover(app.bottom - (side ? nav.top : low.top + down));
     if (!world) return;
     const inset = side
       ? { top: isShort() ? 34 : 60, left: low.right - app.left + 24, right: 24, bottom: app.bottom - nav.top + 12 }
-      : { top: (wide ? 0 : high.bottom + down - app.top) + (state.branch ? 8 : wide ? 60 : 50), left: wide ? 40 : 10, right: wide ? 40 : 10, bottom: app.bottom - low.top - down + (model.look === "tile" ? 16 : -10) };
+      : { top: (wide ? 0 : high) + (state.branch ? 8 : wide ? 60 : 50), left: wide ? 40 : 10, right: wide ? 40 : 10, bottom: app.bottom - low.top - down + (model.look === "tile" ? 16 : -10) };
     const free = { w: app.width - inset.left - inset.right, h: app.height - inset.top - inset.bottom };
     if (!state.branch) world.setLayout(free.w > free.h * 1.8 ? "rows" : app.width > app.height ? "wide" : free.h > free.w * 1.35 ? "tower" : "tall");
     world.setInset(inset);

@@ -190,7 +190,7 @@ const IslesViews = (() => {
   // further down (deep), comes up over the page.
   function home(kit, model, help) {
     const asking = model.asking && !model.asking.deep;
-    return `<div class="front"><div class="window"><div class="islands"></div>${header(kit, model)}<div class="low">${asking ? ask(kit, model) : `${partOfDay(kit, model)}<div class="onward"><button type="button" class="quiet" data-all>All of today${icon("back", 20)}</button></div>`}</div></div>${asking ? "" : TodayViews.whole(kit, model, help)}</div>${model.asking?.deep ? `<div class="low over">${ask(kit, model)}</div>` : ""}${tabs(model)}`;
+    return `<div class="front"><div class="window"><div class="islands"></div><div class="lid">${header(kit, model)}</div><div class="low">${asking ? ask(kit, model) : `${partOfDay(kit, model)}<div class="onward"><button type="button" class="quiet" data-all>All of today${icon("back", 20)}</button></div>`}</div></div>${asking ? "" : TodayViews.whole(kit, model, help)}</div>${model.asking?.deep ? `<div class="low over">${ask(kit, model)}</div>` : ""}${tabs(model)}`;
   }
   function screen(model) {
     const help = { draw, attrs: thingAttrs, week: weekTable, sleepCord, dueRow, dueDays, FLOWER, LINKS }, kit = IslesDraw.kit(model.look), own = page => (k, m) => page(k, m, help); // a page of the Lanterns look's own
