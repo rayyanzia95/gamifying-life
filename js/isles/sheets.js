@@ -1,7 +1,7 @@
 // The questions behind the words on a branch's own page: a goal, a budget, one spend, a person, a date, a chore, a book, a reward. Each is
 // { ask(model, id) → { title, fields, save, clear?, done }, answer(model, id, values) → { step, words, up? } | { wrong, field }, clear? }.
 // All pure (tests/isles-details.test.js): js/isles/views.js draws them, js/isles/app.js saves the step with an undo.
-// fields: { name, type: "text" | "lines" | "money" | "number" | "step" | "date" | "choice" | "list", label, value?, hint?, options? [{ id, name }] }.
+// fields: { name, type: "text" | "lines" | "money" | "number" | "step" | "date" | "time" | "days" (weekdays, saved as name0 to name6) | "choice" | "list", label, value?, hint?, options? [{ id, name }] }.
 // follow(model, name, value) → { otherName: value }, when changing one field sets another. An answer can be { file, words } instead of a step.
 const Sheets = (() => {
   const wrong = (field, words) => ({ wrong: words, field }), typed = cents => (cents ? (cents / 100).toFixed(2) : "");
@@ -134,10 +134,42 @@ const Sheets = (() => {
     answer: (model, id, values) => readReward(values, perk => ({ step: list => logEditPerk(list, id, perk), words: `${perk.text} saved` })),
     clear: ({ events, today }, id) => { const had = events.some(e => isClaim(e) && e.perk === id), { text } = byId(events, id); return had ? { step: list => logTogglePerk(list, id, today), words: `${text} is waiting for you again` } : { step: list => logRemovePerk(list, id), words: `${text} taken off` }; },
   };
+  // Something typed into the Planner (js/plan.js): a date, a class that comes back, study that can move, an errand with no time.
+  const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((name, id) => ({ id, name }));
+  const ownTick = ({ events, dayAt, today }, e) => { const on = Plan.ownOn(events, dayAt).find(o => o.event.id === e.id); return !e.at && dayAt <= today ? { block: { id: `own.any.${e.id}`, kind: "own" } } : on && !on.attend && dayAt <= today ? on : null; };
+  const ownPlan = {
+    ask: (model, id) => {
+      const e = byId(model.events, id), tick = ownTick(model, e), did = tick && plannedTicks(model.events).has(tick.block.id), branch = e.course ? "academics" : "personal";
+      return {
+        title: "Change this", save: "Save", clear: e.days?.length ? "Remove all of them" : "Remove it",
+        fields: [
+          { name: "name", type: "text", label: "What", value: e.name, hint: "Dentist" }, { name: "on", type: "date", label: e.days?.length ? "From" : "Day", value: e.on ?? "" }, { name: "at", type: "time", label: "Time, if it has one", value: e.at ?? "" }, { name: "long", type: "number", label: "Minutes", value: e.long },
+          { name: "day", type: "days", label: "Every week on", value: e.days ?? [], options: WEEK }, ...(e.days?.length ? [{ name: "until", type: "date", label: "Last day, if it ends", value: e.until ?? "" }] : []),
+          { name: "moves", type: "choice", label: "When you start late", value: e.moves ? "yes" : "no", options: [{ id: "no", name: "It stays" }, { id: "yes", name: "It can move" }] },
+        ],
+        picks: [...(tick ? [{ id: "done", name: "Done", icon: did ? "check" : "journal", branch, level: did ? 1 : 0 }] : []), ...(e.days?.length ? [{ id: "skip", name: `Not this ${longDay(model.dayAt)}`, icon: "none", branch, level: 0 }] : [])],
+      };
+    },
+    answer: ({ events, today }, id, values) => {
+      const name = values.name.trim().slice(0, MAX_NAME_LENGTH), long = Number(values.long), days = WEEK.map(d => d.id).filter(d => values[`day${d}`]), at = values.at || null, moves = values.moves === "yes";
+      if (!name) return wrong("name", "Give it a name first");
+      if (!Number.isInteger(long) || long < 5 || long > 720) return wrong("long", "Type the minutes, from 5 to 720");
+      if (days.length && !at) return wrong("at", "Give it a time to come back at");
+      const { course: _was, ...change } = { name, on: values.on || (at ? today : null), at, long, moves, days: days.length ? days : undefined, until: (days.length && values.until) || undefined, course: undefined }, course = Plan.courseOf(name, moves);
+      return { step: list => Plan.editOwn(list, id, { ...change, course }), words: `${name} saved` };
+    },
+    pick: (model, id, picked) => {
+      const e = byId(model.events, id);
+      if (picked === "skip") return { step: list => Plan.skipOwn(list, id, model.dayAt), up: false, words: `${e.name} skipped this ${longDay(model.dayAt)}`, leave: true };
+      const { block } = ownTick(model, e), did = plannedTicks(model.events).has(block.id);
+      return { step: list => logToggleBlock(list, model.dayAt, block), up: !did, words: did ? "Taken back" : `${e.name} done`, leave: true };
+    },
+    clear: (model, id) => ({ step: list => Plan.removeOwn(list, id), words: `${byId(model.events, id).name} removed` }),
+  };
   const spreadsheet = { // the answer is a file, not a change
     ask: () => ({ title: "Which branch?", fields: [{ name: "branch", type: "choice", label: "Everything you logged there, with its XP", value: BRANCHES[0].id, options: BRANCHES }], save: "Save the spreadsheet" }),
     answer: ({ events, today }, id, { branch }) => ({ file: branchFile(events, branch, today), words: `${BRANCHES.find(b => b.id === branch).name} saved as a spreadsheet.` }),
   };
 
-  return { "new-reward": newReward, reward: oneReward, spreadsheet, goal: setGoal, budget: setBudget, "edit-spend": editSpend, "one-deposit": oneDeposit, people: newPeople, "edit-person": editPerson, "new-date": newDate, date: oneDate, "new-chore": newChore, chore: editChore, "new-book": newBook, book: oneBook };
+  return { own: ownPlan, "new-reward": newReward, reward: oneReward, spreadsheet, goal: setGoal, budget: setBudget, "edit-spend": editSpend, "one-deposit": oneDeposit, people: newPeople, "edit-person": editPerson, "new-date": newDate, date: oneDate, "new-chore": newChore, chore: editChore, "new-book": newBook, book: oneBook };
 })();

@@ -101,9 +101,10 @@ const IslesViews = (() => {
   function formLine({ name, type, label, value = "", hint = "", options, min, max: most, max = 40 }) {
     const is = `name="${name}" aria-label="${esc(label)}" placeholder="${esc(hint)}" autocomplete="off"`;
     if (type === "choice") return `<fieldset><legend>${esc(label)}</legend><div>${options.map(o => `<label><input type="radio" name="${name}" value="${esc(o.id)}" ${o.id === value ? "checked" : ""}>${IslesDraw.kit("lantern").bead}<span>${esc(o.name)}</span></label>`).join("")}</div></fieldset>`;
+    if (type === "days") return `<fieldset class="week-days"><legend>${esc(label)}</legend><div>${options.map(o => `<label><input type="checkbox" name="${name}${o.id}" ${value.includes(o.id) ? "checked" : ""}>${IslesDraw.kit("lantern").bead}<span>${esc(o.name)}</span></label>`).join("")}</div></fieldset>`;
     if (type === "step") return `<div class="step-by"><span>${esc(label)}</span><div><button type="button" data-by="${name}:-1" aria-label="Lower">${icon("minus", 22)}</button><input ${is} value="${esc(value)}" inputmode="numeric" maxlength="2" data-min="${min}" data-max="${most}"><button type="button" data-by="${name}:1" aria-label="Higher">${icon("plus", 22)}</button></div></div>`;
     const input = type === "list" ? `<select name="${name}">${options.map(o => `<option value="${esc(o.id)}" ${o.id === value ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select>`
-      : type === "lines" ? `<textarea ${is} rows="3">${esc(value)}</textarea>` : `<input ${is} value="${esc(value)}" ${{ money: 'inputmode="decimal"', number: 'inputmode="numeric"', date: 'type="date"', text: `maxlength="${max}"` }[type]}>`;
+      : type === "lines" ? `<textarea ${is} rows="3">${esc(value)}</textarea>` : `<input ${is} value="${esc(value)}" ${{ money: 'inputmode="decimal"', number: 'inputmode="numeric"', date: 'type="date"', time: 'type="time"', text: `maxlength="${max}"` }[type]}>`;
     return `<label class="${type}"><span>${esc(label)}</span>${input}</label>`;
   }
   function ask(kit, model) {
@@ -114,22 +115,8 @@ const IslesViews = (() => {
     return `<div class="ask" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${say ? `<p class="say">${esc(say)}</p>` : ""}${form}${picks.length ? kit.choices(picks.map(pick)) : ""}<div class="answers"><button type="button" class="quiet" data-close>${done}</button>${clear ? `<button type="button" class="quiet" data-clear>${esc(clear)}</button>` : ""}</div></div>`;
   }
 
-  // ---- The Planner: the same cord, hung down through the day ----
+  // ---- The Planner. One day is drawn by js/isles/view-day.js ----
 
-  const isPast = (row, model) => model.dayAt < model.today || (model.dayAt === model.today && row.at <= model.now);
-  function dayView(kit, model) {
-    const rows = Isles.dayRows(model.events, model.dayAt, model.now), out = [];
-    rows.forEach((r, i) => {
-      const before = rows[i - 1], gap = before ? Math.min(44, Math.max(0, (Math.min(r.at, MINUTES_PER_DAY) - (before.to ?? before.at + 20)) * 0.3)) : 0;
-      if (model.dayAt === model.today && r.at > model.now && (!before || before.at <= model.now)) out.push(`<li class="nowline" aria-current="time"><time>${clock(model.now)}</time><i></i><span>Now</span></li>`);
-      const land = r.thing?.branch ?? r.branch, lit = r.thing ? level(r.thing) : 0, shape = r.thing ? kit.small(land, lit, r.thing.icon) : '<span class="knot"></span>';
-      const line = [r.to ? `until ${clock(r.to)}` : "", r.note === "masjid" ? "at the masjid" : r.note].filter(Boolean).join(", ");
-      const inside = `<time>${r.at < MINUTES_PER_DAY ? clock(r.at) : ""}</time>${shape}<span class="what"><b>${esc(r.name)}</b>${line ? `<small>${esc(line)}</small>` : ""}</span>`, css = `${lit >= 1 ? "lit" : lit ? "part" : ""} ${r.kind}`;
-      out.push(`<li ${r.part !== undefined ? `data-hour="${r.part}"` : ""} style="margin-top: ${gap.toFixed(0)}px">${r.thing && !r.thing.closed ? `<button type="button" class="row ${css}" data-land="${land}" ${thingAttrs({ ...r.thing, name: r.name, note: line })}>${inside}</button>` : `<div class="row ${css}" data-land="${land}">${inside}</div>`}</li>`);
-    });
-    if (model.dayAt === model.today && rows.every(r => r.at <= model.now)) out.push(`<li class="nowline" aria-current="time"><time>${clock(model.now)}</time><i></i><span>Now</span></li>`);
-    return `<ol class="cordline">${out.join("")}</ol>`;
-  }
   const dueRow = (kit, thing) => `<li><button type="button" class="row due ${Isles.isFull(thing) ? "lit" : ""} ${thing.exam ? "exam" : ""}" data-land="academics" ${thingAttrs(thing)}>${kit.small("academics", level(thing), thing.icon)}<span class="what"><b>${esc(thing.name)}</b><small>${esc(ACADEMICS.courses.find(c => c.id === thing.deadline.course)?.name ?? "")}, ${esc(thing.note)}</small>${thing.deadline.note ? `<small>${esc(thing.deadline.note)}</small>` : ""}</span></button></li>`;
   const dueDays = (kit, model, groups) => groups.map(({ date, things }) => {
     const days = daysBetween(model.today, date), name = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days > 1 && days < 7 ? dayLabel(date, { weekday: "long" }) : dayLabel(date, { month: "long", day: "numeric" });
@@ -147,14 +134,14 @@ const IslesViews = (() => {
     return `<ol class="garland">${days.map(d => { const rows = Isles.dayRows(model.events, d, model.now), done = rows.filter(r => r.thing && Isles.isFull(r.thing)).length; return `<li><button type="button" data-day="${d}" ${d === model.today ? 'aria-current="date"' : ""} aria-label="${dayLabel(d, { weekday: "long", month: "long", day: "numeric" })}, ${done} done"><b>${dayLabel(d, { weekday: "narrow" })}</b><small>${Number(d.slice(8))}</small><span class="hangs">${rows.map(bead).join("")}</span></button></li>`; }).join("")}</ol>${due.length ? `<h2 class="part">To hand in that week</h2>${dueDays(kit, model, list)}` : ""}`;
   }
   function planner(kit, model) {
-    const rows = Isles.dayRows(model.events, model.dayAt, model.now).filter(r => r.thing), done = rows.filter(r => Isles.isFull(r.thing)).length, week = weekDays(model.dayAt), long = { month: "long", day: "numeric" };
+    const rows = model.plan ? [...model.plan.prayers, ...model.plan.rows, ...model.plan.due].filter(r => r.thing) : [], done = rows.filter(r => Isles.isFull(r.thing)).length, week = weekDays(model.dayAt), long = { month: "long", day: "numeric" };
     const [title, line] = model.view === "day" ? [model.dayAt === model.today ? "Today" : dayLabel(model.dayAt, { weekday: "long" }), `${dayLabel(model.dayAt, model.dayAt === model.today ? { weekday: "long", ...long } : long)}, ${done} of ${rows.length} done`]
       : model.view === "week" ? [week.includes(model.today) ? "This week" : "Week", `${dayLabel(week[0], long)} to ${dayLabel(week[6], long)}`] : ["Coming up", "The next three weeks"];
     const by = model.view === "week" ? 7 : 1, step = (n, name) => `<button type="button" data-move="${n}" aria-label="${name}">${icon("back", 24)}</button>`;
     const steps = model.view === "next" ? "" : `<div class="step">${step(-by, by > 1 ? "Week before" : "Day before")}${step(by, by > 1 ? "Week after" : "Day after")}</div>`;
     const views = [["day", "Day"], ["week", "Week"], ["next", "Coming up"]].map(([v, name]) => `<button type="button" data-view="${v}" aria-pressed="${v === model.view}">${name}</button>`).join("");
-    const body = model.view === "day" ? dayView(kit, model) : model.view === "week" ? weekView(kit, model) : comingUp(kit, model);
-    return `<div class="page planner at-${model.view}"><header><h1>${title}</h1><p>${line}</p>${steps}<div class="views" role="group" aria-label="View">${views}</div></header><div class="body">${body}${model.view === "day" && model.aside ? `<aside><h2 class="part">Coming up</h2>${comingUp(kit, model)}</aside>` : ""}</div></div>`;
+    const body = model.view === "day" ? DayView.day(kit, model, { dueRow, comingUp }) : model.view === "week" ? weekView(kit, model) : comingUp(kit, model);
+    return `<div class="page planner at-${model.view}"><header><h1>${title}</h1><p>${line}</p>${steps}<div class="views" role="group" aria-label="View">${views}</div></header><div class="body">${body}</div></div>`;
   }
 
   // ---- More: every branch at a glance, then the other pages (Tiles; in Lanterns it is the sky) ----

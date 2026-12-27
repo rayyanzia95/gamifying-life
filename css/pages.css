@@ -27,7 +27,7 @@
 .at-study .row.due { padding: 6px 20px 6px 14px; min-height: 66px; }
 
 /* ---- Rewards: the Planner's cord, but the distance is levels ---- */
-[data-look="lantern"] .climb { background: none; } [data-look="tile"] .climb::before { background: linear-gradient(#f2c674, #efcf96 190px, #8fc6ea 62%, #8f8fbf); }
+[data-look="tile"] .climb::before { background: linear-gradient(#f2c674, #efcf96 190px, #8fc6ea 62%, #8f8fbf); }
 .climb time { font-size: 0.9375rem; line-height: 1.2; } .climb .nowline { margin-top: 16px; } .row.gift { grid-template-columns: 52px 56px minmax(0, 1fr); min-height: 70px; } .gift .what b { overflow-wrap: anywhere; } .gift .act { font-weight: 600; text-decoration: underline; text-underline-offset: 5px; color: var(--page-ink); }
 .climb .nothing { padding: 22px 20px 0 128px; font-size: 1.0625rem; color: var(--page-soft); } [data-look="lantern"] .lit .on-cord .icon { color: #42270a; }
 .ideas .row.gift { grid-template-columns: 56px minmax(0, 1fr); padding: 4px 0; } .ideas [aria-pressed="false"] .what { opacity: 0.72; } .ideas [aria-pressed="false"] .what b { text-decoration: line-through; text-decoration-thickness: 1.5px; }

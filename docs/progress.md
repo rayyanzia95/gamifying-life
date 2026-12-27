@@ -117,3 +117,4 @@ Spec: `docs/superpowers/specs/2026-12-22-borrowed-elements-design.md`. One commi
 | Day sky | 7763717 | Planner day as a sky, prayer clashes under it | |
 | Study world | see log | 3D islands per course, terms by date, replay, full screen | Speed on a real phone |
 | Lanterns and Tiles | see log | `islands.html`: every page but Appearance in two new looks, picked in Settings. Facts in `js/isles/pages.js` and `places`, drawing in `view-*.js`, saving in `app.js`. Browser checks: `tools/isles-check.js` | Finger scrolling on a real iPhone |
+| Planner day | see log | The day as pills under the hours; pull the bar to when you will start and what can move does. Rules in `js/plan.js` (tests/plan.test.js), drawing in `js/isles/view-day.js`, pulling in `pull.js`. Type things in, also classes that repeat | Only in Lanterns and Tiles: Classic's Planner doesn't show what you typed. Next term's classes |

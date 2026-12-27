@@ -1,0 +1,73 @@
+// Pulling the Planner's bar on: "I haven't started yet, I will at...". While it is held nothing is drawn again from scratch: the pills that
+// are there slide to their new places, so the finger never loses the bar. It only touches the page; js/isles/app.js decides and saves.
+const IslesPull = (() => {
+  const EDGE = 4, EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+  const KEYS = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 };
+
+  // Bring the day on the page to what `next` (DayView.band) says, piece by piece.
+  function patch(root, next, { bar, words, on, story, upNext }) {
+    const field = root.querySelector(".stairs"), band = root.querySelector(".band"), fresh = document.createElement("div");
+    fresh.innerHTML = next.pills;
+    const to = new Map([...fresh.children].map(p => [p.dataset.id, p]));
+    for (const pill of field.querySelectorAll(".pill")) {
+      const now = to.get(pill.dataset.id);
+      pill.classList.toggle("off", !now);
+      if (!now) continue;
+      pill.className = now.className;
+      pill.style.cssText = now.style.cssText;
+      pill.setAttribute("aria-label", now.getAttribute("aria-label"));
+      pill.querySelector("small").textContent = now.querySelector("small").textContent;
+      to.delete(pill.dataset.id);
+    }
+    field.append(...to.values());
+    band.style.setProperty("--tall", `${Math.max(next.tall, parseFloat(band.style.getPropertyValue("--tall")))}px`); // it only grows while held, so the page below stays still
+    const grip = root.querySelector(".grip"), label = grip.querySelector("b"), left = `${next.x(bar).toFixed(1)}px`;
+    grip.style.left = root.querySelector(".barline").style.left = left;
+    grip.style.setProperty("--aside", `${next.aside.toFixed(1)}px`);
+    label.textContent = words;
+    label.classList.toggle("on", on);
+    root.querySelector(".then").classList.toggle("on", on);
+    grip.setAttribute("aria-valuenow", bar);
+    grip.setAttribute("aria-valuetext", words);
+    root.querySelector(".story").textContent = story;
+    root.querySelector(".up-next p").innerHTML = upNext;
+  }
+
+  // on: { geometry() → { from, per }, bar() → minutes, move(minutes), done() }.
+  function listen(ui, on) {
+    let held = null, resting = 0;
+    const end = () => { if (!held) return; held.grip.closest(".day")?.classList.remove("pulling"); held = null; on.done(); };
+    ui.addEventListener("pointerdown", event => {
+      const grip = event.target.closest(".grip");
+      if (!grip || event.button || held) return;
+      event.preventDefault();
+      const { from, per } = on.geometry(), band = grip.closest(".band"), left = band.querySelector(".rail").getBoundingClientRect().left + parseFloat(getComputedStyle(band).paddingLeft);
+      grip.setPointerCapture(event.pointerId);
+      grip.closest(".day").classList.add("pulling");
+      held = { id: event.pointerId, grip, minutes: x => (x - left) / per + from, off: 0 };
+      held.off = held.minutes(event.clientX) - on.bar();
+    });
+    ui.addEventListener("pointermove", event => { if (held?.id === event.pointerId) on.move(held.minutes(event.clientX) - held.off); });
+    for (const kind of ["pointerup", "pointercancel"]) ui.addEventListener(kind, event => { if (held?.id === event.pointerId) end(); });
+    ui.addEventListener("keydown", event => {
+      const by = event.target.closest(".grip") && KEYS[event.key];
+      if (!by) return;
+      event.preventDefault();
+      on.move(by > 0 ? Math.floor(on.bar() / 5) * 5 + by : on.bar() + by);
+      clearTimeout(resting);
+      resting = setTimeout(on.done, 900); // saved once the keys rest
+    });
+    return { get held() { return Boolean(held); } };
+  }
+
+  // After a drawing, everything that has a new place slides there from its old one. places() before, slide(before) after.
+  const places = () => new Map([...document.querySelectorAll(".stairs .pill:not(.off)")].map(p => [p.dataset.id, p.getBoundingClientRect()]));
+  function slide(before) {
+    for (const pill of document.querySelectorAll(".stairs .pill")) {
+      const was = before.get(pill.dataset.id), now = pill.getBoundingClientRect();
+      if (!was) pill.animate([{ opacity: 0, transform: "translateY(26px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: EASE });
+      else if (Math.abs(was.left - now.left) + Math.abs(was.top - now.top) > EDGE) pill.animate([{ transform: `translate(${was.left - now.left}px, ${was.top - now.top}px)` }, { transform: "none" }], { duration: 560, easing: EASE });
+    }
+  }
+  return { listen, patch, places, slide };
+})();
