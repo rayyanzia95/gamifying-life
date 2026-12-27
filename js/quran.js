@@ -41,8 +41,8 @@ function revisionProgress(events) {
 // How fast you'd need to go to finish this revision before Ramadan.
 function paceLabel(remaining, daysLeft) {
   if (daysLeft <= 0) return "";
-  const perDay = remaining / daysLeft;
-  if (perDay <= 1) return `1 juz every ${Math.floor(daysLeft / remaining)} days to finish`;
+  const perDay = remaining / daysLeft, every = Math.floor(daysLeft / remaining);
+  if (perDay <= 1) return every === 1 ? "1 juz a day to finish" : `1 juz every ${every} days to finish`;
   return `${perDay.toFixed(1)} juz a day to finish`;
 }
 

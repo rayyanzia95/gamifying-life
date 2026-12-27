@@ -16,7 +16,7 @@ const PlaceViews = (() => {
   const PICTURE = {
     deen: ({ place, scene, events, today }) => {
       const { juz, of } = place, { next, completed, daysLeft, pace } = Details.quran(events, today);
-      return Scenes.deen(place, scene) + under(juz >= of ? "Full moon" : juz ? `Juz ${juz} of ${of}` : "New moon", `The moon grows as you go through the Quran, and it’s full at Juz ${of}. The windows below it are today’s prayers. ${completed ? `You’ve been through it ${completed === 1 ? "once" : `${completed} times`} already. ` : ""}Next is ${next}${daysLeft > 0 ? `, with ${daysLeft} days to Ramadan${pace ? `: ${pace}` : ""}` : ""}.`);
+      return Scenes.deen(place, scene) + under(juz >= of ? "Full moon" : juz ? `Juz ${juz} of ${of}` : "New moon", `The moon grows as you go through the Quran, and it’s full at Juz ${of}. The windows below it are today’s prayers. ${completed ? `You’ve been through it ${completed === 1 ? "once" : `${completed} times`} already. ` : ""}Next is ${next}${daysLeft > 0 ? `, with ${daysLeft} day${daysLeft === 1 ? "" : "s"} to Ramadan${pace ? `: ${pace}` : ""}` : ""}.`);
     },
     health: ({ place, scene, events, today }) => {
       const { holds, of, climbed } = place, { count } = exerciseWeek(events, weekStart(today)), left = EXERCISE.perWeek - count, days = 7 - daysBetween(weekStart(today), today);
