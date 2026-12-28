@@ -204,7 +204,7 @@ let skyPeek = null;    // the minute under the mouse, while it moves over the sk
 let skyShown = null;   // what is drawn now, for repainting and resizing
 let skyFrame = 0;
 
-const skyNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const skyNow = () => nowMinutes(); // storage.js
 
 function drawDaySky(events) {
   const host = document.getElementById("day-sky");

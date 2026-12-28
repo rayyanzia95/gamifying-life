@@ -10,8 +10,7 @@ function hudStripHtml(branch) {
   const { core, extra } = todayXp(events, branch.id);
   const lit = Math.floor((into / cost) * HUD_STRIP_CELLS);
   const cells = Array.from({ length: HUD_STRIP_CELLS }, (_, k) => `<i${k < lit ? ' class="on"' : ""}></i>`).join("");
-  const now = new Date();
-  const time = minutesToHhmm(now.getHours() * 60 + now.getMinutes());
+  const time = dayHhmm(nowMinutes());
   return `<div class="hud-panel hud-strip" style="--c: var(--${branch.id})">
     <span class="hud-strip-name">${branch.name} · LV <b>${level}</b></span>
     <span class="hud-strip-bar" role="img" aria-label="${Math.round((into / cost) * 100)}% to level ${level + 1}">${cells}</span>

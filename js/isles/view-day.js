@@ -18,7 +18,7 @@ const DayView = (() => {
   function band(kit, model) {
     const { plan, now, space: { room, em, measure } } = model, { live, prayers } = plan, whole = isWhole(model), row = ROW * em;
     const rows = whole ? plan.shown : plan.shown.filter(r => r.to > now), W = room - 40, first = Math.min(prayers[0].at, ...rows.map(r => r.at));
-    const from = model.frame ? model.frame.from : whole ? Math.floor((first - 15) / 60) * 60 : Math.max(0, Math.floor((now - 40) / 60) * 60), to = model.frame ? model.frame.to : Math.min(MINUTES_PER_DAY, Math.max(Plan.DAY_END, prayers.at(-1).at + 30, live ? Plan.endFor(Plan.latest(now)) - 20 : 0, ...rows.map(r => r.to))) + 20;
+    const from = model.frame ? model.frame.from : whole ? Math.floor((first - 15) / 60) * 60 : Math.max(0, Math.floor((now - 40) / 60) * 60), to = model.frame ? model.frame.to : Math.min(DAY_LAST, Math.max(Plan.DAY_END, prayers.at(-1).at + 30, live ? Plan.endFor(Plan.latest(now)) - 20 : 0, ...rows.map(r => r.to))) + 20;
     const per = W / (to - from), x = m => (m - from) * per, used = [];
     let last = -1;
     const pills = rows.map(r => {

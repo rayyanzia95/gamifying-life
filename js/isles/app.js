@@ -460,7 +460,7 @@ const IslesApp = (() => {
   function addTyped(box) {
     const { today, now, dayAt, plan } = model, thing = Plan.read(box.value, today, now, dayAt);
     if (!thing.name) { say(box.value.trim() ? "Say what it is too, like Dentist Tue 4pm." : "Type what it is, like Dentist Tue 4pm."); return box.focus(); }
-    const from = thing.at && toMinutes(thing.at), here = thing.on === dayAt, over = here && !thing.days && !Plan.mayMove(thing) && plan.shown.find(r => r.at < from + thing.long && r.to > from);
+    const from = thing.at && dayMinutes(thing.at), here = thing.on === dayAt, over = here && !thing.days && !Plan.mayMove(thing) && plan.shown.find(r => r.at < from + thing.long && r.to > from);
     const days = thing.days && (thing.days.length === 7 ? "every day" : `every ${thing.days.map(d => dayLabel(shiftDate("2026-11-15", d), { weekday: "long" })).join(", ").replace(/, ([^,]*)$/, " and $1")}`), far = thing.on && daysBetween(today, thing.on);
     const when = days ?? (!thing.on || (here && dayAt === today) ? "" : `on ${dayLabel(thing.on, far > 0 && far < 7 ? { weekday: "long" } : { weekday: "short", month: "long", day: "numeric" })}`);
     const words = thing.at ? `${thing.name} is ${[when, `at ${DayView.clock(from)}`].filter(Boolean).join(" ")}${over ? `, at the same time as ${over.brief}` : thing.days ? "" : Plan.mayMove(thing) ? ". It moves when you start late" : ". It stays there when you start late"}` : `${thing.name} is on your list${when ? ` ${when}` : ""}`;
@@ -666,7 +666,7 @@ const IslesApp = (() => {
     draw();
     if (before) settle(before);
   }
-  const keepUp = () => { if (document.visibilityState === "visible" && !state.asking && !sliding && !state.playing && state.pull === undefined && !bar.held && drawKey() !== drawnAt) refresh(); };
+  const keepUp = () => { if (state.asking?.kind === "passed" && model.today !== todayString()) return draw(); if (document.visibilityState === "visible" && !state.asking && !sliding && !state.playing && state.pull === undefined && !bar.held && drawKey() !== drawnAt) refresh(); };
   addEventListener("hashchange", route);
   addEventListener("storage", event => { if (event.key === null || event.key === STORAGE_KEY) refresh(); });
   document.addEventListener("visibilitychange", () => { keepUp(); if (document.visibilityState === "visible") askPassed(); });

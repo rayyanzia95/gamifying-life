@@ -116,7 +116,7 @@ ok("a day runs in order; only yesterday's prayers can still be ticked; the futur
 ok("deadlines group by day, midnight ones last, and open old ones are kept apart", () => {
   const { open, next } = Isles.comingUp([], TODAY);
   assert.ok(open.every(g => g.date < TODAY) && next.every(g => g.date >= TODAY));
-  assert.deepEqual([Isles.timeOf("11:00 a.m."), Isles.timeOf("12:55 p.m."), Isles.timeOf("Sun night")], [660, 775, 1440]);
+  assert.deepEqual([Isles.timeOf("11:00 a.m."), Isles.timeOf("12:55 p.m."), Isles.timeOf("Sun night")], [660, 775, Isles.NO_TIME]);
   assert.equal(Isles.timeWords("Sun night"), "by midnight");
   const first = next[0].things[0], ticked = plain(first.step([]));
   assert.ok(Isles.isFull(Isles.comingUp(ticked, TODAY).next[0].things[0]));

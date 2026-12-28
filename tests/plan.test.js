@@ -98,7 +98,7 @@ ok("a loose thing goes into the first gap that holds it, can be ticked there, an
   assert.equal(done.filter(e => e.activity === "chore").length, 1);
   assert.equal(Isles.isFull(Plan.day(done, TODAY, at(12, 40)).shown.find(r => r.id === chore.id).thing), true);
   assert.ok(Plan.day(plain(Plan.takeOut(events, TODAY, at(12, 40), chore.id)), TODAY, at(12, 40)).loose.some(t => t.id === chore.id));
-  assert.equal(Plan.gapFor([], TODAY, at(23, 53), chore.id), null);
+  assert.equal(Plan.gapFor([], TODAY, at(26, 53), chore.id), null);
 });
 
 ok("Jumu'ah has its hour on a Friday, also when the timetable has ended", () => {
@@ -187,7 +187,7 @@ ok("by its name: study, chores and most of what you type may move; what has a pl
 ok("late in the evening the bar still goes on, and things may end after ten", () => {
   const date = "2027-01-20", day = on(date, () => Plan.day([own("n", { name: "Study", on: date, at: "22:00", long: 60 })], date, at(21, 40), at(22, 30)));
   assert.deepEqual(slot(day, "Study"), [at(22, 30), at(23, 30)]);
-  assert.ok(Plan.latest(at(21, 40)) === at(23) && Plan.latest(at(12)) === at(21, 30));
+  assert.ok(Plan.latest(at(21, 40)) === at(25, 30) && Plan.latest(at(12)) === at(21, 30));
 });
 
 ok("on a day with nothing to move, the bar says where new things will go", () => {
@@ -347,4 +347,25 @@ ok("late in the evening, what no longer fits can wait until tomorrow", () => {
     assert.ok(day.shown.length < 4 && day.shown.length + day.loose.filter(t => t.waits).length === 4);
     assert.equal(Plan.passed(next, date, at(22, 30)).length, 0);
   });
+});
+
+ok("the day goes on until 3 am: 1 am is the end of it, not the start", () => {
+  const late = at(24, 30), read = (text, now = at(21)) => { const { name, on, at, long } = Plan.read(text, TODAY, now); return plain([name, on, at, long]); };
+  assert.deepEqual(read("gym 1am"), ["Gym", TODAY, "01:00", 60]);
+  assert.deepEqual(read("study 11pm to 1am"), ["Study", TODAY, "23:00", 120]);
+  assert.deepEqual(read("study 10 to 1am"), ["Study", TODAY, "22:00", 180]);
+  assert.deepEqual(read("lecture 10 to 10:50am"), ["Lecture", TODAY, "10:00", 50]);
+  assert.deepEqual(read("gym 9am", late), ["Gym", "2026-11-19", "09:00", 60]); // typed after midnight, that is the morning to come
+  assert.deepEqual(read("gym 2am", late), ["Gym", TODAY, "02:00", 60]);
+  const mine = [own("a", { name: "Nap", at: "23:30", long: 90 }), own("b", { name: "Gym", at: "01:15", long: 30 })], day = Plan.day(mine, TODAY, late);
+  assert.deepEqual([slot(day, "Nap"), slot(day, "Gym")], [[at(23, 30), at(25)], [at(25, 15), at(25, 45)]]);
+  on("2026-12-28", () => { // a day with nothing else in it
+    const gym = [own("b", { name: "Gym", on: "2026-12-28", at: "01:15", long: 30 })], later = Plan.day(plain(Plan.startAt(gym, "2026-12-28", late, at(25, 30))), "2026-12-28", late);
+    assert.deepEqual(slot(later, "Gym"), [at(25, 30), at(26)]);
+  });
+  const moved = plain(Plan.move(mine, TODAY, late, TODAY, day.shown.find(r => r.brief === "Gym").id, at(26)));
+  assert.deepEqual(slot(Plan.day(moved, TODAY, late), "Gym"), [at(26), at(26, 30)]);
+  assert.equal(Plan.slidTo(moved, TODAY, `own.${TODAY}.b`), "02:00");
+  const past = plain(Plan.catchUp(mine, TODAY, at(26), []));
+  assert.equal(Plan.passed(past, TODAY, at(26)).length, 0);
 });

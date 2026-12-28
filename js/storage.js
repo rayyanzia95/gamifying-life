@@ -60,8 +60,13 @@ function dateString(d) {
   return d.getFullYear() + "-" + month + "-" + day;
 }
 
+// A day goes on until 3 am: at 1 am on Tuesday it is still Monday, and Isha is still open.
+const DAY_TURNS_HOUR = 3;
+
 function todayString() {
-  return dateString(new Date());
+  const now = new Date();
+  if (now.getHours() < DAY_TURNS_HOUR) now.setDate(now.getDate() - 1);
+  return dateString(now);
 }
 
 // Extra event fields for an entry made on this date: backfilled when it isn't today.
@@ -109,6 +114,17 @@ function countdownLabel(today, date) {
 // ---- Times of day, as minutes after midnight ----
 
 const MINUTES_PER_DAY = 24 * 60;
+const DAY_TURNS = DAY_TURNS_HOUR * 60, DAY_LAST = MINUTES_PER_DAY + DAY_TURNS; // the last minute of a day: 27:00
+
+// Minutes since the midnight todayString() began with. At 1 am that is 1500, not 60.
+function nowMinutes() {
+  const now = new Date(), minutes = now.getHours() * 60 + now.getMinutes();
+  return minutes < DAY_TURNS ? minutes + MINUTES_PER_DAY : minutes;
+}
+
+// "01:00" belongs to the end of its day -> 1500; "09:00" -> 540. And back: 1500 -> "01:00".
+const dayMinutes = hhmm => (toMinutes(hhmm) < DAY_TURNS ? toMinutes(hhmm) + MINUTES_PER_DAY : toMinutes(hhmm));
+const dayHhmm = minutes => minutesToHhmm(Math.round(minutes) % MINUTES_PER_DAY);
 
 // "22:40" -> 1360
 function toMinutes(hhmm) {

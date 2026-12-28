@@ -10,15 +10,15 @@
 const Isles = {};
 
 (() => {
-  // Minutes after midnight, now. Everything here takes the time as an argument; only js/isles/app.js asks for it.
-  const clock = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  // Minutes after midnight, now; past 24:00 until the day turns at 3 am (storage.js). Everything here takes the time as an argument; only js/isles/app.js asks for it.
+  const clock = () => nowMinutes();
 
   const FARDS = PRAYERS.filter(p => !p.bonus);
   const PART_SIZE = 4;       // things beside the prayer in one part of the day
   const PEOPLE_SHOWN = 6, DAYS_AHEAD = 21;
   const MEAL_SHINE = { healthy: 1, okay: 0.7, junk: 0.42 }; // a junk meal still lights, only softer
   const COURSE_ICONS = ["phys", "cmput", "econ", "astro", "study"];
-  const NO_TIME = MINUTES_PER_DAY; // "Sun night", "Time TBC": after everything with a time
+  const NO_TIME = 2 * MINUTES_PER_DAY; // "Sun night", "Time TBC": after everything with a time
 
   const isFull = thing => thing.done >= thing.of;
   const onceOf = (events, date, matches) => events.some(e => e.date === date && matches(e));
@@ -209,7 +209,7 @@ const Isles = {};
   // Where the day is now: the prayer whose time it is, and how far the sun has gone along its path (0 to 1). Before Fajr both wait at the start.
   function dayNow(date, now) {
     const times = prayerTimes(date), part = Math.max(0, times.findLastIndex(t => t <= now)), before = now < times[0];
-    const from = times[part], to = times[part + 1] ?? MINUTES_PER_DAY + 60, along = before ? 0 : Math.min(1, (now - from) / (to - from));
+    const from = times[part], to = times[part + 1] ?? DAY_LAST, along = before ? 0 : Math.min(1, (now - from) / (to - from));
     return { times, part, before, along: before ? 0.02 : 0.1 + 0.2 * (part + (part === 4 ? along * 0.45 : along)) };
   }
 

@@ -11,11 +11,7 @@ let homeOpenCards = new Set(); // folded cards (phone) the user has opened, kept
 // draw(events) returns the card element, or null for nothing today. column "side" is the left column (Deen).
 const registerHomeCard = (draw, column = "cards") => homeCards.push({ draw, column });
 
-// Minutes since midnight. Home doesn't load dial.js, so it keeps its own.
-function homeNow() {
-  const now = new Date();
-  return now.getHours() * 60 + now.getMinutes();
-}
+const homeNow = () => nowMinutes(); // storage.js
 
 // Everything on Home that depends on events: sync pulls call render() (home.js) too, which ends in drawHomeLog().
 function drawHomeLog() {

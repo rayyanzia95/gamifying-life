@@ -21,7 +21,7 @@ function removeChore(choreId) {
 
 // Today as a short weekday, e.g. "Fri", to compare with the hints in CHORES.
 function todayShortDay() {
-  return new Date().toLocaleDateString("en-US", { weekday: "short" });
+  return shortWeekday(todayString());
 }
 
 // An every-two-weeks chore that last week's tick still covers.

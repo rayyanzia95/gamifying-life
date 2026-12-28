@@ -17,14 +17,14 @@
 // A row is { id, at, to, name, brief, branch, kind, still, first, thing, block? }. still: it never moves. first: exam prep, kept before anything else.
 // Needs storage.js, schedule.js, score-*.js, log-study.js, isles/things.js.
 const Plan = (() => {
-  const KEY = "planDay", OFF = "planOff", DAY_END = 22 * 60, STEP = 5, LAST = MINUTES_PER_DAY - STEP, MORNING = 8 * 60, EVENING = 20 * 60, STILL = 90; // a day ends at DAY_END, unless you start late
+  const KEY = "planDay", OFF = "planOff", DAY_END = 22 * 60, STEP = 5, LAST = DAY_LAST - STEP, MORNING = 8 * 60, EVENING = 20 * 60, STILL = 90; // a day ends at DAY_END, unless you start late
   const PRAYER_LONG = 15, JUMUAH_LONG = 60, EXAM_LONG = 120;
   const TIGHT = 0.8, SIZES = [1, 0.8, 0.65, 0.5], SHORTEST = 15; // a gap that holds four fifths of a thing is a good gap
   const LONG = { "chore-laundry": 45, "chore-folding": 20, "chore-desk": 10, "chore-dishes": 20, "chore-dusting": 20, chore: 30, due: 60, person: 15, own: 60, errand: 30 }; // minutes, when nothing else says
   const CARRY_DAYS = 3, PEOPLE_SHOWN = 2;
   const MOVES = ["study", "chore", "msa", "own-moves", "loose"];
 
-  const latest = now => (now >= EVENING ? 23 * 60 : 21 * 60 + 30); // the bar goes no later than this; pulled in the evening, it may go later
+  const latest = now => (now >= EVENING ? 25 * 60 + 30 : 21 * 60 + 30); // the bar goes no later than this; pulled in the evening, it may go later
   const endFor = start => Math.min(LAST, Math.max(DAY_END, start + STILL)); // nothing is moved past here: 10 pm, or an hour and a half after a late start
   const roundUp = m => Math.ceil(m / STEP) * STEP, roundDown = m => Math.floor(m / STEP) * STEP;
   const byTime = (a, b) => a.at - b.at, isOwn = e => e.activity === "plan";
@@ -99,7 +99,7 @@ const Plan = (() => {
     const breaks = scheduleFor(date).filter(b => b.kind === "break").map(b => ({ at: toMinutes(b.from), to: toMinutes(b.to) })); // food and Jumu'ah: not drawn, but nothing is moved into them
     const busy = [...breaks, ...prayers.map(p => ({ at: p.at, to: p.at + (p.part === 1 && shortWeekday(date) === "Fri" ? JUMUAH_LONG : PRAYER_LONG) }))];
     const pinOf = (id, long) => (hold?.id === id ? [hold.at, hold.at + long, Infinity] : state.pins[id]);
-    const every = all.filter(r => !["prayer", "due"].includes(r.kind) && r.at < MINUTES_PER_DAY).map(r => {
+    const every = all.filter(r => !["prayer", "due"].includes(r.kind) && r.at < Isles.NO_TIME).map(r => {
       const id = r.thing?.id ?? `${r.kind}-${r.at}`, pin = r.block && pinOf(id, (r.to ?? r.at) - r.at), may = MOVES.includes(r.kind), done = r.thing && Isles.isFull(r.thing);
       return { ...r, id, brief: brief(r.name), at: pin ? pin[0] : r.at, to: pin ? pin[1] : r.to ?? r.at + EXAM_LONG, open: !r.to, still: !may || Boolean(done), hand: (may && !done && pin?.[2]) || 0, bin: r.own ? (r.repeats ? "skip" : "remove") : may && !done && date >= today ? "off" : null, // where the trash takes it
         slides: Boolean(date >= today && r.thing && !done && ((live && may) || (r.own && !r.repeats))), first: ["study", "own-moves"].includes(r.kind) && /midterm|final|exam/i.test(r.name) };
@@ -221,9 +221,9 @@ const Plan = (() => {
   // One thing gets another time. Today that is only for today; a thing of your own that is fixed, or on a day to come, simply has its time changed.
   function move(events, today, now, date, id, at) {
     const row = day(events, date, now).rows.find(r => r.id === id), nth = 1 + Math.max(0, ...Object.values(saved(events, today).pins).map(pin => pin[2] ?? 0));
-    return date === today && (MOVES.includes(row.kind) || row.kind === "loose") ? put(events, today, now, id, [at, at + row.to - row.at, nth]) : editOwn(events, row.own, { at: minutesToHhmm(at) });
+    return date === today && (MOVES.includes(row.kind) || row.kind === "loose") ? put(events, today, now, id, [at, at + row.to - row.at, nth]) : editOwn(events, row.own, { at: dayHhmm(at) });
   }
-  const slidTo = (events, today, id) => { const pin = saved(events, today).pins[id]; return pin ? minutesToHhmm(pin[0]) : null; }; // "18:30", when today it stands somewhere else than its own time
+  const slidTo = (events, today, id) => { const pin = saved(events, today).pins[id]; return pin ? dayHhmm(pin[0]) : null; }; // "18:30", when today it stands somewhere else than its own time
   // Everything back to its own time. What was fitted in stays where it was put.
   function putBack(events, today, now) {
     const loose = new Set(day(events, today, now).rows.filter(r => r.kind === "loose" || r.still).map(r => r.id));
@@ -256,9 +256,9 @@ const Plan = (() => {
     return events.filter(e => isOwn(e) && e.at && isOn(e)).map(e => ({ event: e, block: ownBlock(e, e.days?.length ? date : e.on), branch: ownBranch(e), from: !e.days?.length && e.on < date ? e.on : null, attend: Boolean(e.days?.length && !mayMove(e)) })); // attend: a class that comes back every week isn't something to tick
   }
   const ownBranch = e => (e.course ? "academics" : "personal");
-  function ownBlock(e, date) {
-    const from = toMinutes(e.at), to = Math.min(MINUTES_PER_DAY - 1, from + e.long);
-    return { id: `own.${date}.${e.id}`, from: e.at, to: minutesToHhmm(to), kind: e.course ? "study" : "own", course: e.course, title: e.name, branch: ownBranch(e) };
+  function ownBlock(e, date) { // 1 am is the end of its day, so a block can run from "23:30" to "25:00"
+    const from = dayMinutes(e.at), to = Math.min(DAY_LAST, from + e.long);
+    return { id: `own.${date}.${e.id}`, from: minutesToHhmm(from), to: minutesToHhmm(to), kind: e.course ? "study" : "own", course: e.course, title: e.name, branch: ownBranch(e) };
   }
   const addOwn = (events, today, thing) => [...events, { date: today, activity: "plan", ...thing }];
   const editOwn = (events, id, change) => events.map(e => (e.id === id ? { ...e, ...change } : e));
@@ -285,7 +285,10 @@ const Plan = (() => {
     take(new RegExp(` (?:until|till) ${MONTH} (\\d{1,2})(?:st|nd|rd|th)? `, "i"), m => { until = monthDay(m[1], m[2]); return until !== null; });
     take(/ (?:from )?(\d{1,2})(?::(\d\d))? ?([ap]m)? ?(?:-|–|to) ?(\d{1,2})(?::(\d\d))? ?([ap]m)? /i, m => { // "10 to 10:50am", "11:30-1pm"
       if (!m[2] && !m[3] && !m[5] && !m[6]) return false;
-      const end = clockTime(m[4], m[5], m[6]), same = clockTime(m[1], m[2], m[3] ?? m[6]), start = same !== null && end !== null && same >= end && !m[3] ? same - 12 * 60 : same;
+      const late = !m[3] && /a/i.test(m[6] ?? "") && Number(m[4]) % 12 < DAY_TURNS / 60 && Number(m[1]) > 6 && Number(m[1]) < 12; // "10 to 1am" is tonight
+      let end = clockTime(m[4], m[5], m[6]); const same = clockTime(m[1], m[2], late ? "pm" : m[3] ?? m[6]);
+      if (end !== null && end <= DAY_TURNS && same >= 12 * 60) end += MINUTES_PER_DAY;
+      const start = same !== null && end !== null && same >= end && !m[3] ? same - 12 * 60 : same;
       if (start === null || end === null || start < 0 || end <= start) return false;
       at = start; long = end - start;
     });
@@ -301,11 +304,11 @@ const Plan = (() => {
       const named = m[2].toLowerCase().split(/ and | & | /).map(d => WEEKDAYS.indexOf(d.slice(0, 3)));
       if (/every/i.test(m[1]) || named.length > 1) { days = [...new Set(named)].sort(); return; }
       const n = (named[0] - dayOfWeek(today) + 7) % 7;
-      on = ahead(n === 0 && at !== null && at < now ? 7 : n);
+      on = ahead(n === 0 && at !== null && dayMinutes(minutesToHhmm(at)) < now ? 7 : n);
     });
     if (at === null) days = null; // nothing comes back without a time to come back at
     const said = rest.trim(), name = said && (said[0].toUpperCase() + said.slice(1)).slice(0, 40);
-    const course = courseOf(name), when = on ?? (at === null && day === today ? null : day);
+    const course = courseOf(name), next = at !== null && day === today && now >= MINUTES_PER_DAY && at >= DAY_TURNS ? ahead(1) : day, when = on ?? (at === null && day === today ? null : next); // after midnight, "gym 9am" is the morning to come
     return { name, on: at === null && when === today ? null : when, at: at === null ? null : minutesToHhmm(at), long: long ?? (at === null ? LONG.errand : LONG.own), ...(course ? { course } : {}), ...(days ? { days } : {}), ...(days && until ? { until } : {}) };
   }
 

@@ -26,14 +26,9 @@ function prayerWindows(date) {
   ];
 }
 
-function nowMinutes() {
-  const now = new Date();
-  return now.getHours() * 60 + now.getMinutes();
-}
-
-// The prayer window you're in right now, or undefined between windows.
+// The prayer window you're in right now, or undefined between windows. After midnight (now is past 24:00, storage.js) that is still Isha.
 function currentWindow(windows, now) {
-  return windows.find(w => now >= w.start && now < w.end);
+  return windows.find(w => now >= w.start && (now < w.end || w.id === "isha"));
 }
 
 function pointAt(radius, minutes) {

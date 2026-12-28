@@ -55,20 +55,19 @@ function hudTapeSvg(h0, h1, W, cls, now, prayers) {
     <line class="hud-tick" x1="0" y1="34" x2="${W}" y2="34"/>${ticks}${marks}
     <line class="hud-now" x1="${nowX}" y1="18" x2="${nowX}" y2="46"/>
     <rect class="hud-now-box" x="${hudRound(nowX - 26)}" y="46" width="52" height="16"/>
-    <text class="hud-now-text" x="${nowX}" y="54">${minutesToHhmm(Math.round(now * 60))}</text>
+    <text class="hud-now-text" x="${nowX}" y="54">${dayHhmm(now * 60)}</text>
   </svg>`;
 }
 
 function hudTapeHtml(events, today) {
-  const date = new Date();
-  const now = date.getHours() + date.getMinutes() / 60;
+  const now = nowMinutes() / 60, end = Math.max(24, Math.ceil(now)); // past midnight the tape goes on
   const prayers = hudPrayers(events, today);
   const next = prayers.find(p => p.hour > now);
   const caption = next ? `NEXT ${next.name} ${hudCountdown(next.hour - now)}` : "ALL PRAYER TIMES PASSED";
   const h0 = Math.max(Math.min(Math.floor(prayers[0].hour) - 1, Math.floor(now)), 0);
-  const h1 = Math.min(Math.max(Math.ceil(prayers[4].hour) + 1, Math.ceil(now)), 24);
-  const p0 = Math.min(Math.max(Math.floor(now) - HUD_PHONE_HOURS / 2, 0), 24 - HUD_PHONE_HOURS);
-  const label = `Time ${minutesToHhmm(Math.round(now * 60))}. ` +
+  const h1 = Math.min(Math.max(Math.ceil(prayers[4].hour) + 1, Math.ceil(now)), end);
+  const p0 = Math.min(Math.max(Math.floor(now) - HUD_PHONE_HOURS / 2, 0), end - HUD_PHONE_HOURS);
+  const label = `Time ${dayHhmm(now * 60)}. ` +
     prayers.map(p => `${p.name.toLowerCase()} ${minutesToHhmm(Math.round(p.hour * 60))}${p.done ? " done" : ""}`).join(", ");
   return `<div class="hud-panel hud-tape" role="img" aria-label="${label}">
     <p class="hud-cap">TIME · ${caption}</p>

@@ -20,14 +20,13 @@ function orrIn(minutes) {
 }
 
 function orrNextPrayerHtml(events, today) {
-  const now = new Date();
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const next = hudPrayers(events, today).find(p => p.hour * 60 > nowMinutes);
+  const now = nowMinutes();
+  const next = hudPrayers(events, today).find(p => p.hour * 60 > now);
   if (!next) return `<div class="orr-next"><span>Next prayer</span><strong>Fajr tomorrow</strong></div>`;
   const at = Math.round(next.hour * 60);
   const name = next.name[0] + next.name.slice(1).toLowerCase();
   return `<a class="orr-next" href="deen.html"><span>Next prayer</span><strong>${name} · ${clock12(at)}</strong>
-    <span class="num">in ${orrIn(at - nowMinutes)}</span></a>`;
+    <span class="num">in ${orrIn(at - now)}</span></a>`;
 }
 
 function orrCometsFor(events, today) {
