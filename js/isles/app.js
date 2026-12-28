@@ -11,7 +11,7 @@ const IslesApp = (() => {
   const BRANCH_IDS = new Set(BRANCHES.map(b => b.id)), PAGES = ["review", "study", "rewards", "settings"], TABS = ["home", "planner", "more", ...PAGES]; // PAGES: what More links to
 
   const fresh = () => ({ shownWeek: null, open: null, editing: false, exam: null, course: null, kind: null, dropped: new Set() }); // the pages under More, as you first see them
-  const state = { tab: "home", branch: null, part: null, week: false, view: "day", dayAt: null, asking: null, night: null, // part and dayAt: null is now
+  const state = { tab: "home", branch: null, part: null, yesterday: false, week: false, view: "day", dayAt: null, asking: null, night: null, // part and dayAt: null is now
     full: false, day: null, month: null, term: null, until: null, recent: false, playing: 0, folds: new Set(), // a branch's own page: which day, month and term it shows (null is now)
     pull: undefined, hold: undefined, earlier: false, moreLoose: false, // hold: the one thing that is being slid; the Planner's day: where the bar is while it is held (undefined: not held), and what is folded out
     ...fresh() };
@@ -35,7 +35,7 @@ const IslesApp = (() => {
   function buildModel() {
     const events = loadEvents(), today = todayString(), now = Isles.clock(), time = Isles.dayNow(today, now);
     state.night = nightOn(events, today);
-    const all = { ...state, look: look(), events, today, now, part: state.part ?? time.part, dayAt: state.dayAt ?? today, levels: Isles.levels(events), aside: isWide() && !isShort(), just, backTo };
+    const all = { ...state, look: look(), events, today, date: state.yesterday ? shiftDate(today, -1) : today, now, part: state.part ?? (state.yesterday ? FARDS.length - 1 : time.part), dayAt: state.dayAt ?? today, levels: Isles.levels(events), aside: isWide() && !isShort(), just, backTo };
     if (all.look === "lantern" && (state.branch || state.tab === "more")) all.sky = Places.sky(events, today, now);
     if (all.sky && state.branch) {
       all.place = Places.of(state.branch, events, today, now, state);
@@ -71,7 +71,7 @@ const IslesApp = (() => {
   }
   const drawKey = () => { const now = Isles.clock(); return [todayString(), Isles.dayNow(todayString(), now).part, state.tab === "planner" ? now : Math.floor(now / 15)].join(); };
 
-  const KEYS = ["log", "pick", "ask", "date", "month", "term", "gap", "rest", "play", "recent", "session", "part", "week", "view", "day", "move", "knob", "sleep", "close", "clear", "wk", "open", "jump", "edit", "exam", "course", "had", "idea", "ideas", "set", "copy", "about", "late", "putback", "fit", "out", "earlier", "loose", "grip", "csv"];
+  const KEYS = ["log", "pick", "ask", "date", "month", "term", "gap", "rest", "play", "recent", "session", "part", "yesterday", "week", "view", "day", "move", "knob", "sleep", "close", "clear", "wk", "open", "jump", "edit", "exam", "course", "had", "idea", "ideas", "set", "copy", "about", "late", "putback", "fit", "out", "earlier", "loose", "grip", "csv"];
   function markOf(el) { // a selector that finds it again after a drawing. At Home a thing can be both in the window and in the list below
     if (!el) return null;
     const key = KEYS.find(k => el.dataset[k] !== undefined), part = el.closest(".whole") ? "#ui .whole" : "#ui";
@@ -180,7 +180,7 @@ const IslesApp = (() => {
     const full = Boolean(branch && more === "full" && look() === "tile");
     if (full) backTo = `#${branch}`;
     else if (branch !== state.branch || !branch) backTo = !branch ? backTo : look() === "lantern" && state.tab === "more" && !state.branch ? "#more" : "#home";
-    Object.assign(state, { branch, tab: branch || !TABS.includes(to) ? "home" : to, part: null, week: false, view: "day", dayAt: null, asking: null, night: null, full, day: null, month: null, term: null, until: null, recent: false, pull: undefined, hold: undefined, earlier: false, moreLoose: false }, fresh());
+    Object.assign(state, { branch, tab: branch || !TABS.includes(to) ? "home" : to, part: null, yesterday: false, week: false, view: "day", dayAt: null, asking: null, night: null, full, day: null, month: null, term: null, until: null, recent: false, pull: undefined, hold: undefined, earlier: false, moreLoose: false }, fresh());
     hush();
     const top = homeTop;
     draw(true);
@@ -265,7 +265,7 @@ const IslesApp = (() => {
     const list = state.tab === "planner"
       ? [...(on.plan ? [...on.plan.loose, ...[...on.plan.shown, ...on.plan.prayers, ...on.plan.due].map(r => r.thing && { ...r.thing, name: r.name })] : []), ...Object.values(Isles.comingUp(events, today)).flat().flatMap(g => g.things), ...Isles.comingUp(events, weekStart(dayAt), 7).next.flatMap(g => g.things)]
       : state.tab === "review" ? on.page.due.days.flatMap(g => g.things)
-      : state.branch ? [...Isles.thingsOn(state.branch, events, today, now), ...(place ? pageThings(on) : [])] : [...TodayViews.things(on), ...Isles.partOfDay(on.part, events, today, now)];
+      : state.branch ? [...Isles.thingsOn(state.branch, events, today, now), ...(place ? pageThings(on) : [])] : [...TodayViews.things(on), ...TodayViews.part(on)];
     return new Map(list.filter(Boolean).map(t => [t.id, t]));
   }
 
@@ -607,6 +607,7 @@ const IslesApp = (() => {
     rest: id => save(list => logToggleRest(list, id), { branch: state.branch, words: model.events.some(e => isRest(e) && e.streak === id && e.date === model.today) ? "Rest day taken back" : "Rest day used for yesterday" }),
     session: () => save(logToggleSession, { branch: "personal", words: Details.session(model.events, model.today) ? "Taken back" : "Session done", up: true }), ramadan: () => save(logToggleRamadan, { branch: "deen", words: ramadanDone(model.events) ? "Taken back" : "Ramadan completed", up: true }),
     all: () => scrollHome($(".whole").offsetTop), islands: () => scrollHome(0),
+    yesterday: on => { change({ yesterday: Boolean(on), part: null, asking: null }); $("#ui [data-yesterday]")?.focus({ preventScroll: true }); },
     part: n => change({ part: Number(n), asking: null }), week: () => change({ week: !state.week, asking: null }),
     view: view => { change({ view, dayAt: null }); toTop(); },
     day: dayAt => { change({ view: "day", dayAt }); toTop(); },

@@ -38,6 +38,6 @@ const logAddSession = (events, date) => [...events, { date, activity: "exercise"
 // Take back this week's latest session (findLast searches from the end). None this week: unchanged.
 function logRemoveSession(events, today) {
   const week = weekStart(today);
-  const last = events.findLast(e => isExercise(e) && e.date >= week);
+  const last = events.findLast(e => isExercise(e) && e.date >= week && e.date <= today);
   return last ? events.filter(e => e !== last) : events;
 }

@@ -13,7 +13,7 @@ const files = ["config.js", "config-academics.js", "prayer-times.js", "scoring.j
 vm.runInContext(files.map(f => load("js/" + f)).join("\n") + `\nfunction todayString() { return "${TODAY}"; }\nthis.api = { TodayViews, IslesDraw, paceLabel, Isles, Places, Details, Sheets, BRANCHES, CHORES, DEADLINES, isBoss, shiftDate, withIds, books, peopleList, currentGoal, moneyWeek, weekStart, choreList, logAddPeople, logAddDate, logSaveSleep, logAddSpend, logAddDeposit, logAddBook, logSetTodayAmount, logToggleToday, isPersonalDua };`, ctx);
 const A = ctx.api, { Isles, Places, Details, Sheets, BRANCHES, CHORES, shiftDate } = A;
 const plain = value => JSON.parse(JSON.stringify(value));
-const day = n => shiftDate(TODAY, n), model = events => ({ events: A.withIds(events), today: TODAY, now: AT });
+const day = n => shiftDate(TODAY, n), model = events => ({ events: A.withIds(events), today: TODAY, date: TODAY, now: AT });
 const answer = (kind, events, values, id) => Sheets[kind].answer(model(events), id, values);
 const saved = (kind, events, values, id) => { const said = answer(kind, events, values, id); assert.ok(said.step, said.wrong); return A.withIds(said.step(A.withIds(events))); };
 
@@ -61,7 +61,7 @@ ok("dua after prayers waits for a prayer, and a full one can be taken back", () 
 ok("yesterday offers only what can still be filled in", () => {
   const names = branch => plain(Details.today(branch, [], day(-1), AT, TODAY).flat().map(t => t.name));
   assert.deepEqual(names("deen"), ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha", "Tahajjud"]);
-  assert.deepEqual(names("health"), ["Breakfast", "Lunch", "Dinner", "Water", "Creatine"]);
+  assert.deepEqual(names("health"), ["Breakfast", "Lunch", "Dinner", "Workout", "Water", "Creatine"]);
   assert.deepEqual(names("personal"), ["Journal"]);
   assert.deepEqual(names("money"), ["Spending"]);
   const asr = Details.today("deen", [], day(-1), AT, TODAY).flat().find(t => t.name === "Isha");
@@ -164,6 +164,20 @@ ok("the term's island can be looked at as it was", () => {
   assert.ok(term({ until: "2026-10-05" }).shown < term({}).shown);
   assert.equal(term({ until: "2026-10-05" }).tiles.length, term({}).tiles.length);
   assert.equal(term({ recent: true }).old, term({ until: "2026-10-05" }).shown);
+});
+
+ok("Home shows yesterday too: what can still go in for it, under its own date", () => {
+  const YESTERDAY = day(-1), m = { ...model([]), date: YESTERDAY, part: 4, night: null }, all = A.TodayViews.things(m), get = id => all.find(t => t.id === id);
+  for (const id of ["fajr", "isha", "tahajjud", "dinner", "workout", "water", "spending", "journal"]) assert.ok(get(id), id);
+  assert.ok(!all.some(t => t.closed || ["people", "chores"].includes(t.branch) || t.id === "quran"));
+  const made = [...get("isha").step([]), ...get("workout").step([]), ...get("journal").step([])];
+  assert.deepEqual([...new Set(made.map(e => e.date))], [YESTERDAY]);
+  assert.equal(made.find(e => e.prayer === "isha").backfilled, true);
+  const both = [...made, { date: TODAY, activity: "exercise" }], less = A.TodayViews.things({ ...m, events: both }).find(t => t.id === "workout").step(both);
+  assert.deepEqual(less.filter(e => e.activity === "exercise").map(e => e.date), [TODAY]); // taking it back leaves today's alone
+  assert.ok(A.TodayViews.part(m).length >= 3 && A.TodayViews.part(m)[0].id === "isha");
+  const help = { attrs: () => "", draw: () => () => "", dueRow: () => "", sleepCord: () => "" };
+  assert.match(A.TodayViews.whole(A.IslesDraw.kit("lantern"), m, help), /All of yesterday/);
 });
 
 ok("Home lists all of today, and everything drawn there can be found again by its id", () => {

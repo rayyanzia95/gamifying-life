@@ -167,12 +167,14 @@ const Details = (() => {
 
   // ---- What hangs under "Today" ----
 
+  // What can still go in for a day that has been, beside the prayers (deenThings). The rest counts by the week, so it can as well be ticked today.
+  const LATE = { health: () => true, academics: t => t.planned, money: t => t.id === "spending", personal: t => t.id === "journal" };
   // Lists of things, a string each, for the day the page is showing.
   function today(branch, events, date, now, day) {
     if (["people", "chores"].includes(branch)) return []; // the picture has a button for each
     if (branch === "deen") return deenThings(events, date, now, day);
     const all = Isles.thingsOn(branch, events, date, now), late = date !== day;
-    const some = !late ? all : all.filter(t => (branch === "health" ? t.sheet === "meal" || t.id === "water" || t.id === "creatine" : t.id === (branch === "money" ? "spending" : "journal"))), half = Math.ceil(some.length / 2);
+    const some = !late ? all : all.filter(LATE[branch] ?? (() => false)), half = Math.ceil(some.length / 2);
     return some.length > (late ? 4 : 5) ? [some.slice(0, half), some.slice(half)] : [some];
   }
 

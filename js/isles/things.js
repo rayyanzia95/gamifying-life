@@ -131,10 +131,10 @@ const Isles = {};
 
   function money(events, date) {
     const week = moneyWeek(events, weekStart(date)), goal = currentGoal(events), logged = events.filter(e => isMoneyLog(e) && e.date === date);
-    const spent = sumCents(logged.filter(isSpend)), saved = events.some(e => isDeposit(e) && e.date >= weekStart(date) && e.date <= date);
+    const that = date === todayString() ? " today" : "", spent = sumCents(logged.filter(isSpend)), saved = events.some(e => isDeposit(e) && e.date >= weekStart(date) && e.date <= date);
     return [
       { id: "spending", branch: "money", name: "Spending", icon: "spending", of: 1, done: logged.length ? 1 : 0, sheet: "spend", date,
-        note: week.budget ? `${dollars(week.left)} left` : logged.length ? (spent ? `${dollars(spent)} today` : "none today") : "", on: (list, d) => onceOf(list, d, isMoneyLog) },
+        note: week.budget ? `${dollars(week.left)} left` : logged.length ? (spent ? `${dollars(spent)}${that}` : `none${that}`) : "", on: (list, d) => onceOf(list, d, isMoneyLog) },
       { id: "saving", branch: "money", name: "Savings", icon: "saving", of: 1, done: saved ? 1 : goal ? Math.min(goal.saved / goal.cents, 1) * 0.99 : 0, sheet: "deposit",
         note: goal ? `${savedPercent(goal)}% of ${goal.name}` : "", on: (list, d) => onceOf(list, d, isDeposit) },
     ];

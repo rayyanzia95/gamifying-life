@@ -19,7 +19,7 @@ const DetailViews = (() => {
 
   // ---- Today, or a day before it ----
 
-  const LATE = { deen: "Prayers you add here count, and are kept as logged late.", health: "Meals, water and creatine can still go in for yesterday.", personal: "Write down that you journalled yesterday.", money: "" };
+  const LATE = { deen: "Prayers you add here count, and are kept as logged late.", health: "Meals, a workout, water and creatine can still go in for yesterday.", personal: "Write down that you journalled yesterday.", money: "" };
   function today(kit, model, help) {
     const { branch, events, place: { day } } = model, strings = Details.today(branch, events, day, model.now, model.today).filter(s => s.length);
     if (!strings.length) return "";

@@ -1,6 +1,6 @@
 // The new looks' screens: Home (this part of the day), a branch's island, a question, the Planner and More. Each is a function of
 // one model object, so nothing here saves or remembers. js/isles/app.js builds the model, puts the HTML on the page and handles taps.
-// model: { look, events, today, now, part, tab, branch, week, view, dayAt, asking, night, levels, aside }, and for the Lanterns look's own pages
+// model: { look, events, today, date (the day Home shows: today or yesterday), now, part, tab, branch, week, view, dayAt, asking, night, levels, aside }, and for the Lanterns look's own pages
 // (js/isles/view-places.js) also { sky, place, just, backTo, month, days, folds, playing }.
 // Buttons say what they do in data attributes (data-log, data-pick, data-part...); links are plain #hashes, so Back works.
 const IslesViews = (() => {
@@ -22,16 +22,16 @@ const IslesViews = (() => {
   // The five prayers stand at 18, 54, 90, 126 and 162 degrees of a half circle; units are half its width.
   function sunPath(kit, model) {
     const rise = kit.tile ? 1 : 0.4, f = n => n.toFixed(4), on = a => [-Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180) * rise];
-    const curve = (a, b) => `M${f(on(a)[0])} ${f(-on(a)[1])}A1 ${rise} 0 0 1 ${f(on(b)[0])} ${f(-on(b)[1])}`, sun = 180 * Isles.dayNow(model.today, model.now).along, [x, y] = on(sun);
+    const curve = (a, b) => `M${f(on(a)[0])} ${f(-on(a)[1])}A1 ${rise} 0 0 1 ${f(on(b)[0])} ${f(-on(b)[1])}`, past = model.date !== model.today, sun = past ? 180 : 180 * Isles.dayNow(model.today, model.now).along, [x, y] = on(sun);
     const hours = FARDS.map((p, i) => {
-      const [px, py] = on(i * 36 + 18), prayed = Isles.isFull(Isles.prayerThing(model.events, p, model.today, model.now));
+      const [px, py] = on(i * 36 + 18), prayed = Isles.isFull(Isles.prayerThing(model.events, p, model.date, model.now));
       return `<li style="--x: ${f(px)}; --y: ${f(py)}"><button type="button" data-part="${i}" class="${prayed ? "prayed" : ""}" ${i === model.part ? 'aria-current="time"' : ""}><span>${p.name}</span>${kit.bead}<span class="sr">${prayed ? ", prayed" : ""}</span></button></li>`;
     });
-    return `<svg class="path" viewBox="-1 ${-rise} 2 ${rise}" style="--ry: ${rise}" aria-hidden="true"><path d="${curve(18, 162)}"/>${sun > 18 ? `<path class="gone" d="${curve(18, Math.min(sun, 162))}"/>` : ""}<circle cx="${f(x)}" cy="${f(-y)}" r="${kit.tile ? 0.05 : 0.042}"/></svg><ol class="hours" aria-label="Today’s prayers">${hours.join("")}</ol>`;
+    return `<svg class="path" viewBox="-1 ${-rise} 2 ${rise}" style="--ry: ${rise}" aria-hidden="true"><path d="${curve(18, 162)}"/>${sun > 18 ? `<path class="gone" d="${curve(18, Math.min(sun, 162))}"/>` : ""}<circle cx="${f(x)}" cy="${f(-y)}" r="${kit.tile ? 0.05 : 0.042}"/></svg><ol class="hours" aria-label="${past ? "Yesterday" : "Today"}’s prayers">${hours.join("")}</ol>`;
   }
   const FOUR = [[0, 0], [-0.75, 0.433], [0.75, 0.433], [0, 0.866]], FIVE = [[0, 0.433], [-0.75, 0], [0.75, 0], [-0.75, 0.866], [0.75, 0.866]];
   function partOfDay(kit, model) {
-    const list = Isles.partOfDay(model.part, model.events, model.today, model.now);
+    const list = TodayViews.part(model);
     if (kit.tile) return `<div class="fan ${list.length > 4 ? "five" : ""}" style="--tall: ${list.length > 4 ? 2.2 : 1.95}">${sunPath(kit, model)}${list.map((t, i) => draw(kit, t, i ? "" : "first")(kit.spot((list.length > 4 ? FIVE : FOUR)[i]))).join("")}</div>`;
     const gap = list.length > 4 ? 0.37 : 0.43; // the lanterns hang from the path itself
     return `<div class="mobile ${list.length > 4 ? "five" : ""}">${sunPath(kit, model)}${list.map((t, i) => { const x = (i - (list.length - 1) / 2) * gap, y = 0.4 * Math.sqrt(1 - x * x); return draw(kit, t)(`--x: ${x.toFixed(3)}; --y: ${y.toFixed(3)}; --late: ${(i * -0.9).toFixed(1)}s; `); }).join("")}</div>`;
@@ -170,15 +170,16 @@ const IslesViews = (() => {
   }
   function header(kit, model) {
     const { branch, levels } = model, own = levels[branch];
-    const [title, line] = !branch ? [FARDS[model.part].name, whenPrayer(model)] : [nameOf(branch), model.week ? `${weekCount(model)} done so far this week` : `Level ${own.level}, ${Math.ceil(own.cost - own.into)} XP to level ${own.level + 1}`];
+    const past = !branch && model.date !== model.today, go = branch ? "" : TodayViews.step(model);
+    const [title, line] = past ? ["Yesterday", dayLabel(model.date, { weekday: "long", month: "long", day: "numeric" })] : !branch ? [FARDS[model.part].name, whenPrayer(model)] : [nameOf(branch), model.week ? `${weekCount(model)} done so far this week` : `Level ${own.level}, ${Math.ceil(own.cost - own.into)} XP to level ${own.level + 1}`];
     const all = levels.overall.level, side = branch ? `<button type="button" class="swap" data-week>${model.week ? "Today" : "This week"}</button>` : `<a class="level" href="#more" aria-label="Level ${all}, all branches">${kit.tile ? `${IslesDraw.HEX}<b>${all}</b>` : `Level ${all}`}</a>`;
-    return `<header class="high">${branch ? `<a class="back" href="#home" aria-label="All islands">${icon("back", 28)}</a>` : ""}<div class="now"><h1>${title}</h1><p>${line}</p></div>${side}</header>`;
+    return `<header class="high">${branch ? `<a class="back" href="#home" aria-label="All islands">${icon("back", 28)}</a>` : past ? "" : go}<div class="now"><h1>${title}</h1><p>${line}</p></div>${past ? go : ""}${side}</header>`;
   }
   // Home: a window onto the islands (.islands: where a finger turns them) with this part of the day, then all of the day under it. A question takes the lanterns' place, or, from
   // further down (deep), comes up over the page.
   function home(kit, model, help) {
     const asking = model.asking && !model.asking.deep;
-    return `<div class="front"><div class="window"><div class="islands"></div><div class="lid">${header(kit, model)}</div><div class="low">${asking ? ask(kit, model) : `${partOfDay(kit, model)}<div class="onward"><button type="button" class="quiet" data-all>All of today${icon("back", 20)}</button></div>`}</div></div>${asking ? "" : TodayViews.whole(kit, model, help)}</div>${model.asking?.deep ? `<div class="low over">${ask(kit, model)}</div>` : ""}${tabs(model)}`;
+    return `<div class="front"><div class="window"><div class="islands"></div><div class="lid">${header(kit, model)}</div><div class="low">${asking ? ask(kit, model) : `${partOfDay(kit, model)}<div class="onward"><button type="button" class="quiet" data-all>All of ${model.date === model.today ? "today" : "yesterday"}${icon("back", 20)}</button></div>`}</div></div>${asking ? "" : TodayViews.whole(kit, model, help)}</div>${model.asking?.deep ? `<div class="low over">${ask(kit, model)}</div>` : ""}${tabs(model)}`;
   }
   function screen(model) {
     const help = { draw, attrs: thingAttrs, week: weekTable, sleepCord, dueRow, dueDays, FLOWER, LINKS }, kit = IslesDraw.kit(model.look), own = page => (k, m) => page(k, m, help); // a page of the Lanterns look's own
