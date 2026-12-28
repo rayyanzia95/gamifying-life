@@ -533,7 +533,7 @@ const IslesApp = (() => {
     box.classList.toggle("top", Boolean($(".place, .planner, .leaf")) || isDeep()); // in the strip at the top, where it covers nothing to tap
     box.classList.add("on");
     clearTimeout(quiet);
-    quiet = setTimeout(hush, canUndo ? 5000 : 1000);
+    quiet = setTimeout(hush, canUndo ? 3000 : 1000);
   }
   function hush() { $("#say").classList.remove("on"); }
   $("#say").addEventListener("click", event => { if (!event.target.closest("button")) hush(); });
