@@ -399,6 +399,22 @@ const IslesApp = (() => {
     showHeld();
     return at;
   }
+  // ---- Yesterday on Home ----
+
+  function showYesterday(yesterday) {
+    change({ yesterday, part: null, asking: null });
+    if (isCalm()) return;
+    const from = yesterday ? -22 : 22; // it comes in from the side the arrow points to
+    for (const el of document.querySelectorAll("#ui :is(.high .now, .low > *, .bar h2, .branch-list)")) el.animate([{ opacity: 0, translate: `${from}px 0` }, { opacity: 1, translate: "0 0" }], { duration: 260, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+  }
+  // Left on yesterday and opened again later, it is today again, so nothing is ticked for the wrong day.
+  const AWAY = 5 * 60 * 1000;
+  let leftAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") leftAt = Date.now();
+    else if (state.yesterday && !state.asking && Date.now() - leftAt > AWAY) showYesterday(false);
+  });
+
   // ---- Did you do these? Asked when the app opens, when you come back to it, and when you go to the Planner ----
 
   const LATER = 10 * 60 * 1000;
@@ -607,7 +623,7 @@ const IslesApp = (() => {
     rest: id => save(list => logToggleRest(list, id), { branch: state.branch, words: model.events.some(e => isRest(e) && e.streak === id && e.date === model.today) ? "Rest day taken back" : "Rest day used for yesterday" }),
     session: () => save(logToggleSession, { branch: "personal", words: Details.session(model.events, model.today) ? "Taken back" : "Session done", up: true }), ramadan: () => save(logToggleRamadan, { branch: "deen", words: ramadanDone(model.events) ? "Taken back" : "Ramadan completed", up: true }),
     all: () => scrollHome($(".whole").offsetTop), islands: () => scrollHome(0),
-    yesterday: on => { change({ yesterday: Boolean(on), part: null, asking: null }); $("#ui [data-yesterday]")?.focus({ preventScroll: true }); },
+    yesterday: on => { showYesterday(Boolean(on)); $("#ui [data-yesterday]")?.focus({ preventScroll: true }); },
     part: n => change({ part: Number(n), asking: null }), week: () => change({ week: !state.week, asking: null }),
     view: view => { change({ view, dayAt: null }); toTop(); },
     day: dayAt => { change({ view: "day", dayAt }); toTop(); },
