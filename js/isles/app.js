@@ -236,8 +236,8 @@ const IslesApp = (() => {
     }
   }
 
-  // Save one change. words(gain) says what happened; from is what was tapped, for the light that flies off it.
-  function save(step, { branch, up, words, from, prayer, id = null }) {
+  // Save one change, and return what it earned. words says what happened; from is what was tapped, for the light that flies off it.
+  function save(step, { branch, up, words, from, id = null }) {
     const events = loadEvents();
     if (step(events) === events) return draw();
     if (up) send(from, branch);
@@ -247,7 +247,8 @@ const IslesApp = (() => {
     draw();
     just = null;
     const gain = model.levels[branch].xp - before[branch].xp, risen = settle(before);
-    say(`${words}${gain > 0 ? `, ${gain} XP` : ""}. ${risen}`.trim(), { prayer, undo: true });
+    say(`${words}${gain > 0 ? `, ${gain} XP` : ""}. ${risen}`.trim(), { undo: true });
+    return [gain > 0 && `${gain} XP`, risen].filter(Boolean).join(". ");
   }
 
   function tick(id, from) {
@@ -257,7 +258,8 @@ const IslesApp = (() => {
     if (thing.sheet) return open(thing.sheet, thing);
     const taken = !thing.id.startsWith("pile-") && Isles.isFull(thing); // a pile of books takes any number; anything else that is full is taken back, or asks what more
     if (taken && thing.more) return open("more", thing);
-    save(thing.step, { branch: thing.branch, up: !taken, words: thing.pileFrom ? `The ${thing.name} pile starts ${thing.pileFrom}. Added to your island` : `${thing.name} ${taken ? "taken back" : thing.prayer ? "prayed" : thing.of > 1 ? "added" : "done"}`, from, prayer: (thing.date ?? model.today) === model.today && !thing.prayer?.bonus ? thing.prayer : null, id });
+    if (thing.prayer) return open("prayer", thing, { earned: save(thing.step, { branch: "deen", up: true, words: `${thing.name} prayed`, from, id }) }); // prayed is saved at once; then what else it was
+    save(thing.step, { branch: thing.branch, up: !taken, words: thing.pileFrom ? `The ${thing.name} pile starts ${thing.pileFrom}. Added to your island` : `${thing.name} ${taken ? "taken back" : thing.of > 1 ? "added" : "done"}`, from, id });
     if (!taken && !isCalm()) $(mark ?? `#ui [data-log="${CSS.escape(id)}"]`)?.querySelector(".hang")?.animate([{ rotate: "0deg" }, { rotate: "7deg" }, { rotate: "-5deg" }, { rotate: "3deg" }, { rotate: "0deg" }], { duration: 1100, easing: "ease-out" });
   }
   function things(on = model) { // everything that can be tapped on this screen, by id
@@ -524,9 +526,9 @@ const IslesApp = (() => {
   // ---- A quiet line of words, with Undo ----
 
   let quiet = 0;
-  function say(text, { prayer, undo: canUndo } = {}) {
-    const box = $("#say"), masjid = prayer && !Isles.prayerThing(model.events, prayer, model.today, model.now).gold && Isles.isFull(Isles.prayerThing(model.events, prayer, model.today, model.now));
-    box.innerHTML = `<span role="status"></span>${masjid ? `<button type="button" data-masjid="${prayer.id}">At the masjid</button>` : ""}${canUndo ? '<button type="button" data-undo>Undo</button>' : ""}`;
+  function say(text, { undo: canUndo } = {}) {
+    const box = $("#say");
+    box.innerHTML = `<span role="status"></span>${canUndo ? '<button type="button" data-undo>Undo</button>' : ""}`;
     box.firstChild.textContent = text;
     box.classList.toggle("top", Boolean($(".place, .planner, .leaf")) || isDeep()); // in the strip at the top, where it covers nothing to tap
     box.classList.add("on");
@@ -543,10 +545,6 @@ const IslesApp = (() => {
     draw();
     settle(before);
     say("Undone.");
-  }
-  function atMasjid(id) {
-    const main = mainSet(PRAYERS.find(p => p.id === id)), name = FARDS.find(p => p.id === id).name;
-    save(list => logToggleFlag(list, id, main.id, model.today, "masjid"), { branch: "deen", up: true, words: `${name} at the masjid` });
   }
 
   // ---- Bed and up, slid along the cord ----
@@ -615,7 +613,7 @@ const IslesApp = (() => {
   // ---- Taps and keys ----
 
   const ACTIONS = { // data attribute → what it does
-    log: (id, from) => tick(id, from), pick: (id, from) => pick(id, from), close, clear, undo: () => { hush(); takeBack(); }, masjid: atMasjid, sleep: saveNight,
+    log: (id, from) => tick(id, from), pick: (id, from) => pick(id, from), close, clear, undo: () => { hush(); takeBack(); }, sleep: saveNight,
     ask: openAsk, month: month => change({ month }), term: term => { stopGrowing(); change({ term, until: null }); }, recent: () => change({ recent: !state.recent }), play,
     date: (date, from) => { change({ day: date === model.today ? null : date }); if (from.closest(".coins")) $(".today").scrollIntoView({ behavior: isCalm() ? "auto" : "smooth", block: "start" }); },
     gap: by => { const gap = Math.max(0, (sleepOn(model.events, model.today)?.fajrGap ?? 0) + Number(by)); save(list => logSaveSleep(list, model.today, { fajrGap: gap }), { branch: "health", words: `Awake for ${gap} minutes` }); },

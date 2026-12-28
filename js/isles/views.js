@@ -85,7 +85,7 @@ const IslesViews = (() => {
     if (Sheets[kind]) return { picks: [], done: "Never mind", ...Sheets[kind].ask(model, id) };
     if (kind === "more") return { title: `${thing.name}${thing.note ? `, ${thing.note.replace(" this week", "")}` : ""}`, picks: thing.more.map(p => ({ ...p, icon: p.on ? "check" : p.icon, level: p.on ? 1 : p.on === false ? 0 : undefined })), done: "Done", clear: thing.untick };
     if (kind === "meal") return { title: `How was ${thing.name.toLowerCase()}?`, picks: RATINGS.map(([id, name, shine]) => ({ id, name, shine, branch, level: 1 })), done: "Never mind", clear: thing.rating && "I haven’t eaten yet" };
-    if (kind === "prayer") return { title: `${thing.name}, prayed`, picks: Isles.prayerExtras(model.events, thing.prayer.id, thing.date).map(e => ({ ...e, level: level(e), icon: mark(e) })), done: "Done", clear: `Untick ${thing.name}` };
+    if (kind === "prayer") return { title: `${thing.name}, prayed`, say: model.asking.earned, picks: Isles.prayerExtras(model.events, thing.prayer.id, thing.date).map(e => ({ ...e, level: level(e), icon: mark(e) })), done: "Done", clear: `Untick ${thing.name}` };
     if (kind === "person") {
       const did = kind => model.events.some(e => isContact(e) && e.date === model.today && e.name === thing.name && e.kind === kind);
       return { title: `Talked to ${thing.name}?`, picks: personKinds(thing.person).map(k => ({ id: k.id, name: k.name, branch, icon: did(k.id) ? "check" : { call: "family", text: "friend", visit: "visit" }[k.id], level: did(k.id) ? 1 : 0 })), done: "Done" };
