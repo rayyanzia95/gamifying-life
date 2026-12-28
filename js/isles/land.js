@@ -9,7 +9,7 @@ const ISLE_LAND = {
   academics: { terrain: "glacier", seed: 40, paint: { main: "#4a6fc0", accent: "#7da4e4", dark: "#2d4684", light: "#eceffa", glow: "#bfe0ff" } },
   money: { terrain: "harbour", seed: 9, paint: { main: "#d39a34", accent: "#efc062", dark: "#8d6420", light: "#fdf5df", glow: "#ffe08a" } },
   people: { terrain: "garden", seed: 15, paint: { main: "#c9607f", accent: "#efa0b5", dark: "#84374f", light: "#fdeef1", glow: "#ffd0c0" } },
-  chores: { terrain: "farm", seed: 33, paint: { main: "#a5653a", accent: "#d19a62", dark: "#694026", light: "#f8ead4", glow: "#ffd08a" } },
+  chores: { terrain: "farm", seed: 92, paint: { main: "#a5653a", accent: "#d19a62", dark: "#694026", light: "#f8ead4", glow: "#ffd08a" } },
   personal: { terrain: "moor", seed: 21, paint: { main: "#7b5bb5", accent: "#a98be0", dark: "#4b3580", light: "#f1ebfb", glow: "#d9c2ff" } },
 };
 
