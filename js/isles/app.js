@@ -650,7 +650,6 @@ const IslesApp = (() => {
     if (action) ACTIONS[action](button.dataset[action], button);
   });
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-  IslesSwipe.listen($("#ui"), ".islands", () => world && $("#world canvas"));
   const bar = IslesPull.listen($("#ui"), { geometry: () => DayView.band(IslesDraw.kit(model.look), model), bar: () => DayView.barAt(model), move: pullTo, done: letGo, pick: pickUp, slide: slideTo, drop: putDown, toss });
   document.addEventListener("submit", event => { event.preventDefault(); submit(event.target); });
   document.addEventListener("input", event => { if (event.target.name === "until" && model.place?.term) { if (state.playing) { stopGrowing(); $("[data-play]").textContent = "Watch it grow"; } regrow(shiftDate(model.place.term.from, Number(event.target.value))); } });
@@ -691,7 +690,7 @@ const IslesApp = (() => {
   function startWorld() { // once three.js and the island files are in (they load deferred)
     const stage = $("#world"), lost = () => stage.classList.add("lost");
     try {
-      world = IslandWorld.create(stage, { phone: matches("(hover: none), (max-width: 859px)"), calm: isCalm(), onLost: lost, onPick: id => { location.hash = id; }, onMoved: () => { $("#stray").hidden = false; } });
+      world = IslandWorld.create(stage, { over: ".islands", phone: matches("(hover: none), (max-width: 859px)"), calm: isCalm(), onLost: lost, onPick: id => { location.hash = id; }, onMoved: () => { $("#stray").hidden = false; } });
       world.setLayout("tall");
       world.show(IslesLand.plans(model.levels), false);
       world.cover(Boolean($(".page")));

@@ -175,7 +175,7 @@ const IslesViews = (() => {
     const all = levels.overall.level, side = branch ? `<button type="button" class="swap" data-week>${model.week ? "Today" : "This week"}</button>` : `<a class="level" href="#more" aria-label="Level ${all}, all branches">${kit.tile ? `${IslesDraw.HEX}<b>${all}</b>` : `Level ${all}`}</a>`;
     return `<header class="high">${branch ? `<a class="back" href="#home" aria-label="All islands">${icon("back", 28)}</a>` : past ? "" : go}<div class="now"><h1>${title}</h1><p>${line}</p></div>${past ? go : ""}${side}</header>`;
   }
-  // Home: a window onto the islands (.islands: where a finger turns them) with this part of the day, then all of the day under it. A question takes the lanterns' place, or, from
+  // Home: a window onto the islands (.islands: where a finger moves them) with this part of the day, then all of the day under it. A question takes the lanterns' place, or, from
   // further down (deep), comes up over the page.
   function home(kit, model, help) {
     const asking = model.asking && !model.asking.deep;

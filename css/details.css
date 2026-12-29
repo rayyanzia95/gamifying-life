@@ -63,7 +63,7 @@
 
 /* ---- Home: a window onto the islands, then all of today ---- */
 .front { position: absolute; z-index: 2; inset: 0 0 calc(51px + env(safe-area-inset-bottom)); overflow: hidden auto; scrollbar-width: none; } .front::-webkit-scrollbar { display: none; }
-/* A finger on the islands turns them and never scrolls; from the lanterns down it scrolls. touch-action can't be given back inside a box that took it away, so the islands' part is a box of its own, behind the rest. */
+/* A finger on the islands moves them and never scrolls; from the lanterns down it scrolls. touch-action can't be given back inside a box that took it away, so the islands' part is a box of its own, behind the rest. */
 .window { position: relative; display: flex; flex-direction: column; height: 100%; } .islands { position: absolute; inset: 0; } :is(.islands, .window .high .level) { touch-action: none; } .window .low { touch-action: pan-y; }
 /* The words on top stay put while the lanterns come up under them, and leave with them: .lid ends where the lanterns begin, and holds them until then. */
 .lid { flex: 1 0 0; } .window .high { position: sticky; z-index: 1; top: 0; } #app .window .low { position: relative; z-index: 2; bottom: 0 !important; }

@@ -65,7 +65,7 @@ const IslandWorld = (() => {
     return new THREE.CanvasTexture(canvas);
   }
 
-  function create(stage, { phone, calm, onLost, onPick, onMoved, onFrame }) {
+  function create(stage, { over, phone, calm, onLost, onPick, onMoved, onFrame }) {
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true"); // the text under it and the course steppers say the same
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -83,14 +83,25 @@ const IslandWorld = (() => {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(27, 1, 1, 420);
-    const controls = new THREE.OrbitControls(camera, canvas);
-    Object.assign(controls, { enableDamping: true, dampingFactor: 0.07, minPolarAngle: 0.55, maxPolarAngle: 1.62, minDistance: 12, maxDistance: 260, rotateSpeed: 0.6, enablePan: false });
+    const hand = IslesCamera.create({
+      camera, stage, over, calm, size: () => size, wake: () => wake(),
+      places: () => [...islands.values()].map(island => island.group.position),
+      under: (x, y) => hitAt(x, y)?.point,
+      homeAway: () => { const { position, target } = home(); return position.distanceTo(target); },
+      onMove: () => { trip = null; atHome = false; byHand = true; onMoved(); },
+      onTap(x, y, event) {
+        if (event.target.closest(".sw-label")) return; // its own click does it
+        const name = document.elementsFromPoint(event.clientX, event.clientY).map(el => el.closest(".sw-label")).find(Boolean);
+        const id = !name && hitAt(x, y)?.object.userData.tile.island.plan.id;
+        if (name) name.click(); else if (id && id !== focus) onPick(id);
+      },
+    });
 
     const water = { value: 0 }; // seconds, shared by every moving surface
     const moves = [];           // running animations: { start, seconds, step(0..1) }
     const islands = new Map();  // id -> Island
     const dot = softDot();
-    let sky = SKIES.asr, inset = { top: 0, right: 0, bottom: 0, left: 0 }, rect = [0, 0], focus = null, now = 0, running = false, onScreen = false, covered = false, awakeUntil = 0, trip = null, atHome = true, frames = 0, size = { w: 1, h: 1 };
+    let sky = SKIES.asr, inset = { top: 0, right: 0, bottom: 0, left: 0 }, rect = [0, 0], focus = null, now = 0, running = false, onScreen = false, covered = false, awakeUntil = 0, trip = null, atHome = true, byHand = false, before = 0, frames = 0, size = { w: 1, h: 1 };
     let stones = null, tall = false, layout = "wide";
 
     // ---- Light and sky ----
@@ -588,7 +599,7 @@ const IslandWorld = (() => {
     }
 
     function place(to) {
-      controls.target.copy(to.target);
+      hand.target.copy(to.target);
       camera.position.copy(to.position);
       setRect(to.rect);
     }
@@ -604,8 +615,10 @@ const IslandWorld = (() => {
 
     function travel(to) {
       wake(3000);
+      hand.stop();
+      byHand = false;
       if (calm) return place(to);
-      trip = { start: now, fromTarget: controls.target.clone(), fromPosition: camera.position.clone(), fromRect: rect, ...to };
+      trip = { start: now, fromTarget: hand.target.clone(), fromPosition: camera.position.clone(), fromRect: rect, ...to };
       return undefined;
     }
 
@@ -645,30 +658,23 @@ const IslandWorld = (() => {
       tall = h > w;
       setRect(rect);
       trip = null;
-      if (atHome) placeAtHome(); else if (focus) place(close(focus));
+      if (atHome) placeAtHome(); else if (focus && !byHand) place(close(focus));
       wake();
     }
 
-    // ---- Tapping an island goes there; dragging looks around ----
+    // ---- Tapping an island goes there; js/isles/camera.js does the rest ----
 
-    canvas.style.touchAction = "none";
+    canvas.style.touchAction = labels.style.touchAction = "none";
     const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
-    let pressed = null;
-
-    function islandAt(event) {
-      const box = canvas.getBoundingClientRect();
-      pointer.set((event.clientX - box.left) / box.width * 2 - 1, 1 - (event.clientY - box.top) / box.height * 2);
-      ray.setFromCamera(pointer, camera);
-      return ray.intersectObjects([...islands.values()].flatMap(island => island.tiles.slice(0, island.shown).map(tile => tile.body)))[0]?.object.userData.tile.island.plan.id;
+    function hitAt(x, y) {
+      ray.setFromCamera(pointer.set(x / size.w * 2 - 1, 1 - y / size.h * 2), camera);
+      return ray.intersectObjects([...islands.values()].flatMap(island => island.tiles.slice(0, island.shown).map(tile => tile.body)))[0];
     }
-
     canvas.addEventListener("pointermove", event => {
-      if (pressed && Math.hypot(event.clientX - pressed[0], event.clientY - pressed[1]) > 6 && !pressed.moved) { pressed.moved = true; trip = null; atHome = false; onMoved(); }
-      if (!event.buttons && event.pointerType === "mouse") canvas.style.cursor = islandAt(event) ? "pointer" : "";
+      if (event.pointerType !== "mouse") return;
+      const box = canvas.getBoundingClientRect();
+      canvas.style.cursor = event.buttons ? "grabbing" : hitAt(event.clientX - box.left, event.clientY - box.top) ? "pointer" : "grab";
     });
-    canvas.addEventListener("pointerdown", event => { pressed = [event.clientX, event.clientY]; wake(); });
-    canvas.addEventListener("pointerup", event => { if (pressed && !pressed.moved) { const id = islandAt(event); if (id && id !== focus) onPick(id); } pressed = null; wake(); });
-    canvas.addEventListener("wheel", () => { if (atHome) { atHome = false; onMoved(); } trip = null; wake(); }, { passive: true });
 
     // ---- Drawing ----
 
@@ -705,18 +711,19 @@ const IslandWorld = (() => {
       moveLife(t);
       if (trip) {
         const done = Math.min(1, (now - trip.start) / 1.5), e = easeBoth(done);
-        controls.target.lerpVectors(trip.fromTarget, trip.target, e);
+        hand.target.lerpVectors(trip.fromTarget, trip.target, e);
         camera.position.lerpVectors(trip.fromPosition, trip.position, e);
         setRect(trip.rect.map((v, i) => trip.fromRect[i] + (v - trip.fromRect[i]) * e));
         if (done === 1) trip = null;
       }
-      controls.update();
+      const settling = hand.step(Math.min(0.05, Math.max(0, now - before)));
+      before = now;
       stars.position.copy(camera.position);
       if (moves.length > 0 || ++frames % 4 === 0) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
       placeLabels();
       onFrame?.();
-      running = onScreen && !covered && !document.hidden && (moves.length > 0 || Boolean(trip) || performance.now() < awakeUntil);
+      running = onScreen && !covered && !document.hidden && (moves.length > 0 || Boolean(trip) || settling || performance.now() < awakeUntil);
       if (running) requestAnimationFrame(frame);
     }
 
