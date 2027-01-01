@@ -283,7 +283,8 @@ h1{font-size:22px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
 @media (max-width:900px){.hrow{flex-wrap:wrap}.exams{order:5;margin-left:0;width:100%}}
 
 /* nav: segmented views + course pills */
-.tabs{gap:6px;padding-bottom:12px;align-items:center}
+.tabs{gap:6px;padding-bottom:12px;align-items:center;flex-wrap:wrap;overflow:visible}.subj .num{margin-left:-3px}
+@media (max-width:1280px){.subj b{display:none!important}.tab,.subj{padding-inline:11px!important}}   /* so every course fits beside the sidebar */
 .tab,.subj{min-height:32px;border-radius:var(--r);padding:5px 13px;font-size:13.5px;transition:background .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
 .tab:hover,.subj:hover{background:var(--hover);border-color:var(--line2)}
 .tab[aria-selected="true"],.tab[aria-selected="true"]:hover{background:var(--fg);color:var(--bg);border-color:var(--fg)}
