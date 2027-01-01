@@ -128,4 +128,4 @@ Design: `docs/superpowers/specs/2027-01-01-winter-planner-merge-design.md`. On t
 | Planner | 2027-01-01 | The Winter 2027 Planner is the Planner page: its views, course tabs, lessons and practice exams, with this app's ticks, XP, bosses and sync. The old Planner page and its day sky are gone. Tests: `winter.test.js`, `planner-pages.test.js` | Try on a real phone |
 | Life for Mac | 2027-01-01 | Apple Calendar sync moved over from the planner's app, same calendar and keys. Tried against a stand-in calendar | First run against the real one; install |
 | Prayer times | 2027-01-01 | No masjid timetable after Dec 31, 2026, so 2027 uses calculated times | Needs the 2027 timetable |
-| Private | 2027-01-01 | Nothing pushed while the repo is public | Where the site lives once it is private |
+| Private | 2027-01-01 | Decided: the repo and site stay public for now | Revisit if that changes (Cloudflare, or GitHub Pro) |
