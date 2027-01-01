@@ -118,3 +118,14 @@ Spec: `docs/superpowers/specs/2026-12-22-borrowed-elements-design.md`. One commi
 | Study world | see log | 3D islands per course, terms by date, replay, full screen | Speed on a real phone |
 | Lanterns and Tiles | see log | `islands.html`: every page but Appearance in two new looks, picked in Settings. Facts in `js/isles/pages.js` and `places`, drawing in `view-*.js`, moving around the islands in `camera.js`, saving in `app.js`. Browser checks: `tools/isles-check.js` | Finger scrolling on a real iPhone |
 | Planner day | see log | The day as pills under the hours; pull the bar to when you will start and what can move does. Rules in `js/plan.js` (tests/plan.test.js), drawing in `js/isles/view-day.js`, pulling in `pull.js`. Type things in, also classes that repeat. What you typed and didn't do goes on to the next day by itself. Slide one thing sideways to give it another time, or drop it in the trash. Classes come in from a CSV file (`js/class-file.js`) and push aside what can move. Opening the app or the Planner asks about what had its time and isn't ticked, and moves the rest on. A day runs from 3 am to 3 am (`DAY_TURNS_HOUR` in js/storage.js), so Isha stays open after midnight; Home has an arrow to yesterday for what was forgotten. Ticking a prayer asks at once what else it was (on time, jama'ah, masjid, sunnah, witr) | Only in Lanterns and Tiles: Classic's Planner doesn't show what you typed. Next term's classes |
+
+## Winter 2027: one app
+
+Design: `docs/superpowers/specs/2027-01-01-winter-planner-merge-design.md`. On the branch `winter-planner`.
+
+| Item | Date | What changed | Open |
+| --- | --- | --- | --- |
+| Planner | 2027-01-01 | The Winter 2027 Planner is the Planner page: its views, course tabs, lessons and practice exams, with this app's ticks, XP, bosses and sync. The old Planner page and its day sky are gone. Tests: `winter.test.js`, `planner-pages.test.js` | Try on a real phone |
+| Life for Mac | 2027-01-01 | Apple Calendar sync moved over from the planner's app, same calendar and keys. Tried against a stand-in calendar | First run against the real one; install |
+| Prayer times | 2027-01-01 | No masjid timetable after Dec 31, 2026, so 2027 uses calculated times | Needs the 2027 timetable |
+| Private | 2027-01-01 | Nothing pushed while the repo is public | Where the site lives once it is private |
