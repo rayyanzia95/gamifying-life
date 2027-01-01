@@ -12,7 +12,7 @@
 //
 // To retire old files from the cache after deleting/renaming something, bump CACHE_VERSION.
 
-const CACHE_VERSION = "v46";
+const CACHE_VERSION = "v47";
 const CACHE = `gamifying-life-${CACHE_VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -75,7 +75,6 @@ const LOCAL_FILES = [
   "css/details.css",
   "css/planner.css",
   "css/planner-day.css",
-  "css/planner-sky.css",
   "css/review.css",
   "css/rewards.css",
   "css/settings.css",
@@ -181,12 +180,6 @@ const LOCAL_FILES = [
   "js/export-csv.js",
   "js/class-file.js",
   "js/personal-page.js",
-  "js/planner-deadlines.js",
-  "js/planner-month.js",
-  "js/planner-page.js",
-  "js/planner-rows.js",
-  "js/planner-sky.js",
-  "js/planner-week.js",
   "js/prayer-calc.js",
   "js/prayer-times.js",
   "js/prayer-week.js",
@@ -226,6 +219,23 @@ const LOCAL_FILES = [
   "js/theme.js",
   "js/ui.js",
   "js/wheel-home.js",
+  "js/config-winter.js",
+  "js/schedule-winter.js",
+  "js/planner/app.js",
+  "js/planner/calendar-editor.js",
+  "js/planner/calendar.js",
+  "js/planner/core.js",
+  "js/planner/course-plan.js",
+  "js/planner/course-practice.js",
+  "js/planner/course-study.js",
+  "js/planner/days.js",
+  "js/planner/editor.js",
+  "js/planner/store.js",
+  "js/planner/views.js",
+  "data/courses/cmput201.js",
+  "data/courses/engl103.js",
+  "data/courses/ns.js",
+  "data/courses/stat252.js",
 ];
 
 // Best effort: if a CDN is down at install time, install still succeeds.

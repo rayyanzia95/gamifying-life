@@ -240,8 +240,11 @@ const Plan = (() => {
     if (row.bin === "remove") return { events: removeOwn(events, row.own ?? row.thing.own), words: `${row.brief} removed` };
     if (row.bin === "skip") return { events: skipOwn(events, row.own, date), words: `No ${row.brief} this ${named}` };
     if (row.bin === "out") return { events: takeOut(events, today, now, id), words: `${row.brief} is back on the list` };
+    return { events: turnOff(events, today, id), words: `${row.brief} is off ${then}` };
+  }
+  function turnOff(events, today, id) {
     const old = shiftDate(today, -CARRY_DAYS - 1);
-    return { events: withConfigEvent(events, OFF, [...offIds(events).filter(was => dateOf(was) > old), id]), words: `${row.brief} is off ${then}` };
+    return withConfigEvent(events, OFF, [...offIds(events).filter(was => dateOf(was) > old), id]);
   }
   const binWords = { remove: "Remove it", skip: "Skip it this once", off: "Not that day", out: "Back to the list" };
 
@@ -312,5 +315,5 @@ const Plan = (() => {
     return { name, on: at === null && when === today ? null : when, at: at === null ? null : minutesToHhmm(at), long: long ?? (at === null ? LONG.errand : LONG.own), ...(course ? { course } : {}), ...(days ? { days } : {}), ...(days && until ? { until } : {}) };
   }
 
-  return { DAY_END, latest, endFor, mayMove, OWN_LONG: LONG.own, roundUp, isOwn, ownOn, dayOf, brief, day, story, late, startAt, startOf, passed, catchUp, gapFor, put, move, slidTo, putBack, takeOut, bin, binWords, offIds, addOwn, editOwn, skipOwn, removeOwn, courseOf, read };
+  return { DAY_END, latest, endFor, mayMove, OWN_LONG: LONG.own, roundUp, isOwn, ownOn, dayOf, brief, day, story, late, startAt, startOf, passed, catchUp, gapFor, put, move, slidTo, putBack, takeOut, bin, binWords, turnOff, offIds, addOwn, editOwn, skipOwn, removeOwn, courseOf, read };
 })();

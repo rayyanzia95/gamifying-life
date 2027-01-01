@@ -11,10 +11,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Life">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>Gamifying Life</title>
+  <title>Planner</title>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/planner.css">
-  <link rel="stylesheet" href="css/planner-sky.css">
   <link rel="stylesheet" href="css/palettes.css">
   <link rel="stylesheet" href="css/palettes-dark.css">
   <link rel="stylesheet" href="css/appearance.css">
@@ -27,45 +26,60 @@
   <link rel="stylesheet" href="css/kashi.css">
   <script src="js/theme.js"></script>
   <script src="js/settings.js"></script>
+  <style id="calcss"></style>
 </head>
-<body class="wide">
+<body class="wide planner-page">
   <div class="corner">
     <a class="icon-button" href="settings.html" aria-label="Settings">⚙︎</a>
     <button class="icon-button" id="theme-toggle" type="button"></button>
   </div>
-  <a class="back" href="academics.html">← Academics</a>
-  <header class="pl-top">
-    <div class="pl-hrow">
+  <header class="top">
+    <div class="hrow">
       <h1>Planner</h1>
-      <div class="pl-tabs" role="tablist" aria-label="Planner views">
-        <button type="button" role="tab" data-view="day">Today</button>
-        <button type="button" role="tab" data-view="week">Week</button>
-        <button type="button" role="tab" data-view="month">Month</button>
-        <button type="button" role="tab" data-view="deadlines">Deadlines</button>
-      </div>
-      <div class="pl-exams" id="exam-strip" aria-label="Next exams"></div>
+      <span class="sync" id="calsync" hidden><i></i><span></span></span>
+      <div class="exams" id="exams" aria-label="Next exams"></div>
     </div>
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button class="tab" role="tab" data-v="today">Today</button>
+      <button class="tab" role="tab" data-v="week">Week</button>
+      <button class="tab" role="tab" data-v="month">Month</button>
+      <button class="tab" role="tab" data-v="deadlines">Deadlines</button>
+      <span class="tsep" aria-hidden="true"></span>
+      <span id="subjbtns"></span>
+    </div>
+    <div class="subtabs" id="subtabs" role="tablist" aria-label="Course sections" hidden></div>
   </header>
-  <div class="pl-nav" id="day-nav">
-    <span class="pl-ctl">
-      <button type="button" id="prev-day" aria-label="Back">←</button>
-      <button type="button" id="go-today">Today</button>
-      <button type="button" id="next-day" aria-label="Forward">→</button>
-    </span>
-    <h2 id="nav-label"></h2>
-    <span id="nav-progress" class="pl-progress"><span class="pl-sub" id="nav-done"></span><span class="pl-pbar"><i id="nav-bar"></i></span></span>
-  </div>
-  <section id="day-sky" aria-label="Your day"></section>
-  <div class="pl-tgrid" id="day-view">
-    <div id="day"></div>
-    <div class="pl-side" id="day-side"></div>
-  </div>
-  <div id="week"></div>
-  <div id="month"></div>
-  <div id="deadlines"></div>
+  <main id="view"></main>
+
+<dialog id="ed" aria-labelledby="edh"><form id="edf" novalidate>
+  <h3 id="edh">Edit</h3>
+  <label>Type<select id="f-type"><option value="task">Study or to-do (tick-off)</option><option value="fixed">Class or event</option><option value="deadline">Deadline or exam</option></select></label>
+  <label>Title<input id="f-t" maxlength="90" autocomplete="off"></label>
+  <label id="f-rep">This comes back every week. Change<select id="f-every"><option value="one">Only this one</option><option value="all">Every week</option></select></label>
+  <div class="fr"><label>For<select id="f-c"></select></label><label>Date<input type="date" id="f-date"></label></div>
+  <div class="fr" id="f-blk"><label>Start<input type="time" id="f-s"></label><label>End<input type="time" id="f-e"></label></div>
+  <div class="fr" id="f-dl"><label>Time<input id="f-time" placeholder="11:59 p.m." autocomplete="off"></label><label>Kind<select id="f-kind"><option value="quiz">Quiz</option><option value="assignment">Assignment</option><option value="exam">Exam</option><option value="lab">Lab</option><option value="task">Task</option></select></label></div>
+  <label>Notes or place<input id="f-d" maxlength="200" autocomplete="off"></label>
+  <p class="cerr" id="f-msg" aria-live="polite"></p>
+  <div class="acts"><button type="button" class="btn danger" id="f-del">Delete</button><span class="sp2"></span><button type="button" class="btn" id="f-cancel">Cancel</button><button type="submit" class="btn primary">Save</button></div>
+</form></dialog>
+<dialog id="ce" aria-labelledby="ceh"><form id="cef" novalidate>
+  <h3 id="ceh">Edit event</h3>
+  <label>Calendar<select id="c-cal"></select></label>
+  <label>Title<input id="c-t" autocomplete="off"></label>
+  <label class="ck"><input type="checkbox" id="c-all">All day</label>
+  <div class="fr"><label>Starts<input type="date" id="c-ds"></label><label>Start time<input type="time" id="c-s"></label></div>
+  <div class="fr"><label>Ends<input type="date" id="c-de"></label><label>End time<input type="time" id="c-e"></label></div>
+  <label>Place<input id="c-place" autocomplete="off"></label>
+  <label id="c-rep">This event repeats. Change<select id="c-later"><option value="one">Only this one</option><option value="later">This and all later ones</option></select></label>
+  <p class="cnote" id="c-note"></p>
+  <p class="cerr" id="c-msg" aria-live="polite"></p>
+  <div class="acts"><button type="button" class="btn danger" id="c-del">Delete</button><span class="sp2"></span><button type="button" class="btn" id="c-cancel">Cancel</button><button type="submit" class="btn primary" id="c-save">Save</button></div>
+</form></dialog>
 
   <script src="js/config.js"></script>
   <script src="js/config-academics.js"></script>
+  <script src="js/config-winter.js"></script>
   <script src="js/scoring.js"></script>
   <script src="js/score-chores.js"></script>
   <script src="js/score-health.js"></script>
@@ -88,19 +102,41 @@
   <script src="js/command-wheel.js"></script>
   <script src="js/codex.js"></script>
   <script src="js/ui.js"></script>
-  <script src="js/log-study.js"></script>
-  <script src="js/deadline-list.js"></script>
-  <script src="js/schedule.js"></script>
-  <script src="js/planner-rows.js"></script>
-  <script src="js/planner-week.js"></script>
-  <script src="js/planner-month.js"></script>
-  <script src="js/planner-deadlines.js"></script>
-  <script src="js/deadline-import.js"></script>
   <script src="js/prayer-times.js"></script>
   <script src="js/sun.js"></script>
   <script src="js/prayer-calc.js"></script>
-  <script src="js/planner-sky.js"></script>
-  <script src="js/planner-page.js"></script>
+  <script src="js/streak.js"></script>
+  <script src="js/dua.js"></script>
+  <script src="js/quran.js"></script>
+  <script src="js/log-deen.js"></script>
+  <script src="js/log-health.js"></script>
+  <script src="js/log-money.js"></script>
+  <script src="js/log-people.js"></script>
+  <script src="js/sleep-dial.js"></script>
+  <script src="js/log-chores.js"></script>
+  <script src="js/log-study.js"></script>
+  <script src="js/log-personal.js"></script>
+  <script src="js/schedule.js"></script>
+  <script src="js/schedule-winter.js"></script>
+  <script src="js/plan.js"></script>
+  <script src="js/isles/things.js"></script>
+  <script src="js/deadline-import.js"></script>
+  <script src="js/planner/core.js"></script>
+  <!-- one file per course: lessons, practice, grade weights -->
+  <script src="data/courses/stat252.js"></script>
+  <script src="data/courses/engl103.js"></script>
+  <script src="data/courses/ns.js"></script>
+  <script src="data/courses/cmput201.js"></script>
+  <script src="js/planner/store.js"></script>
+  <script src="js/planner/days.js"></script>
+  <script src="js/planner/calendar.js"></script>
+  <script src="js/planner/views.js"></script>
+  <script src="js/planner/editor.js"></script>
+  <script src="js/planner/calendar-editor.js"></script>
+  <script src="js/planner/course-plan.js"></script>
+  <script src="js/planner/course-study.js"></script>
+  <script src="js/planner/course-practice.js"></script>
+  <script src="js/planner/app.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"
     integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
   <script defer src="js/sync-merge.js"></script>
