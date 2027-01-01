@@ -137,13 +137,17 @@ const DIET = {
 // Ticking a deadline earns XP by its kind, and a late tick still counts in full.
 const ACADEMICS = {
   branch: "academics",
-  courses: [
+  // Oldest first; a term lasts until the next begins. Winter adds itself in config-winter.js. A past course keeps its id, so its XP stays.
+  terms: [{ id: "fall-2026", from: "2026-09-01", courses: [
     { id: "phys",  name: "PHYS 124",     short: "PHYS" },
     { id: "cmput", name: "CMPUT 175",    short: "CMPUT" },
     { id: "econ",  name: "ECON 101",     short: "ECON" },
     { id: "astro", name: "ASTRO 101",    short: "ASTRO" },
     { id: "study", name: "Study Skills", short: "Study Skills" },
-  ],
+  ] }],
+  others: { uni: "UAlberta", msa: "MSA", none: "Other" }, // what a deadline can be for besides a course
+  // This term's courses. A getter: it is worked out each time it is read, so it turns over by itself with the term.
+  get courses() { return termOn(typeof todayString === "function" ? todayString() : this.terms[0].from).courses; },
   blockMinutes: 30,
   blockXp: 10,
   blocksPerDay: 4,       // daily goal: 4 blocks = 2 hours = 40 XP
@@ -153,6 +157,11 @@ const ACADEMICS = {
   // Tick the exam with the boss at 0 HP for bonusXp on top of the exam's own XP.
   boss: { windowDays: 14, bonusXp: 30 },
 };
+
+// The term a date is in.
+function termOn(date) {
+  return ACADEMICS.terms.findLast(t => t.from <= date) ?? ACADEMICS.terms[0];
+}
 
 // Money: XP for logging, never for spending less. The week runs Sunday to Saturday.
 // No amounts live here: the weekly budget and savings goal are typed in on the

@@ -346,16 +346,23 @@ function homeChores(date) {
   return [...washroom, study("21:00", "21:20", "chore", "Dishes", "Once you're home")];
 }
 
+// Later terms put their days here: { from, to, day(date) → blocks } (js/schedule-winter.js). Everything below is Fall 2026.
+const TERM_DAYS = [];
+
+const inOrder = (date, blocks) => blocks
+  .map(({ idTitle, ...block }) => ({ ...block, id: blockId(date, { title: idTitle ?? block.title }) })) // idTitle: the name without its room, which can change
+  .sort((a, b) => a.from.localeCompare(b.from));
+
 // The day's blocks in time order, each with its id.
 function scheduleFor(date) {
+  const term = TERM_DAYS.find(t => isBetween(date, t));
+  if (term) return inOrder(date, term.day(date));
   let blocks = [];
   if (PLANNED_DAYS[date]) blocks = PLANNED_DAYS[date](date);
   else if (date >= SCHEDULE.templateStart && date <= SCHEDULE.templateEnd) blocks = templateDay(date);
   else if (date <= SCHEDULE.classesEnd) blocks = classesOnly(date);
   if (date >= SCHEDULE.extrasFrom && date <= SCHEDULE.templateEnd) blocks = [...blocks, ...homeChores(date)];
-  return blocks
-    .map(block => ({ ...block, id: blockId(date, block) }))
-    .sort((a, b) => a.from.localeCompare(b.from));
+  return inOrder(date, blocks);
 }
 
 // A study block's length in 30-min study blocks, at least 1: 1:30 → 3, 0:45 → 2.

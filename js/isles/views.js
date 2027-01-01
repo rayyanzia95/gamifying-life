@@ -118,7 +118,7 @@ const IslesViews = (() => {
 
   // ---- The Planner. One day is drawn by js/isles/view-day.js ----
 
-  const dueRow = (kit, thing) => `<li><button type="button" class="row due ${Isles.isFull(thing) ? "lit" : ""} ${thing.exam ? "exam" : ""}" data-land="academics" ${thingAttrs(thing)}>${kit.small("academics", level(thing), thing.icon)}<span class="what"><b>${esc(thing.name)}</b><small>${esc(ACADEMICS.courses.find(c => c.id === thing.deadline.course)?.name ?? "")}, ${esc(thing.note)}</small>${thing.deadline.note ? `<small>${esc(thing.deadline.note)}</small>` : ""}</span></button></li>`;
+  const dueRow = (kit, thing) => `<li><button type="button" class="row due ${Isles.isFull(thing) ? "lit" : ""} ${thing.exam ? "exam" : ""}" data-land="academics" ${thingAttrs(thing)}>${kit.small("academics", level(thing), thing.icon)}<span class="what"><b>${esc(thing.name)}</b><small>${[ACADEMICS.courses.find(c => c.id === thing.deadline.course)?.name ?? ACADEMICS.others[thing.deadline.course], thing.note].filter(Boolean).map(esc).join(", ")}</small>${thing.deadline.note ? `<small>${esc(thing.deadline.note)}</small>` : ""}</span></button></li>`;
   const dueDays = (kit, model, groups) => groups.map(({ date, things }) => {
     const days = daysBetween(model.today, date), name = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days > 1 && days < 7 ? dayLabel(date, { weekday: "long" }) : dayLabel(date, { month: "long", day: "numeric" });
     return `<section><h2>${name}<span>${Math.abs(days) < 7 && days >= 0 ? dayLabel(date, { month: "short", day: "numeric" }) : dayLabel(date, { weekday: "long" })}</span></h2><ul>${things.map(t => dueRow(kit, t)).join("")}</ul></section>`;
@@ -161,7 +161,7 @@ const IslesViews = (() => {
   const TABS = [["home", "Home"], ["deen", "Deen"], ["planner", "Planner"], ["health", "Health"], ["more", "More"]];
   function tabs(model) {
     const here = model.branch ? (["deen", "health"].includes(model.branch) ? model.branch : "more") : PageViews[model.tab] ? "more" : model.tab;
-    return `<nav class="pages" aria-label="Pages">${TABS.map(([id, name]) => `<a href="#${id}" ${id === here ? 'aria-current="page"' : ""}>${name}</a>`).join("")}</nav>`;
+    return `<nav class="pages" aria-label="Pages">${TABS.map(([id, name]) => `<a href="${id === "planner" ? "planner.html" : `#${id}`}" ${id === here ? 'aria-current="page"' : ""}>${name}</a>`).join("")}</nav>`;
   }
   function whenPrayer(model) {
     const { times, part, before } = Isles.dayNow(model.today, model.now), at = times[model.part];

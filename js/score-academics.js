@@ -13,15 +13,16 @@ function isDeadlineTick(event) {
   return event.activity === "deadline";
 }
 
-// { course: "phys", title: "Lab 7 report" } → "phys-lab-7-report".
+// { course: "phys", title: "Lab 7 report" } → "phys-lab-7-report". A row with an id of its own keeps it whatever it is called.
 function deadlineId(deadline) {
+  if (deadline.id) return deadline.id;
   const slug = deadline.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return `${deadline.course}-${slug}`;
 }
 
-// "phys" → "PHYS"
+// "phys" → "PHYS", for a course of any term.
 function courseShort(courseId) {
-  return ACADEMICS.courses.find(c => c.id === courseId)?.short ?? courseId;
+  return ACADEMICS.terms.flatMap(t => t.courses).find(c => c.id === courseId)?.short ?? ACADEMICS.others[courseId] ?? courseId;
 }
 
 function deadlineXp(deadline) {
@@ -125,7 +126,7 @@ function bossBonusXp(events, deadlines) {
 // { date: today, activity: "deadline-import", course, title, due, kind[, hp] }
 // and is merged on top of DEADLINES (the repo rows stay) by applyImportedDeadlines.
 
-const REPO_DEADLINE_COUNT = DEADLINES.length;
+const REPO_DEADLINES = [...DEADLINES], REPO_DEADLINE_COUNT = REPO_DEADLINES.length;
 
 // "CMPUT 201" / "cmput" / "Study Skills" → the course id, or null.
 function courseIdFromText(text) {
@@ -179,13 +180,16 @@ const isDeadlineImport = event => event.activity === DEADLINE_IMPORT.activity;
 // The imported events as DEADLINES rows.
 function importedDeadlines(events) {
   return events.filter(isDeadlineImport).map(e => ({
-    date: e.due, time: DEADLINE_IMPORT.time, course: e.course, kind: e.kind, title: e.title,
-    ...(e.hp ? { hp: e.hp } : {}), imported: e.id,
+    date: e.due, time: e.time ?? DEADLINE_IMPORT.time, course: e.course, kind: e.kind, title: e.title,
+    ...(e.hp ? { hp: e.hp } : {}), ...(e.note ? { note: e.note } : {}), ...(e.key ? { id: e.key } : {}), imported: e.id,
   }));
 }
 
 // DEADLINES is one shared array the readers all use, so this is the one place it changes:
-// the repo rows stay, the imported ones are swapped for the current events'.
+// the repo rows with what you changed about them, then the ones you added.
+// What you changed is the synced config "deadlineEdits" = { deadlineId: { date?, time?, title?, kind?, course?, note?, hp? } | { off: true } }.
 function applyImportedDeadlines(events) {
-  DEADLINES.splice(REPO_DEADLINE_COUNT, DEADLINES.length, ...importedDeadlines(events));
+  const edits = events.find(e => e.activity === "config" && e.key === "deadlineEdits")?.value ?? {};
+  const repo = REPO_DEADLINES.map(d => { const id = deadlineId(d), edit = edits[id]; return edit ? { ...d, ...edit, id } : d; }).filter(d => !d.off);
+  DEADLINES.splice(0, DEADLINES.length, ...repo, ...importedDeadlines(events));
 }

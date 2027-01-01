@@ -76,7 +76,7 @@ const DetailViews = (() => {
   function due(kit, model, help) {
     const { days, next, more } = Details.due(model.events, model.today), name = date => { const n = daysBetween(model.today, date); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : dayLabel(date, { weekday: "long" }); };
     const week = days.map(({ date, things }) => `<h3>${name(date)}<span>${dayLabel(date, { month: "short", day: "numeric" })}</span></h3><ul>${things.map(t => help.dueRow(kit, t)).join("")}</ul>`).join("");
-    return section("Due this week", `${week || say("Nothing to hand in this week.")}${say(next.length ? `Next week: ${esc(next.join(", "))}${more ? ` and ${more} more` : ""}.` : "")}${quiets('<a class="quiet" href="#planner">Open the Planner</a>')}`, "due-week");
+    return section("Due this week", `${week || say("Nothing to hand in this week.")}${say(next.length ? `Next week: ${esc(next.join(", "))}${more ? ` and ${more} more` : ""}.` : "")}${quiets('<a class="quiet" href="planner.html">Open the Planner</a>')}`, "due-week");
   }
   const spines = ({ studied, need }) => `<svg class="spines" viewBox="0 0 ${need * 9} 26" style="width: ${need * 9}px" aria-hidden="true">${Array.from({ length: need }, (_, i) => { const tall = 20 + i * 7 % 5; return `<rect class="${i < studied ? "read" : ""}" x="${i * 9 + 0.75}" y="${25 - tall}" width="6.5" height="${tall}" rx="1"/>`; }).join("")}</svg>`;
   function exams(kit, model, help) {

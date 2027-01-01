@@ -65,7 +65,7 @@ function hearDeen(text, { events, today }) {
 // Minutes said, in 30-minute blocks, rounded like a Planner block (at least one).
 function hearStudy(text, { today }) {
   const names = { phys: /\bphys(ics)?\b/, cmput: /\b(cmput|comp(uting)?( sci\w*)?|coding|programming)\b/, econ: /\becon(omics)?\b/, astro: /\bastro(nomy)?\b/, study: /\bstudy skills\b/ };
-  const course = ACADEMICS.courses.find(c => (names[c.id] ?? new RegExp(`\\b${c.short.toLowerCase()}\\b`)).test(text));
+  const course = ACADEMICS.courses.find(c => (names[c.id] ?? names[c.icon] ?? new RegExp(`\\b${c.short.toLowerCase()}\\b`)).test(text));
   if (!course) return /\bstud(y|ied|ying)\b/.test(text) ? cannot("Which course?") : null;
   const said = text.replace(/\b\d{3}\b/, ""), number = sayNumber(said); // "phys 124" is a name, not a number of minutes
   const minutes = /\bh(ou)?rs?\b|\dh\b/.test(said) ? (number ?? 1) * 60 : /block/.test(said) ? (number ?? 1) * ACADEMICS.blockMinutes : /\d/.test(said) ? number : ACADEMICS.blockMinutes;

@@ -3,6 +3,10 @@
 
 let importDraft = "";
 
+function el(tag, className = "", text = "") {
+  return Object.assign(document.createElement(tag), { className, textContent: text });
+}
+
 function importPreview(text) {
   const { rows, errors, skipped } = parseDeadlineLines(text, DEADLINES);
   const box = el("div", "import-preview");

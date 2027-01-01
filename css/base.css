@@ -889,6 +889,11 @@ label.done {
 .course-econ  { --course: var(--econ); }
 .course-astro { --course: var(--astro); }
 .course-study { --course: var(--skills); }
+.course-stat252  { --course: var(--phys); }   /* Winter 2027 takes over Fall's colours */
+.course-cmput201 { --course: var(--cmput); }
+.course-engl103  { --course: var(--money); }
+.course-ns       { --course: var(--astro); }
+.course-uni      { --course: var(--skills); }
 .course-none  { --course: var(--muted); }
 
 .week-grid {

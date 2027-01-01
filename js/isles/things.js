@@ -17,7 +17,6 @@ const Isles = {};
   const PART_SIZE = 4;       // things beside the prayer in one part of the day
   const PEOPLE_SHOWN = 6, DAYS_AHEAD = 21;
   const MEAL_SHINE = { healthy: 1, okay: 0.7, junk: 0.42 }; // a junk meal still lights, only softer
-  const COURSE_ICONS = ["phys", "cmput", "econ", "astro", "study"];
   const NO_TIME = 2 * MINUTES_PER_DAY; // "Sun night", "Time TBC": after everything with a time
 
   const isFull = thing => thing.done >= thing.of;
@@ -27,7 +26,8 @@ const Isles = {};
   const curly = text => text.replace(/'/g, "’");
   const prayerTimes = date => FARDS.map(p => prayerOpensAt(p.id, date)); // minutes after midnight
   const upDown = (branch, add, take, words = ["One more", "One less"]) => [{ id: "up", name: words[0], icon: "plus", branch, step: add }, { id: "down", name: words[1], icon: "minus", branch, step: take }];
-  const courseIcon = id => (COURSE_ICONS.includes(id) ? id : "study");
+  const COURSE_ICONS = ["phys", "cmput", "econ", "astro", "study"];
+  const courseIcon = id => (COURSE_ICONS.includes(id) ? id : ACADEMICS.courses.find(c => c.id === id)?.icon ?? "study"); // a new course may borrow one
 
   // ---- Deen ----
 
@@ -234,13 +234,14 @@ const Isles = {};
     const today = todayString(), ticked = plannedTicks(events), dues = deadlinesBetween(date, shiftDate(date, 1)), exams = new Set(dues.filter(d => d.kind === "exam").map(d => d.course));
     const late = daysBetween(date, today), canPray = late >= 0 && late <= BACKFILL.maxDaysBack;
     const prayers = FARDS.map((p, i) => { const thing = prayerThing(events, p, date, now); return { at: prayerOpensAt(p.id, date), kind: "prayer", part: i, name: p.name, note: thing.closed ? "" : thing.note, thing: { ...thing, closed: thing.closed || !canPray } }; });
-    const off = new Set(Plan.offIds(events)), blocks = scheduleFor(date).filter(b => !off.has(b.id) && !["break", "flex"].includes(b.kind) && !(b.kind === "exam" && exams.has(b.course))).map(b => {
+    const typed = Plan.ownOn(events, date), twice = b => b.kind === "class" && typed.some(o => o.attend && courseIdFromText(o.event.name) === b.course && o.block.from < b.to && o.block.to > b.from); // a class that also came from a file
+    const off = new Set(Plan.offIds(events)), blocks = scheduleFor(date).filter(b => !off.has(b.id) && !twice(b) && !["break", "flex"].includes(b.kind) && !(b.kind === "exam" && exams.has(b.course))).map(b => {
       const [, name, place, rest] = /^(.*?) \((.*?)\)(.*)$/.exec(b.title) ?? [null, b.title, "", ""], tickable = b.kind === "study" || b.kind === "chore" || b.kind === "msa", done = ticked.has(b.id);
       const branch = b.kind === "chore" ? "chores" : b.course === "msa" ? "deen" : "academics";
-      return { at: toMinutes(b.from), to: toMinutes(b.to), kind: b.kind, name: curly(name), note: curly([place + (rest ?? ""), b.note].filter(Boolean).join(", ")), branch, block: tickable ? b : null,
+      return { at: toMinutes(b.from), to: toMinutes(b.to), kind: b.kind, name: curly(name), note: curly([place + (rest ?? ""), b.note].filter(Boolean).join(", ")), branch, src: b, block: tickable ? b : null,
         thing: tickable ? { id: b.id, branch, name: curly(name), icon: b.kind === "chore" ? "dishes" : b.kind === "msa" ? "friend" : courseIcon(b.course), of: 1, done: done ? 1 : 0, note: "", closed: late < 0, step: list => logToggleBlock(list, date, b) } : null };
     });
-    const own = Plan.ownOn(events, date).map(({ event, block, branch, attend, from }) => ({ at: toMinutes(block.from), to: toMinutes(block.to), kind: Plan.mayMove(event) ? "own-moves" : "own", own: event.id, file: event.file, repeats: Boolean(event.days?.length), from, name: event.name, note: from ? `from ${dayLabel(from, { weekday: "long" })}` : event.place ?? "", branch, block, // typed into the Planner (js/plan.js)
+    const own = typed.map(({ event, block, branch, attend, from }) => ({ at: toMinutes(block.from), to: toMinutes(block.to), kind: Plan.mayMove(event) ? "own-moves" : "own", own: event.id, file: event.file, repeats: Boolean(event.days?.length), from, name: event.name, note: from ? `from ${dayLabel(from, { weekday: "long" })}` : event.place ?? "", branch, block, // typed into the Planner (js/plan.js)
       thing: attend ? null : { id: block.id, branch, name: event.name, icon: event.course ? courseIcon(event.course) : "journal", of: 1, done: ticked.has(block.id) ? 1 : 0, note: "", closed: late < 0, step: list => logToggleBlock(list, date, block) } }));
     const sitting = d => (d.kind === "exam" ? scheduleFor(date).find(b => b.kind === "exam" && b.course === d.course) : null); // the timetable knows when an exam really starts and ends
     const due = dues.map(d => { const thing = dueThing(d, tickedDeadlines(events)), block = sitting(d); return { at: block ? toMinutes(block.from) : timeOf(d.time), to: block ? toMinutes(block.to) : undefined, kind: d.kind === "exam" ? "exam" : "due", name: `${courseShort(d.course)} ${thing.name}`, note: d.kind === "exam" ? d.note ?? "Exam" : timeOf(d.time) < NO_TIME ? "due" : `due ${thing.note}`, thing }; });
@@ -250,7 +251,7 @@ const Isles = {};
   // Deadlines still open from before, then the next three weeks, grouped by day.
   function comingUp(events, today, days = DAYS_AHEAD) {
     const ticked = tickedDeadlines(events), group = list => [...new Set(list.map(d => d.date))].map(date => ({ date, things: list.filter(d => d.date === date).sort((a, b) => timeOf(a.time) - timeOf(b.time)).map(d => dueThing(d, ticked)) }));
-    return { open: group(deadlinesBetween("", today).filter(d => !ticked.has(deadlineId(d)))), next: group(deadlinesBetween(today, shiftDate(today, days))) };
+    return { open: group(deadlinesBetween(termOn(today).from, today).filter(d => !ticked.has(deadlineId(d)))), next: group(deadlinesBetween(today, shiftDate(today, days))) };
   }
 
   // ---- Levels ----
