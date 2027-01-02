@@ -1,6 +1,6 @@
 // One day of the Planner: the hours across the top with the prayers hung from them, and everything else as a pill as long as it lasts,
 // stepping down like stairs with its name beside it. On a phone today shows only what is left of it, so the hours fill the width and nothing
-// has to be swiped; a wide screen, and any other day, shows the whole day. The bar stands at now and can be pulled on, and one pill can be slid to another time (js/isles/pull.js).
+// has to be swiped; a wide screen, and any other day, shows the whole day. The bar stands at now and can be pulled on, and one pill can be slid to another time (js/isles/pull.js). kit.tint(row): a class for the pill's colour, if the page has its own (js/planner/day-bar.js).
 // While something slides, model.frame = { from, to } keeps the hours where they are. Pure: a function of the model. It needs model.plan (js/plan.js) and model.space: { room, em, measure(text, weight, size) }, what the screen has.
 const DayView = (() => {
   const { icon, esc } = IslesDraw, ROW = 46, LAMP = 62, WIDE = 700, STEPS = 5, LONGEST = 190, SHOWN = 4; // px at the usual text size; SHOWN: loose things before "more"
@@ -31,7 +31,7 @@ const DayView = (() => {
       const [side, taken] = sides.find(([, t]) => free(last, t)), full = lit(r);
       (used[last] ??= []).push(taken);
       const does = !r.thing || r.thing.closed ? `data-about="${esc(r.id)}"` : `data-log="${esc(r.id)}" ${r.thing.sheet ? 'aria-haspopup="dialog"' : `aria-pressed="${full}"`}`;
-      return `<button type="button" class="pill ${side} ${full ? "lit" : ""} ${r.thing ? "" : "set"} ${live && r.to <= now ? "past" : ""} ${r.kind === "exam" ? "exam" : ""} ${r.slides || r.bin ? "slides" : ""}" ${r.bin ? 'aria-keyshortcuts="Delete"' : ""} data-land="${r.branch ?? "academics"}" data-id="${esc(r.id)}" ${does} aria-label="${esc([r.name, times(r), r.note].filter(Boolean).join(", "))}" style="top: ${px(last * row)}px; left: ${px(taken[0])}px; width: ${px(w + words)}px; --w: ${px(w)}px; --words: ${px(words - gap)}px"><span class="length">${full ? icon("check", 18) : ""}</span><span class="what"><b>${esc(r.brief)}</b><small>${times(r)}</small></span></button>`;
+      return `<button type="button" class="pill ${kit.tint?.(r) ?? ""} ${side} ${full ? "lit" : ""} ${r.thing ? "" : "set"} ${live && r.to <= now ? "past" : ""} ${r.kind === "exam" ? "exam" : ""} ${r.slides || r.bin ? "slides" : ""}" ${r.bin ? 'aria-keyshortcuts="Delete"' : ""} data-land="${r.branch ?? "academics"}" data-id="${esc(r.id)}" ${does} aria-label="${esc([r.name, times(r), r.note].filter(Boolean).join(", "))}" style="top: ${px(last * row)}px; left: ${px(taken[0])}px; width: ${px(w + words)}px; --w: ${px(w)}px; --words: ${px(words - gap)}px"><span class="length">${full ? icon("check", 18) : ""}</span><span class="what"><b>${esc(r.brief)}</b><small>${times(r)}</small></span></button>`;
     });
     // Prayers can stand so close, on a small phone or a long summer day, that their names would touch: the next one then hangs its name lower.
     const lamps = prayers.filter(p => p.at >= from), low = [], reach = [-99, -99, -99];
@@ -81,5 +81,5 @@ const DayView = (() => {
     return `<div class="day ${whole ? "whole-day" : ""}">${live ? `<div class="up-next"><p>${nextUp(model)}</p>${button}</div>` : ""}${band(kit, model).html}${canPull(model) ? `<p class="story" aria-live="polite">${esc(story)}</p>` : ""}${gone.length ? `<button type="button" class="quiet earlier" data-earlier aria-expanded="${Boolean(earlier)}">Earlier today: ${esc(gone.map(r => r.brief).join(", "))}</button>${earlier ? `<ul class="before">${gone.map(before).join("")}</ul>` : ""}` : ""}${under}<div class="bin" aria-hidden="true">${icon("trash", 24)}<span></span></div></div>`;
   }
 
-  return { day, band, barAt, barWords, nextUp, isAhead, clock };
+  return { day, band, barAt, barWords, nextUp, isAhead, isWhole, howTo, clock };
 })();

@@ -1,0 +1,40 @@
+/* The day by the hour on top of Today (js/planner/day-bar.js). css/planner-day.css places the hours, the pills, the arrow and the trash for every look;
+   this gives them the Planner's plain colours, and styles what stands around them. Loaded after planner-day.css, before the page is drawn. */
+:is(html,html[data-palette]) .planner-page .daybar.card{margin-bottom:18px;overflow:visible}
+.daybar .day{--ink:var(--fg);--gold:var(--accent);--page-soft:var(--muted);--page-ink:var(--fg);--behind-day:var(--surface);--cord:var(--line2);max-width:none;padding-bottom:0}
+.daybar button{font-family:inherit;color:inherit}
+.daybar :is(.pill,.lamps button){padding:0;border:0;background:none;cursor:pointer}
+.daybar .up-next{min-height:0;padding:12px 20px 2px}.daybar .up-next p{margin:0;font-size:15px;color:var(--muted)}.daybar .up-next b{display:inline;color:var(--fg)}.daybar .up-next b::after{content:" "}
+.daybar .up-next .btn{flex:none}
+.daybar .icon{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.daybar .band{border-radius:var(--r)}
+.daybar .pill .what{display:block}.daybar .pill .what b{display:block;font-size:.9375rem;line-height:1.2}.daybar .pill .what small{display:block;font-size:.8125rem;color:var(--muted)}
+.daybar .length{color:var(--surface);border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 22%,var(--surface));border-radius:8px;height:1.75rem}
+.daybar .lit .length{background:var(--c)}.daybar .set .length{border-color:transparent;background:color-mix(in srgb,var(--c) 45%,var(--surface))}.daybar .pill.exam .length{border-color:var(--due-fg);background:var(--due-bg)}
+.daybar .pill.held .length{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
+.daybar .lamps button>span:last-child{font-size:.8125rem;color:var(--muted)}
+.daybar .lamps button{align-content:start;gap:5px;min-height:48px;padding-top:10px}.daybar .lamps button:disabled{cursor:default;opacity:1}
+.daybar .lamp{width:14px;height:14px;border:1.5px solid var(--deen);border-radius:50%;background:var(--surface)}.daybar .lamp.on{background:var(--deen)}.daybar .lamps button:disabled .lamp{border-color:var(--muted)}
+.daybar .grip :is(i,b){color:var(--accent-fg)}
+.daybar .story{margin:2px 20px 0;font-size:14px;color:var(--muted)}.daybar .story:not(:empty){min-height:1.4em}
+.passed{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:10px 20px 2px;padding:8px 12px;font-size:14px;border-radius:var(--r-sm);background:var(--sunk)}.passed>div{display:flex;flex-wrap:wrap;gap:6px}
+.daybar .bin{bottom:0;padding-bottom:env(safe-area-inset-bottom);font-size:1rem}
+body:has(.daybar .sliding) #ql-toast{visibility:hidden} /* it would lie over the trash */
+/* typing something in */
+.quick{display:flex;flex-wrap:wrap;gap:8px;padding:10px 20px 14px}
+.quick input{flex:1 1 200px;min-width:0;min-height:36px;padding:6px 10px;font:15px var(--body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-sm);box-sizing:border-box}
+.quick input::placeholder{color:var(--muted);opacity:1}
+/* not placed yet, and prayers during a class */
+.row.loose .lacts .btn{min-height:32px;padding-block:5px;box-sizing:border-box;white-space:nowrap}.row.loose .lacts{display:flex;align-items:center;gap:4px}
+.planner-page .row.loose{display:flex;flex-wrap:wrap;gap:6px 12px}.row.loose>div{flex:1 1 130px;min-width:0}.row.loose .tt{overflow-wrap:break-word}.row.loose>:is(input,.sp){flex:none;width:18px}.row.loose .lacts{margin-left:auto}
+.moreloose{display:block;margin:0 14px 12px}
+.clash{color:var(--fg)}
+/* the question dialog */
+#ask{max-height:min(88vh,720px)}
+.askrows{display:grid;gap:2px;margin:0;padding:0;border:0;min-width:0}.askrows legend{padding:0;font-size:12.5px;font-weight:600;color:var(--muted)}
+#ask label.ck{display:flex;align-items:flex-start;gap:10px;padding:8px 0;cursor:pointer;color:var(--fg);font-size:15px}#ask label.ck input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent)}#ask .ck :is(b,small){display:block}#ask .ck small{font-size:13px;font-weight:400;color:var(--muted)}
+@media (max-width:640px){
+  .daybar .bin{bottom:calc(52px + env(safe-area-inset-bottom))}
+  .quick input,.quick .btn{min-height:44px}.quick input{flex-basis:100%;font-size:16px}.quick .btn.primary{flex:1}
+  .row.loose .lacts .btn,.passed .btn,.daybar .up-next .btn,.moreloose{min-height:40px}
+}

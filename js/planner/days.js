@@ -24,10 +24,11 @@ function build() {
 }
 
 const KIND = { class: "fixed", exam: "exam" };
+// What a row is for: a course, chores, Deen, or nothing in particular.
+const rowCat = r => (r.kind === "prayer" ? "deen" : r.thing?.deadline?.course ?? r.src?.course ?? r.block?.course ?? (r.own && !r.thing ? courseIdFromText(r.name) : null) ?? (r.branch === "chores" ? "chore" : "none"));
 function toRow(r, date) {
-  const { thing, block, src } = r, pray = r.kind === "prayer", deadline = thing?.deadline, attend = r.own && !thing;
-  const id = !thing ? null : pray ? `pray.${date}.${thing.id}` : thing.id;
-  const c = pray ? "deen" : deadline?.course ?? src?.course ?? block?.course ?? (attend ? courseIdFromText(r.name) : null) ?? (r.branch === "chores" ? "chore" : "none");
+  const { thing, src } = r, pray = r.kind === "prayer", deadline = thing?.deadline, attend = r.own && !thing, c = rowCat(r);
+  const id = !thing || (!thing.step && !thing.closed) ? null : pray ? `pray.${date}.${thing.id}` : thing.id; // no step: someone to call, which the People page asks more about
   if (thing && !thing.closed) STEPS[id] = thing.step;
   if (thing && Isles.isFull(thing)) done[id] = true;
   const x = { id, type: "block", k: attend || (r.own && EV.find(e => e.id === r.own)?.stays) ? "fixed" : KIND[r.kind] ?? "task", c, t: r.name, d: r.note || "", date, s: r.at ?? null, e: pray ? null : r.to ?? null, pray, closed: Boolean(thing?.closed), own: r.own, repeats: r.repeats, src: src?.id };
@@ -46,9 +47,23 @@ function dayOf(ds) {
   const b = [...prayers, ...shown].sort((p, q) => p.at - q.at).map(r => toRow(r, ds));
   return { f: plan?.focus || inBreak(ds)?.name || "", src: plan ? "Detailed plan" : isWinterClassDay(ds) && WINTER.week[dow(ds)] ? "Weekly template" : "", b };
 }
-// What has no time: what you added without one, and study from the last days that is still open.
+// Today's loose things, the most pressing first: what you added without a time, study from the last days that is still open, what is due soon, chores, people.
+// loose: the id Fit it in takes     long: minutes     waits: found no room, so it can wait until tomorrow     page: where it is logged, when a tick says too little
+function notPlaced() {
+  return Plan.day(EV, TODAY, nowMinutes()).loose.map(t => ({ ...toRow({ thing: t, name: t.name, note: t.note, own: t.own, branch: t.branch, kind: "loose" }, TODAY), loose: t.id, long: t.long, waits: Boolean(t.waits), page: t.person ? "people.html" : null }));
+}
+// Prayers that open during something you can't step out of (a class, an exam, an appointment), or just before it.
+const CLASH_SOON = 20;
+function clashes(ds) {
+  const { prayers, shown } = Plan.day(EV, ds, nowMinutes()), sits = shown.filter(r => ["class", "exam"].includes(r.kind) || (r.own && !Plan.mayMove(EV.find(e => e.id === r.own))));
+  return prayers.flatMap(p => {
+    const r = sits.find(r => p.at > r.at - CLASH_SOON && p.at < r.to);
+    if (!r) return [];
+    return [p.at < r.at ? `${p.name} opens ${r.at - p.at} min before ${r.brief}.` : `${p.name} opens at ${hm(p.at)}, during ${r.brief}.${r.open ? "" : ` You’re out at ${hm(r.to)}.`}`];
+  });
+}
+// What you added without a time for another day.
 function anytime(ds) {
-  if (ds === TODAY) return Plan.day(EV, ds, nowMinutes()).loose.filter(t => t.own || /^b\./.test(t.id)).map(t => toRow({ thing: t, name: t.name, note: t.note, own: t.own, branch: t.branch, kind: "loose" }, ds));
   return EV.filter(e => Plan.isOwn(e) && !e.at && e.on === ds).map(e => toRow({ name: e.name, own: e.id, kind: "loose", thing: { id: `own.any.${e.id}`, of: 1, done: 0, closed: true } }, ds));
 }
 

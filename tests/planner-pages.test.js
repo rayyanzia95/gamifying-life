@@ -12,7 +12,7 @@ function planner(events = [], today = "2027-01-06", now = 600) {
     localStorage: { getItem: k => disk[k] ?? null, setItem: (k, v) => { disk[k] = String(v); }, removeItem: k => { delete disk[k]; } } };
   vm.createContext(ctx);
   vm.runInContext(files.map(load).join("\n").replace("let TODAY = todayString();", "function todayString() { return TODAY_IS; }\nfunction nowMinutes() { return NOW_IS; }\nlet TODAY = todayString();") +
-    "\nfunction render() { build(); }\nbuild();\nthis.api = { LS, save, day, anytime, toggle, saveDeadline, removeDeadline, saveBlock, removeBlock, calendarItems, xpByBranch, loadEvents, saveEvents, build, Plan, find: id => ALL[id], isDone: id => Boolean(done[id]), deadlines: () => DL, commit: f => { saveEvents(f(loadEvents())); build(); } };", ctx);
+    "\nfunction render() { build(); }\nbuild();\nthis.api = { LS, save, day, anytime, toggle, saveDeadline, removeDeadline, saveBlock, removeBlock, clashes, notPlaced, calendarItems, xpByBranch, loadEvents, saveEvents, build, Plan, find: id => ALL[id], isDone: id => Boolean(done[id]), deadlines: () => DL, commit: f => { saveEvents(f(loadEvents())); build(); } };", ctx);
   return ctx.api;
 }
 const block = (A, date, name) => A.day(date).b.find(x => x.t.includes(name));
@@ -67,13 +67,14 @@ ok("a weekly thing can be changed or taken off once, or every week", () => {
   A.commit(list => A.removeBlock(list, block(A, "2027-01-13", "Gym"), true));
   assert.ok(!block(A, "2027-01-18", "Gym"));
 });
-ok("something with no time waits under Any time", () => {
+ok("something with no time waits until it is ticked", () => {
   const A = planner();
   A.commit(list => A.saveBlock(list, null, { type: "task", date: "2027-01-06", at: null, long: 30, c: "none", t: "Buy binder", d: "" }));
-  const [x] = A.anytime("2027-01-06");
-  assert.strictEqual(x.t, "Buy binder");
+  const binder = () => A.notPlaced().find(x => x.t === "Buy binder"), x = binder();
   A.toggle(x.id);
-  assert.strictEqual(A.anytime("2027-01-06").length, 0);
+  assert.ok(!binder());
+  A.commit(list => A.saveBlock(list, null, { type: "task", date: "2027-01-08", at: null, long: 30, c: "none", t: "Return books", d: "" }));
+  assert.deepStrictEqual(plain(A.anytime("2027-01-08").map(x => x.t)), ["Return books"]);
 });
 ok("an added exam is a boss, and two quizzes with one name are two", () => {
   const A = planner(), quiz = { date: "2027-01-20", time: "Any time", c: "stat252", kind: "quiz", t: "Quiz", note: "" };
@@ -129,4 +130,25 @@ ok("in January Fall's deadlines aren't listed, but its days can still be opened"
   const A = planner();
   assert.ok(A.deadlines().every(x => x.date >= "2027-01-01"));
   assert.ok(A.day("2026-12-22").b.some(x => /PHYS/.test(x.t)));
+});
+ok("a prayer that opens during a class, or just before one, gets a line; study doesn't count", () => {
+  const A = planner(), said = plain(A.clashes("2027-01-06"));
+  assert.strictEqual(said.length, 1);
+  assert.match(said[0], /^Dhuhr opens (at 1:\d\d|\d+ min before)/);
+  A.commit(list => A.saveBlock(list, null, { ...study, at: "15:45", long: 120 }));
+  assert.strictEqual(A.clashes("2027-01-06").length, 1);
+  assert.deepStrictEqual(plain(A.clashes("2027-01-09")), [], "Saturday has no classes");
+});
+ok("Not placed yet holds what has no time: yours first, each with its length", () => {
+  const A = planner([], "2027-01-06");
+  A.commit(list => A.saveBlock(list, null, { type: "task", date: "2027-01-06", at: null, long: 30, c: "none", t: "Buy binder", d: "" }));
+  const [first, ...rest] = plain(A.notPlaced());
+  assert.deepStrictEqual([first.t, first.long], ["Buy binder", 30]);
+  assert.ok(rest.every(x => x.long > 0));
+});
+ok("someone to call can't be ticked here, because the app asks how you spoke", () => {
+  const A = planner([{ id: "p1", date: "2026-10-01", activity: "person", name: "Zain", group: "lahore", rhythm: "weekly" }]), zain = A.notPlaced().find(x => x.t === "Zain");
+  assert.ok(zain, "a person who is due is on the list");
+  assert.strictEqual(zain.id, null);
+  assert.strictEqual(zain.page, "people.html");
 });

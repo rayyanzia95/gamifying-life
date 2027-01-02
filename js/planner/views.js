@@ -45,22 +45,26 @@ const listOr = (items, fn, empty = "Nothing due.") => items.length ? items.map(f
 
 /* ---------- Today ---------- */
 function renderToday() {
-  const d = day(sel), dues = DL_BY[sel] || [], loose = anytime(sel), xp = sel === TODAY ? BRANCHES.reduce((sum, b) => { const { core, extra } = todayXp(EV, b.id); return sum + core + extra; }, 0) : 0;
+  const d = day(sel), dues = DL_BY[sel] || [], isToday = sel === TODAY, loose = isToday ? [] : anytime(sel), notes = clashes(sel), xp = sel === TODAY ? BRANCHES.reduce((sum, b) => { const { core, extra } = todayXp(EV, b.id); return sum + core + extra; }, 0) : 0;
   const p = prog([...d.b.filter(x => x.id).map(x => x.id), ...dues.map(x => x.id)]);
   const upcoming = DL.filter(x => x.date > sel && x.date <= add(sel, 7));
   const overdue = DL.filter(x => x.date < TODAY && !done[x.id]);
-  V.innerHTML = `<div class="nav">${stepCtl("step", "Previous day", "Today", "Next day", 1)}<h2>${esc(fmtD(sel, { weekday: "long", month: "long", day: "numeric" }))}</h2>
-    <span class="sub">${p.c} of ${p.t} done${xp ? ` · ${xp} XP` : ""}</span><span class="pbar"><i style="width:${p.p}%"></i></span>${sel === TODAY && onIslands() ? '<a class="btn" href="islands.html#planner">Running late?</a>' : ""}<button class="btn primary addbtn" data-add="task">+ Add</button></div>
+  keepDraft(() => { V.innerHTML = `<div class="nav">${stepCtl("step", "Previous day", "Today", "Next day", 1)}<h2>${esc(fmtD(sel, { weekday: "long", month: "long", day: "numeric" }))}</h2>
+    <span class="sub">${p.c} of ${p.t} done${xp ? ` · ${xp} XP` : ""}</span><span class="pbar"><i style="width:${p.p}%"></i></span><button class="btn primary addbtn" data-add="task">+ Add</button></div>
+  ${hasBar(sel) ? `<section class="card daybar" aria-label="Your day by the hour"><div id="daybar"></div>${quickBox()}</section>` : ""}
   <div class="tgrid">
     <section class="card"><h3>Schedule<span>${d.src}</span></h3>${d.f ? `<div class="focus">${esc(d.f)}</div>` : ""}
+      ${notes.length ? `<div class="focus clash">${notes.map(n => `<div>${esc(n)}</div>`).join("")}</div>` : ""}
       ${listOr(d.b, blkRow, "Nothing scheduled.")}</section>
     <div style="display:grid;gap:18px">
+      ${isToday ? looseCard() : ""}
       ${loose.length ? card("Any time", loose.length, loose.map(blkRow).join("")) : ""}
       ${card("Due this day", dues.length, listOr(dues, x => dlRow(x, false)))}
       ${overdue.length && sel === TODAY ? card("Still open from earlier", overdue.length, overdue.map(x => dlRow(x, true)).join("")) : ""}
       ${card("Next 7 days", upcoming.length, listOr(upcoming, x => dlRow(x, true)))}
     </div>
-  </div>`;
+  </div>${isToday && onIslands() ? '<p class="foot"><a href="islands.html#planner">See today in Lanterns or Tiles</a></p>' : ""}`; });
+  drawBar(); // day-bar.js
 }
 
 /* Side-by-side columns for blocks that overlap: block -> { col, cols }. Takes [{ s, e }] in start order. */

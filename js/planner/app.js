@@ -45,6 +45,7 @@ function markNow() {
 /* ---------- render + routing ---------- */
 // Also what sync.js calls when the other device changed something.
 function render() {
+  if (dayPull.held) return; // nothing is drawn again under a finger; letting go does (day-bar.js)
   build();
   document.querySelectorAll(".tabs .tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.v === view)));
   renderSubtabs(); renderExams();
@@ -69,6 +70,7 @@ function onClick(e) {
   if (d.edit) return openEd(d.edit);
   if (d.add) return openEd(null, d.add);
   if (d.go) { sel = d.go; month = sel.slice(0, 7); return setView("today"); }
+  if (t.matches(".band button")) return tapBar(t, !!t.closest(".lamps"));
   if (d.id) return toggle(d.id);
   if (d.step != null) { sel = d.step === "0" ? TODAY : add(sel, +d.step); return render(); }
   if (d.wstep != null) { sel = d.wstep === "0" ? TODAY : add(sel, +d.wstep); return render(); }
