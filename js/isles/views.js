@@ -134,14 +134,19 @@ const IslesViews = (() => {
     const list = Isles.comingUp(model.events, days[0], 7).next.filter(g => g.things.some(t => due.includes(t.deadline)));
     return `<ol class="garland">${days.map(d => { const rows = Isles.dayRows(model.events, d, model.now), done = rows.filter(r => r.thing && Isles.isFull(r.thing)).length; return `<li><button type="button" data-day="${d}" ${d === model.today ? 'aria-current="date"' : ""} aria-label="${dayLabel(d, { weekday: "long", month: "long", day: "numeric" })}, ${done} done"><b>${dayLabel(d, { weekday: "narrow" })}</b><small>${Number(d.slice(8))}</small><span class="hangs">${rows.map(bead).join("")}</span></button></li>`; }).join("")}</ol>${due.length ? `<h2 class="part">To hand in that week</h2>${dueDays(kit, model, list)}` : ""}`;
   }
+  // The way to what only planner.html has: a page per course, the month and editing deadlines.
+  function courses() {
+    const link = (to, name, line) => `<li><a href="planner.html#${to}"><b>${name}</b><small>${line}</small></a></li>`;
+    return `<ul class="links">${WINTER.courses.map(c => link(`${c.id}.plan`, esc(c.name), esc(c.full))).join("")}</ul><h2 class="part">The whole term</h2><ul class="links">${link("month", "Month", "Every day at a glance")}${link("deadlines", "Deadlines", "Add one, or change a date")}</ul>`;
+  }
   function planner(kit, model) {
     const rows = model.plan ? [...model.plan.prayers, ...model.plan.rows, ...model.plan.due].filter(r => r.thing) : [], done = rows.filter(r => Isles.isFull(r.thing)).length, week = weekDays(model.dayAt), long = { month: "long", day: "numeric" };
     const [title, line] = model.view === "day" ? [model.dayAt === model.today ? "Today" : dayLabel(model.dayAt, { weekday: "long" }), `${dayLabel(model.dayAt, model.dayAt === model.today ? { weekday: "long", ...long } : long)}, ${done} of ${rows.length} done`]
-      : model.view === "week" ? [week.includes(model.today) ? "This week" : "Week", `${dayLabel(week[0], long)} to ${dayLabel(week[6], long)}`] : ["Coming up", "The next three weeks"];
+      : model.view === "week" ? [week.includes(model.today) ? "This week" : "Week", `${dayLabel(week[0], long)} to ${dayLabel(week[6], long)}`] : model.view === "courses" ? ["Courses", WINTER.name] : ["Coming up", "The next three weeks"];
     const by = model.view === "week" ? 7 : 1, step = (n, name) => `<button type="button" data-move="${n}" aria-label="${name}">${icon("back", 24)}</button>`;
-    const steps = model.view === "next" ? "" : `<div class="step">${step(-by, by > 1 ? "Week before" : "Day before")}${step(by, by > 1 ? "Week after" : "Day after")}</div>`;
-    const views = [["day", "Day"], ["week", "Week"], ["next", "Coming up"]].map(([v, name]) => `<button type="button" data-view="${v}" aria-pressed="${v === model.view}">${name}</button>`).join("");
-    const body = model.view === "day" ? DayView.day(kit, model, { dueRow, comingUp }) : model.view === "week" ? weekView(kit, model) : comingUp(kit, model);
+    const steps = ["next", "courses"].includes(model.view) ? "" : `<div class="step">${step(-by, by > 1 ? "Week before" : "Day before")}${step(by, by > 1 ? "Week after" : "Day after")}</div>`;
+    const views = [["day", "Day"], ["week", "Week"], ["next", "Coming up"], ["courses", "Courses"]].map(([v, name]) => `<button type="button" data-view="${v}" aria-pressed="${v === model.view}">${name}</button>`).join("");
+    const body = model.view === "day" ? DayView.day(kit, model, { dueRow, comingUp }) : model.view === "week" ? weekView(kit, model) : model.view === "courses" ? courses() : comingUp(kit, model);
     return `<div class="page planner at-${model.view}"><header><h1>${title}</h1><p>${line}</p>${steps}<div class="views" role="group" aria-label="View">${views}</div></header><div class="body">${body}</div></div>`;
   }
 
@@ -161,7 +166,7 @@ const IslesViews = (() => {
   const TABS = [["home", "Home"], ["deen", "Deen"], ["planner", "Planner"], ["health", "Health"], ["more", "More"]];
   function tabs(model) {
     const here = model.branch ? (["deen", "health"].includes(model.branch) ? model.branch : "more") : PageViews[model.tab] ? "more" : model.tab;
-    return `<nav class="pages" aria-label="Pages">${TABS.map(([id, name]) => `<a href="${id === "planner" ? "planner.html" : `#${id}`}" ${id === here ? 'aria-current="page"' : ""}>${name}</a>`).join("")}</nav>`;
+    return `<nav class="pages" aria-label="Pages">${TABS.map(([id, name]) => `<a href="#${id}" ${id === here ? 'aria-current="page"' : ""}>${name}</a>`).join("")}</nav>`;
   }
   function whenPrayer(model) {
     const { times, part, before } = Isles.dayNow(model.today, model.now), at = times[model.part];

@@ -125,7 +125,7 @@ Design: `docs/superpowers/specs/2027-01-01-winter-planner-merge-design.md`. On t
 
 | Item | Date | What changed | Open |
 | --- | --- | --- | --- |
-| Planner | 2027-01-01 | The Winter 2027 Planner is the Planner page: its views, course tabs, lessons and practice exams, with this app's ticks, XP, bosses and sync. The old Planner page and its day sky are gone. Tests: `winter.test.js`, `planner-pages.test.js` | Try on a real phone |
+| Planner | 2027-01-01 | The Winter 2027 Planner is the Planner page: its views, course tabs, lessons and practice exams, with this app's ticks, XP, bosses and sync. The old Planner page and its day sky are gone. Under Lanterns and Tiles the Planner tab opens their own Planner (`islands.html#planner`); its Courses view leads here for the courses, the month and editing deadlines. Tests: `winter.test.js`, `planner-pages.test.js` | Try on a real phone |
 | Planner: the day by the hour | 2027-01-01 | The bar to pull, sliding one thing, the trash, typing a line, Not placed yet, classes from a file and "What did I do?" are on top of Today, in every look. What they do is in `js/day-moves.js`, shared with Lanterns and Tiles. Prayers that open during a class get a line in Schedule. Tests: `day-moves.test.js` | Events from Apple Calendar are in the list, not on the bar. Try on a real phone |
 | Life for Mac | 2027-01-01 | Apple Calendar sync moved over from the planner's app, same calendar and keys. Tried against a stand-in calendar | First run against the real one; install |
 | Prayer times | 2027-01-01 | No masjid timetable after Dec 31, 2026, so 2027 uses calculated times | Needs the 2027 timetable |

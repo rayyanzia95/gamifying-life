@@ -416,9 +416,10 @@ function isFirstPageThisVisit() {
 
 const firstPageThisVisit = isFirstPageThisVisit();
 
-// Where a page lives in the chosen look: with Lanterns or Tiles, every page but Appearance (the colours of Classic) and the Planner (the same in every look) is a place on islands.html.
+// Where a page lives in the chosen look: with Lanterns or Tiles, every page but Appearance (the colours of Classic) is a place on islands.html.
+// planner.html still opens in every look for what only it has: the month, editing deadlines and the course pages.
 const onIslands = () => loadSettings().look !== "classic";
-const ISLANDS_PAGES = ["index.html", "review.html", "study.html", "rewards.html", "settings.html", ...BRANCH_IDS.map(id => `${id}.html`)];
+const ISLANDS_PAGES = ["index.html", "planner.html", "review.html", "study.html", "rewards.html", "settings.html", ...BRANCH_IDS.map(id => `${id}.html`)];
 function pageInLook(page) {
   if (!onIslands() || !ISLANDS_PAGES.includes(page)) return page;
   return `islands.html#${page === "index.html" ? "home" : page.replace(".html", "")}`;
@@ -427,7 +428,7 @@ function pageInLook(page) {
 // The way back: the classic page for a place on islands.html ("#deen" → "deen.html"), for when the look is Classic.
 function classicPage(hash) {
   const page = `${hash.slice(1).replace(/-full$/, "")}.html`;
-  return page === "planner.html" || ISLANDS_PAGES.includes(page) ? page : "index.html";
+  return ISLANDS_PAGES.includes(page) ? page : "index.html";
 }
 
 // Called from Home's <head>: jump to your chosen start page when the app opens, or to Home in the chosen look.

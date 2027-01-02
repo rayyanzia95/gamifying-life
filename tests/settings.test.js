@@ -31,7 +31,8 @@ ok("a page lives on the islands in Lanterns and Tiles, and stays itself in Class
   assert.equal(settingsWith({ look: "tile" }).pageInLook("deen.html"), "islands.html#deen");
   assert.equal(settingsWith({}).pageInLook("review.html"), "islands.html#review");
   assert.equal(settingsWith({}).pageInLook("appearance.html"), "appearance.html");
-  assert.equal(settingsWith({}).pageInLook("planner.html"), "planner.html"); // one Planner for every look
+  assert.equal(settingsWith({}).pageInLook("planner.html"), "islands.html#planner");
+  assert.equal(settingsWith({ look: "classic" }).pageInLook("planner.html"), "planner.html");
   assert.equal(settingsWith({ look: "classic" }).pageInLook("deen.html"), "deen.html");
 });
 ok("an islands link has a classic page, or Home", () => {
