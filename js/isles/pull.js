@@ -1,6 +1,6 @@
 // Sideways on the Planner's day. On the arrow or the empty hours it pulls the bar on: "I haven't started yet, I will at...". On a pill it slides that
 // one to another time; held down for a moment, or carried off downwards, it can be dropped in the trash that opens at the foot of the screen. While something is held nothing is drawn again from scratch: the pills that are there slide to their new places, so the
-// finger never loses its hold. It only touches the page; js/isles/app.js decides and saves.
+// finger never loses its hold. It only touches the page; js/day-moves.js decides and saves.
 const IslesPull = (() => {
   const EDGE = 4, SLOP = 8, HOLD = 380, FREE = 56,  EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
   const KEYS = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 };

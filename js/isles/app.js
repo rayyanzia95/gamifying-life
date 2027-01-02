@@ -47,15 +47,11 @@ const IslesApp = (() => {
     if (state.tab === "study") all.page = Pages.study(events, today, state);
     if (state.tab === "rewards") all.page = Pages.rewards(events, all.levels, state.dropped);
     if (state.tab === "settings") all.settings = loadSettings();
-    if (state.tab === "planner" && !state.branch && state.view === "day") Object.assign(all, { plan: Plan.day(events, all.dayAt, now, state.pull, state.hold), space: space(), hint: { bar: !known(BAR_KEY), slide: !known(SLIDE_KEY) } });
+    if (state.tab === "planner" && !state.branch && state.view === "day") Object.assign(all, { plan: Plan.day(events, all.dayAt, now, state.pull, state.hold), space: space(), hint: DayMoves.hints() });
     if (all.asking?.kind === "more") all.asking = state.asking = { ...all.asking, thing: things(all).get(all.asking.thing.id) ?? all.asking.thing };
     return all;
   }
   // What the Planner's day needs to know of the screen: its width, how large the text is set, and how wide words are.
-  // On this device: a hint that has done its work.
-  const BAR_KEY = "gamifying-life-bar-pulled", SLIDE_KEY = "gamifying-life-pill-slid";
-  function known(key) { try { return Boolean(localStorage.getItem(key)); } catch { return false; } }
-  function learned(key) { try { localStorage.setItem(key, "1"); } catch { /* private browsing: the hint stays */ } }
   const roomFor = () => Math.min(1040, $("#app").clientWidth);
   const pen = document.createElement("canvas").getContext("2d");
   function space() {
@@ -367,40 +363,18 @@ const IslesApp = (() => {
 
   // ---- The Planner's day ----
 
-  // The bar is being pulled: work the day out again, and slide what is there.
-  function pullTo(minutes) {
-    const at = Math.min(Plan.latest(model.now), Math.round(minutes / 5) * 5), was = Plan.startOf(model.events, model.today), start = at >= model.now + 5 ? at : was !== null && was <= model.now ? was : null; // back at now: as it was before the pull
-    if (start === model.plan.start) return;
-    state.pull = start;
-    model = { ...model, plan: Plan.day(model.events, model.today, model.now, start) };
-    showHeld();
+  // What a pull, a slide, the trash and a typed line do is in js/day-moves.js, shared with planner.html; this is how this page shows and saves it.
+  const moves = DayMoves.on({
+    state, get model() { return model; }, set model(next) { model = next; },
+    kit: () => IslesDraw.kit(model.look), isOpen: () => Boolean($(".day")), top: () => $(".page").scrollTo({ top: 0, behavior: isCalm() ? "auto" : "smooth" }),
+    draw: () => draw(), say: words => say(words), save: (step, words) => save(step, { branch: "overall", words }),
+    show: () => IslesPull.patch($(".day"), DayView.band(IslesDraw.kit(model.look), model), { bar: DayView.barAt(model), words: DayView.barWords(model), on: DayView.isAhead(model), story: Plan.story(model.plan) || (state.hold ? undefined : ""), upNext: DayView.nextUp(model), holding: state.hold?.id }),
+  });
+  const askFile = () => DayMoves.askFile(say, found => open("classes", { branch: "academics" }, { found }));
+  function addTyped(box) {
+    if (!moves.add(box.value, () => { box.value = ""; box.blur(); })) box.focus();
   }
-  const showHeld = () => IslesPull.patch($(".day"), DayView.band(IslesDraw.kit(model.look), model), { bar: DayView.barAt(model), words: DayView.barWords(model), on: DayView.isAhead(model), story: Plan.story(model.plan) || (state.hold ? undefined : ""), upNext: DayView.nextUp(model), holding: state.hold?.id });
-  // One thing is lifted. { at, slides, bin }: where it is now, whether it can have another time, and what the trash does with it. null when it stays (then this says why).
-  function pickUp(id) {
-    const { plan, now, today, dayAt } = model, row = plan.shown.find(r => r.id === id), { from, to, per } = DayView.band(IslesDraw.kit(model.look), model);
-    if (!row?.slides && row?.bin) { model = { ...model, frame: { from, to } }; return { at: row.at, slides: false, bin: Plan.binWords[row.bin] }; }
-    if (!row?.slides) {
-      if (row && dayAt >= today) say(row.thing && Isles.isFull(row.thing) ? `${row.brief} is done.` : `${row.brief} stays at ${DayView.clock(row.at)}.`);
-      return null;
-    }
-    const whole = plan.rows.find(r => r.id === id), long = whole.to - whole.at, others = plan.shown.filter(r => r.id !== id);
-    const least = Math.max(plan.live ? Plan.roundUp(now) : 0, plan.start ?? 0, Math.ceil(from / 15) * 15), most = to - 20 - long;
-    const bin = row.bin && Plan.binWords[row.bin];
-    if (most < least) { if (!bin) say(`${row.brief} has nowhere later to go today.`); else model = { ...model, frame: { from, to } }; return bin ? { at: row.at, slides: false, bin } : null; }
-    // On a phone five minutes is too fine for a finger: it goes by the quarter, and to where another thing ends or begins.
-    model = { ...model, frame: { from, to }, slip: { was: row.at, least, most, step: per * 5 >= 7 ? 5 : 15, marks: others.flatMap(r => [Plan.roundUp(r.to), Math.floor((r.at - long) / 5) * 5]).filter(m => m >= least && m <= most) } };
-    return { at: row.at, slides: true, bin };
-  }
-  function slideTo(id, minutes) {
-    const { least, most, step, marks } = model.slip, near = Math.min(most, Math.max(least, minutes)), grid = Math.min(most, Math.max(least, Math.round(near / step) * step));
-    const at = marks.reduce((best, m) => (Math.abs(m - near) < Math.abs(best - near) ? m : best), grid);
-    if (at === (state.hold?.at ?? model.slip.was)) return at;
-    state.hold = { id, at };
-    model = { ...model, plan: Plan.day(model.events, model.dayAt, model.now, undefined, state.hold) };
-    showHeld();
-    return at;
-  }
+
   // ---- Yesterday on Home ----
 
   function showYesterday(yesterday) {
@@ -426,70 +400,6 @@ const IslesApp = (() => {
     if (state.asking || state.branch || !["home", "planner"].includes(state.tab) || sliding || state.playing || bar.held) return;
     const ids = passedIds();
     if (ids && !(later.ids === ids && Date.now() < later.until)) open("passed", { branch: "overall" });
-  }
-  function putDown(id, stuck) {
-    const still = stuck && model.plan.shown.find(r => r.id === id);
-    if (still) say(still.thing && Isles.isFull(still.thing) ? `${still.brief} is done.` : still.repeats ? `${still.brief} comes back every week. Its time is under Change.` : `${still.brief} has nowhere later to go today.`);
-    const { hold } = state, { today, now, dayAt, slip } = model;
-    state.hold = undefined;
-    if (!hold || hold.at === slip.was || !$(".day")) return draw(); // nothing changed: it goes back to its place
-    learned(SLIDE_KEY);
-    const before = new Map(Plan.day(model.events, dayAt, now).shown.map(r => [r.id, r.at])), { shown } = model.plan, row = shown.find(r => r.id === hold.id);
-    const over = shown.find(r => r !== row && r.at < row.to && r.to > row.at), others = shown.filter(r => r !== row && before.has(r.id) && before.get(r.id) !== r.at).map(r => r.brief);
-    const also = others.length > 2 ? `, and ${others.length} others made room` : others.length ? `, and ${others.join(" and ")} made room` : "";
-    save(list => Plan.move(list, today, now, dayAt, hold.id, hold.at), { branch: "overall", words: `${row.brief} is at ${DayView.clock(row.at)}${over ? `, at the same time as ${over.brief}` : also}` });
-  }
-  function letGo() {
-    const start = state.pull;
-    state.pull = undefined;
-    if (start === undefined || !$(".day")) return;
-    learned(BAR_KEY);
-    saveStart(start);
-  }
-  const saveStart = start => save(list => Plan.startAt(list, model.today, model.now, start), { branch: "overall", words: start === null ? "Back to how it was" : `Starting at ${DayView.clock(start)}` });
-  function toss(id) {
-    const { today, now, dayAt } = model, { words } = Plan.bin(model.events, today, now, dayAt, id);
-    Object.assign(state, { hold: undefined });
-    learned(SLIDE_KEY);
-    save(list => Plan.bin(list, today, now, dayAt, id).events, { branch: "overall", words });
-  }
-
-  // Classes from a file (js/class-file.js). The box that picks files is kept, or a phone forgets it before the answer comes.
-  let filePicker = null;
-  function askFile() {
-    filePicker ??= Object.assign(document.createElement("input"), { type: "file", accept: ".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain", multiple: true, onchange: () => { const files = [...filePicker.files]; filePicker.value = ""; if (files.length) readFiles(files); } });
-    filePicker.click();
-  }
-  async function readFiles(files) {
-    const read = await Promise.all(files.map(async f => ({ name: f.name, ...(f.size > 2e6 ? { classes: [], skipped: [], why: "That file is too big to be a list of classes." } : ClassFile.read(await f.text(), todayString())) }))).catch(() => null);
-    if (!read) return say("That file couldn’t be opened. Try saving it again.");
-    const many = read.length > 1, classes = [...new Map(read.flatMap(r => r.classes).map(c => [JSON.stringify(c), c])).values()], left = read.flatMap(r => r.skipped), over = read.reduce((n, r) => n + (r.over ?? 0), 0);
-    const notes = [...read.filter(r => r.why).map(r => (many ? `${r.name}: ${r.why}` : r.why)), ...left.slice(0, 4).map(s => `Left out: ${s.name ? `${s.name}, ` : ""}row ${s.row}, ${s.why}.`), ...(left.length > 4 ? [`And ${left.length - 4} more rows.`] : []), ...(over ? [over === 1 ? "One is over already, so it stays out." : `${over} are over already, so they stay out.`] : [])];
-    if (!classes.length) return say(notes.slice(0, 2).join(" "));
-    open("classes", { branch: "academics" }, { found: { classes, notes } });
-  }
-  function fitIn(id) {
-    const { name } = model.plan.loose.find(t => t.id === id), slot = Plan.gapFor(model.events, model.today, model.now, id);
-    if (!slot) return say(`No room for ${name} today. It stays on the list.`);
-    save(list => Plan.put(list, model.today, model.now, id, slot), { branch: "overall", words: `${name} is at ${DayView.clock(slot[0])}` });
-    showBand();
-  }
-  const showBand = () => $(".page").scrollTo({ top: 0, behavior: isCalm() ? "auto" : "smooth" });
-  function addTyped(box) {
-    const { today, now, dayAt, plan } = model, thing = Plan.read(box.value, today, now, dayAt);
-    if (!thing.name) { say(box.value.trim() ? "Say what it is too, like Dentist Tue 4pm." : "Type what it is, like Dentist Tue 4pm."); return box.focus(); }
-    const from = thing.at && dayMinutes(thing.at), here = thing.on === dayAt, over = here && !thing.days && !Plan.mayMove(thing) && plan.shown.find(r => r.at < from + thing.long && r.to > from);
-    const days = thing.days && (thing.days.length === 7 ? "every day" : `every ${thing.days.map(d => dayLabel(shiftDate("2026-11-15", d), { weekday: "long" })).join(", ").replace(/, ([^,]*)$/, " and $1")}`), far = thing.on && daysBetween(today, thing.on);
-    const when = days ?? (!thing.on || (here && dayAt === today) ? "" : `on ${dayLabel(thing.on, far > 0 && far < 7 ? { weekday: "long" } : { weekday: "short", month: "long", day: "numeric" })}`);
-    const words = thing.at ? `${thing.name} is ${[when, `at ${DayView.clock(from)}`].filter(Boolean).join(" ")}${over ? `, at the same time as ${over.brief}` : thing.days ? "" : Plan.mayMove(thing) ? ". It moves when you start late" : ". It stays there when you start late"}` : `${thing.name} is on your list${when ? ` ${when}` : ""}`;
-    box.value = "";
-    box.blur();
-    save(list => Plan.addOwn(list, today, thing), { branch: "overall", words });
-    if (here && thing.at) showBand();
-  }
-  function about(id) {
-    const { name, at, to, note } = model.plan.shown.find(r => r.id === id);
-    say(`${name}, ${DayView.clock(at)} to ${DayView.clock(to)}${note ? `, ${note}` : ""}.`);
   }
 
   // ---- The pages under More ----
@@ -634,7 +544,7 @@ const IslesApp = (() => {
     had: id => save(list => logTogglePerk(list, id, model.today), { branch: "overall", words: "Enjoy it" }),
     idea: i => { state.dropped[state.dropped.has(Number(i)) ? "delete" : "add"](Number(i)); draw(); }, ideas: keepIdeas,
     set, copy: saveCopy, by: stepBy,
-    late: () => { learned(BAR_KEY); saveStart(Plan.roundUp(model.now)); showBand(); }, putback: () => save(list => Plan.putBack(list, model.today, model.now), { branch: "overall", words: "Back to how it was" }), csv: askFile, fit: fitIn, out: id => { const { name } = model.plan.placed.find(r => r.id === id); save(list => Plan.takeOut(list, model.today, model.now, id), { branch: "overall", words: `${name} is back on the list` }); }, about,
+    late: moves.late, putback: moves.putBack, csv: askFile, fit: moves.fitIn, out: moves.out, about: moves.about,
     earlier: () => change({ earlier: !state.earlier }), loose: () => change({ moreLoose: !state.moreLoose }),
     move: n => { change({ dayAt: shiftDate(model.dayAt, Number(n)) }); toTop(); },
   };
@@ -650,7 +560,7 @@ const IslesApp = (() => {
     if (action) ACTIONS[action](button.dataset[action], button);
   });
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-  const bar = IslesPull.listen($("#ui"), { geometry: () => DayView.band(IslesDraw.kit(model.look), model), bar: () => DayView.barAt(model), move: pullTo, done: letGo, pick: pickUp, slide: slideTo, drop: putDown, toss });
+  const bar = IslesPull.listen($("#ui"), moves.hooks);
   document.addEventListener("submit", event => { event.preventDefault(); submit(event.target); });
   document.addEventListener("input", event => { if (event.target.name === "until" && model.place?.term) { if (state.playing) { stopGrowing(); $("[data-play]").textContent = "Watch it grow"; } regrow(shiftDate(model.place.term.from, Number(event.target.value))); } });
   document.addEventListener("change", event => {
